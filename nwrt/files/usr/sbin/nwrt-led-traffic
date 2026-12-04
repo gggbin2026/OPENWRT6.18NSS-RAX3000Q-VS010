@@ -1,0 +1,102 @@
+#!/bin/sh
+# R63 最终 · 流量灯守护（仅 TRAFFIC_MODE=alternate 或 FALLBACK_DAEMON=1 时拉起）
+#   · 单灯绿灯模式（默认 netdev 不启用本脚本）：LED_ALT_LED 与 LED_TRAFFIC_LED 相同
+#     → 有流量时同一颗绿灯翻转闪，无流量按 LED_TRAFFIC_IDLE 保持绿色常亮 / 灭
+#   · 双灯交替模式（旧口径）：两颗灯交替，视觉「绿 / 第二颗（黄或红）交替」
+#     🔴 板上无黄色 LED，软件改不了颜色；要换哪颗当第二颗改 led.conf
+#   · 多接口计数 LED_TRAFFIC_DEVS（LAN + WIFI 全覆盖），单进程 POSIX sh，
+#     200ms 内建 read（sleep 是唯一外部命令）、零 fork 子进程、不写日志
+ROOT=${LED_SYSFS:-/sys/class/leds}
+NET=${NET_SYSFS:-/sys/class/net}
+DEVS=${LED_TRAFFIC_DEVS:-${LED_TRAFFIC_DEV:-eth1}}
+DEV=${LED_TRAFFIC_DEV:-eth1}
+IDLE=${LED_TRAFFIC_IDLE:-on}
+MS=${LED_ALT_MS:-200}
+[ -n "$LED_TRAFFIC_LED" ] || exit 0
+LED="$LED_TRAFFIC_LED/brightness"
+ALT="${LED_ALT_LED:-}/brightness"
+case "$IDLE" in on|1|255) IDLEV=1 ;; *) IDLEV=0 ;; esac
+[ -w "$LED" ] || exit 0
+# 单灯模式判定：两颗是同一颗
+SAME=0
+[ -n "$LED_ALT_LED" ] && [ "$LED_ALT_LED" = "$LED_TRAFFIC_LED" ] && SAME=1
+
+# 展开设备列表（dash 安全，不去重、不 fork）
+DEV_LIST=''
+rest=$DEVS
+while [ -n "$rest" ]; do
+  case "$rest" in *,*) n=${rest%%,*}; rest=${rest#*,} ;; *) n=$rest; rest='' ;; esac
+  [ -n "$n" ] && DEV_LIST="$DEV_LIST $n"
+done
+[ -n "$DEV_LIST" ] || DEV_LIST="$DEV"
+w(){ printf '%s\n' "$1" > "$2" 2>/dev/null || exit 0; }
+# 初始：绿灯常亮、第二颗灭
+w "$IDLEV" "$LED"
+[ "$SAME" = 0 ] && [ -n "$LED_ALT_LED" ] && { w 1 "$ALT" 2>/dev/null || true; }
+trap 'w "$IDLEV" "$LED" 2>/dev/null; [ "$SAME" = 0 ] && [ -n "$LED_ALT_LED" ] && w 1 "$ALT" 2>/dev/null; exit 0' INT TERM EXIT
+# R68/R71 · 自适应节流：长时间运行不让 200ms 空转把 CPU 时间片吃满。
+#   · 每 10 轮（200ms 档≈2s / 空闲 1s 档≈10s）用内建 read 读
+#     /proc/meminfo + loadavg，零 fork、零外部命令：
+#       MemAvailable < 40 MiB 或 load1 ≥ 2 → 降频到 1s；
+#       MemAvailable < 20 MiB            → 保护性退出守护（绿灯交由 system_ready 常亮）；
+#       恢复后自动回到 200ms。绝不新增进程、绝不写日志。
+#   · R71 空闲降频：连续 15 轮（≈3s）没有任何 rx/tx 变化 → nap 降到 1s；
+#     一旦有流量立刻回 200ms 翻转。绝大多数空闲时间从 5 次/s fork(sleep)
+#     降到 1 次/s，有流量时视觉效果（绿/黄交替 200ms）完全不变。
+THROTTLE=0; TICK=0; IDLE_TICK=0
+nap(){
+  if [ "$THROTTLE" = 1 ] || [ "$IDLE_TICK" -ge 15 ]; then sleep 1
+  else case "$MS" in 100) sleep 0.1 ;; *) sleep 0.2 ;; esac; fi
+}
+pr=0; pt=0; on=$IDLEV
+while :; do
+  TICK=$((TICK+1))
+  if [ "$TICK" -ge 10 ]; then
+    TICK=0
+    MA=0
+    while read -r mk mv mu; do
+      [ "$mk" = "MemAvailable:" ] && { MA=$mv; break; }
+    done < /proc/meminfo 2>/dev/null
+    case "$MA" in ''|*[!0-9]*) MA=0 ;; esac
+    LI=0; read -r L1 _ < /proc/loadavg 2>/dev/null || L1=0
+    LI=${L1%%.*}; case "$LI" in ''|*[!0-9]*) LI=0 ;; esac
+    if [ "$MA" -gt 0 ] && [ "$MA" -lt 20480 ]; then
+      exit 0   # 极低内存：主动让路，绝不成为压死机器的最后一根稻草
+    elif { [ "$MA" -gt 0 ] && [ "$MA" -lt 40960 ]; } || [ "$LI" -ge 2 ]; then
+      THROTTLE=1
+    else
+      THROTTLE=0
+    fi
+  fi
+  r=0; t=0
+  for d in $DEV_LIST; do
+    [ -r "$NET/$d/statistics/rx_packets" ] || continue
+    v=0; read -r v < "$NET/$d/statistics/rx_packets" 2>/dev/null || :
+    case "$v" in ''|*[!0-9]*) v=0 ;; esac
+    r=$((r + v))
+    v=0; read -r v < "$NET/$d/statistics/tx_packets" 2>/dev/null || :
+    case "$v" in ''|*[!0-9]*) v=0 ;; esac
+    t=$((t + v))
+  done
+  if [ "$r" != "$pr" ] || [ "$t" != "$pt" ]; then
+    IDLE_TICK=0
+    on=$((1 - on))
+    if [ "$SAME" = 1 ]; then
+      w "$on" "$LED"
+    else
+      w "$on" "$LED"
+      w "$((1 - on))" "$ALT" 2>/dev/null || true
+    fi
+    pr=$r; pt=$t
+  else
+    # 无流量：计数封顶 15 → nap 自动降为 1s；有流量时上面立刻清零回 200ms
+    IDLE_TICK=$((IDLE_TICK+1))
+    [ "$IDLE_TICK" -gt 15 ] && IDLE_TICK=15
+    if [ "$on" != "$IDLEV" ] || { [ "$SAME" = 0 ] && [ "$on" != 0 ]; }; then
+      on=$IDLEV
+      w "$on" "$LED"
+      [ "$SAME" = 0 ] && [ -n "$LED_ALT_LED" ] && { w 1 "$ALT" 2>/dev/null || true; }
+    fi
+  fi
+  nap
+done
