@@ -66,6 +66,10 @@
   border-color:#ff5c5c !important;box-shadow:0 0 0 2px rgba(255,92,92,.18) !important}
 .nw-btn-save.is-dirty{background:linear-gradient(135deg,#d63b3b,#a11f1f) !important;
   border-color:#ff6b6b !important;color:#fff !important}
+/* R80 · 网口 ping 不通提示（复用标红配色，静态色块、零重绘、零常驻） */
+.nw-ping{margin:0 0 12px;padding:9px 13px;border-radius:10px;border:1px solid #ff5c5c;
+  background:rgba(255,70,70,.14);color:#ffd7d7;font-size:12.5px;font-weight:400}
+.nw-ping b{color:#fff}
 </style>
 
 
@@ -75,6 +79,7 @@
   <span class="nw-dirty-hint">改动过的字段已标红</span>
 </div>
 <div class="nw-lost" id="nwLost" hidden>⚠ 上次离开本页时有未保存的修改，页面刷新后已丢弃；请重新修改并点「保存并应用」。</div>
+<div class="nw-ping">🔴 <b>网口 ping 不通？先别当故障</b> · 本机是纯二层桥、<b>不发 DHCP</b>，电脑设「自动获取 IP」拿不到地址，看起来就像不通。请手动设 <code>172.10.10.x / 255.255.252.0</code> 再 ping <code>172.10.10.241</code>；四个 RJ45 平级，插哪个都一样。仍不通：看「运行状态」的 LAN 地址，并在 TTYD 跑 <code>ls /sys/class/net/br-lan/brif/</code> 与 <code>cat /etc/nwrt/boot-report</code>。</div>
 <div class="nw-saved" id="nwSaved" hidden>✓ 已保存并应用 · WEB 升级会原样保留</div>
 
 <div class="cbi-map" data-profile="wds">

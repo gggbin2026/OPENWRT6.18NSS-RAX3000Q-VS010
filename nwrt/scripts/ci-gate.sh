@@ -2,7 +2,7 @@
 # ═══════════════════════════════════════════════════════════════════
 # R78.5 · 编译前秒级门禁（一个文件 / 一条命令 / 一行输出）
 #
-#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 16/16 PASS（约 4s）
+#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 18/18 PASS（约 5s）
 #
 # 只查「会让 GitHub 拒跑 / make 挂掉 / 出半残固件」的硬条件。
 # 其余文档审计（老仓 1307 行 verify.sh）已归档到 nwrt/archive/legacy/，不进 CI。
@@ -157,8 +157,14 @@ for p in ROOT.rglob('*'):
         if not rel.startswith('nwrt/'): conflicts.append(rel)
 ck('⑰ 定制层全在 nwrt/ 命名空间（merge upstream 零冲突）', not conflicts, conflicts[:4])
 
+# ── ⑱ R80 · 大原则落地（ping 提示标红 / 日志唯一 / 配置不重复注入）──
+_r3 = subprocess.run([sys.executable, str(ROOT/"scripts/check-principles.py")],
+                     capture_output=True, text=True)
+ck('⑱ 大原则落地 6 checks（ping 标红/日志合并/首启生效/无重复注入）',
+   _r3.returncode==0, (_r3.stdout+_r3.stderr)[-300:])
+
 print()
 if F:
     print('[ci-gate] ❌ %d 项未过：%s'%(len(F),', '.join(F[:6]))); sys.exit(1)
-print('[ci-gate] ✅ 17/17 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
+print('[ci-gate] ✅ 18/18 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
 PY

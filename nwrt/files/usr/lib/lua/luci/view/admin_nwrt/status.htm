@@ -50,8 +50,13 @@
 .nw-dirty[hidden]{display:none}
 .nw-dirty b{color:#fff}
 .nw-dirty a{color:#fff;text-decoration:underline}
+/* R80 · 网口 ping 不通提示（复用标红配色，静态色块、零重绘、零常驻） */
+.nw-ping{margin:0 0 12px;padding:9px 13px;border-radius:10px;border:1px solid #ff5c5c;
+  background:rgba(255,70,70,.14);color:#ffd7d7;font-size:12.5px;font-weight:400}
+.nw-ping b{color:#fff}
 </style>
 <div class="nw-dirty" id="nwLostHint" hidden>
+<div class="nw-ping">🔴 <b>ping 不通</b>：本机不发 DHCP，电脑需手动设 <code>172.10.10.x / 255.255.252.0</code>；管理地址见下表「LAN 地址」，四个 RJ45 平级。</div>
   <span class="nw-dirty-dot" style="width:9px;height:9px;border-radius:50%;background:#ff5c5c"></span>
   <b>常用设置里还有未保存的修改</b> · 切换页面不会自动保存，重启 / 升级前请先
   <a href="<%=dsp.build_url('admin','nwrt')%>">返回常用设置并点「保存并应用」</a>。
