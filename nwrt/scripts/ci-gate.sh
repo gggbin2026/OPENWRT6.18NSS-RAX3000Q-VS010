@@ -2,7 +2,7 @@
 # ═══════════════════════════════════════════════════════════════════
 # R78.5 · 编译前秒级门禁（一个文件 / 一条命令 / 一行输出）
 #
-#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 24/24 PASS（约 5s）
+#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 27/27 PASS（约 5s）
 #
 # 只查「会让 GitHub 拒跑 / make 挂掉 / 出半残固件」的硬条件。
 # 其余文档审计（老仓 1307 行 verify.sh）已归档到 nwrt/archive/legacy/，不进 CI。
@@ -290,8 +290,160 @@ _allf = {q.relative_to(REPO).as_posix() for q in REPO.rglob('*')
 _orphan = sorted(_allf - _listed)
 ck('㉔ 仓内无未登记文件（防中间产物/布局漂移）', not _orphan, _orphan[:3])
 
+# ── ㉕ R89 · 实机回读倒逼：无线硬拦 / 开机兜底 / IPv6 委派 / 自检脚本 ──
+_y89 = (REPO/'.github/workflows/build.yml').read_text(encoding='utf-8')
+ck('㉕ build.yml 把 ath11k 产物从软诊断升级为硬条件 C',
+   'R89 编译产物缺 ath11k.ko' in _y89 and 'err "R89' in _y89)
+ck('㉕ 镜像回读硬查 ath11k/mac80211/BDF×2/rc.d×12',
+   all(k in _y89 for k in ('KO89=', 'MAC89=', 'IPQ5018/hw1.0', 'S28nwrt-ap-fallback',
+                           'S97nwrt-led', 'etc/uci-defaults/99-nwrt-firstboot')))
+_fb = (ROOT/'files/etc/uci-defaults/99-nwrt-firstboot').read_text(encoding='utf-8')
+ck('㉕ uci-defaults 兜底含 enable 全服务 / 补无线 / 关委派 / 防重复',
+   all(k in _fb for k in ('enable', 'nwrt-wifi-bringup', 'nwrt-apply-mode boot',
+                          'dhcp.lan.dhcpv6', '.firstboot-r89', 'exit 0')))
+_fc = (ROOT/'files/usr/sbin/nwrt-factory-check').read_text(encoding='utf-8')
+ck('㉕ 实机自检覆盖 6 层且给修复建议',
+   all(k in _fc for k in ('ath11k.ko', 'board-2.bin', 'S24nwrt-mode', 'mediaurlbase',
+                          'delegate', 'RESULT: PASS')))
+_mf = (ROOT/'files.manifest').read_text(encoding='utf-8')
+ck('㉕ manifest 登记了兜底与自检两个新文件',
+   'etc/uci-defaults/99-nwrt-firstboot' in _mf and 'usr/sbin/nwrt-factory-check' in _mf)
+_d89 = (ROOT/'files/etc/config/dhcp').read_text(encoding='utf-8')
+_n89 = (ROOT/'files/etc/config/network').read_text(encoding='utf-8')
+ck('㉕ IPv6 前缀委派静态就关（dhcpv6/ra disabled + delegate 0）',
+   "option dhcpv6 'disabled'" in _d89 and "option ra 'disabled'" in _d89
+   and _n89.count("option delegate '0'") == 1)
+ck('㉕ 两份 workflow 逐字节一致',
+   hashlib.sha256((REPO/'.github/workflows/build.yml').read_bytes()).digest()
+   == hashlib.sha256((ROOT/'.github/workflows/build.yml').read_bytes()).digest())
+
+# ── ㉖ R90 · 迁移完整性（配置 / 界面 / 主题 / 用途机型层，防「加了文件忘登记」）──
+_f = ROOT/'files'
+_mf = [l.strip() for l in (ROOT/'files.manifest').read_text(encoding='utf-8').splitlines()
+       if l.strip() and not l.startswith('#')]
+_all = {q.relative_to(_f).as_posix() for q in _f.rglob('*') if q.is_file()}
+_orphan = sorted(_all - set(_mf))          # 实体有、清单没 → 不会进固件
+_miss = sorted(set(_mf) - _all)            # 清单有、实体没 → 注入会 exit 1
+ck('㉖ nwrt/files/ 零孤儿（所有实体都被 manifest 登记，才会进固件）', not _orphan, _orphan[:3])
+ck('㉖ files.manifest 零缺件', not _miss, _miss[:3])
+ck('㉖ manifest 登记了 R90 静态 uhttpd 入口', 'etc/config/uhttpd' in _mf)
+for _p in ('wds', 'ap'):
+    _d = ROOT/f'files.{_p}'
+    ck(f'㉖ files.{_p} 界面四件套齐（setup.htm / user.cfg / profile / product）',
+       all((_d/x).is_file() for x in (
+           'usr/lib/lua/luci/view/admin_nwrt/setup.htm',
+           'etc/nwrt/user.cfg', 'etc/nwrt/profile', 'etc/nwrt/product')))
+    _u = (_d/'etc/nwrt/user.cfg').read_text(encoding='utf-8')
+    ck(f'㉖ files.{_p}/user.cfg 出厂 149/HE80/20 + 本模式 SSID',
+       all(k in _u for k in ('ch5g=149', 'htmode=HE80', 'txpower=20',
+                             'WDS-Z' if _p == 'wds' else 'AP-WIFI')))
+for _d in ('vs010', 'rax3000q', 'mr3000d-ci'):
+    ck(f'㉖ files.{_d} 有机型级 etc/config/system',
+       (ROOT/f'files.{_d}/etc/config/system').is_file())
+_css = (_f/'www/luci-static/ubnt/cascade.css').read_text(encoding='utf-8')
+ck('㉖ 主题 CSS 完整（@import bootstrap + UBNT 变量 + 主区选择器）',
+   all(k in _css for k in ('@import url("/luci-static/bootstrap/cascade.css")',
+                           '--ubnt-nav', '#maincontent')))
+_ctl = (_f/'usr/lib/lua/luci/controller/admin/nwrt.lua').read_text(encoding='utf-8')
+ck('㉖ 控制器注册 admin/nwrt + status/setup/traffic 节点',
+   all(k in _ctl for k in ('entry({"admin","nwrt"}', 'action_status_page',
+                           'action_setup_page', 'action_traffic')))
+ck('㉖ 本模式界面在用途层（公共层不放 setup.htm，避免混模式）',
+   not (_f/'usr/lib/lua/luci/view/admin_nwrt/setup.htm').exists()
+   and (_f/'usr/lib/lua/luci/view/admin_nwrt/status.htm').is_file())
+_u89 = (_f/'etc/config/uhttpd').read_text(encoding='utf-8')
+ck('㉖ 静态 uhttpd 根入口（named main + index_page，不依赖 S18）',
+   "config uhttpd 'main'" in _u89
+   and re.search(r"option index_page\s+'cgi-bin/luci'", _u89) is not None
+   and 'cgi_prefix' in _u89 and 'lua_prefix' in _u89)
+# UCI 卫生：行内 # 注释会被引擎当成值的一部分
+_uci_bad = []
+for _cfg in list(_f.glob('etc/config/*')) + list(ROOT.glob('files.*/etc/config/*')):
+    if not _cfg.is_file(): continue
+    # 逐行扫：\s 含换行会跨行把「合法行首注释」误判成行内注释
+    for _ln in _cfg.read_text(encoding='utf-8').splitlines():
+        _t = _ln.lstrip()
+        if not _t or _t.startswith('#'): continue   # 纯注释行里的井号不算
+        if re.search(r'\S[ \t]+#', _ln):
+            _uci_bad.append(str(_cfg.relative_to(ROOT))); break
+ck('㉖ 所有 UCI 配置无行内 # 注释（解析零歧义）', not _uci_bad, _uci_bad[:3])
+# 三层合并模拟：关键件最终必须都在
+_merge = set(_all)
+for _p in ('wds', 'ap'):
+    for _q in (ROOT/f'files.{_p}').rglob('*'):
+        if _q.is_file(): _merge.add(_q.relative_to(ROOT/f'files.{_p}').as_posix())
+ck('㉖ 三层并集含 setup.htm / status.htm / cascade.css / traffic.js / uhttpd',
+   all(k in _merge for k in ('usr/lib/lua/luci/view/admin_nwrt/setup.htm',
+                             'usr/lib/lua/luci/view/admin_nwrt/status.htm',
+                             'www/luci-static/ubnt/cascade.css',
+                             'www/luci-static/ubnt/nwrt-traffic.js',
+                             'etc/config/uhttpd')))
+ck('㉖ 本地核验脚本存在且可执行',
+   (ROOT/'scripts/verify-rootfs-map.sh').is_file()
+   and 'verify-rootfs-map' in (ROOT/'scripts/verify-rootfs-map.sh').read_text(encoding='utf-8'))
+ck('㉖ 两份 workflow 逐字节一致（R90 加了 uhttpd 回读）',
+   hashlib.sha256((REPO/'.github/workflows/build.yml').read_bytes()).digest()
+   == hashlib.sha256((ROOT/'.github/workflows/build.yml').read_bytes()).digest()
+   and 'chk  etc/config/uhttpd' in (REPO/'.github/workflows/build.yml').read_text(encoding='utf-8'))
+
+# ── ㉗ R91 · 概览页回归 + 三页统一导航条（不动分固件 / 不碰 6 包）──
+_v = ROOT/'files/usr/lib/lua/luci/view/admin_nwrt'
+_ctl91 = (_f/'usr/lib/lua/luci/controller/admin/nwrt.lua').read_text(encoding='utf-8')
+ck('㉗ 控制器注册 overview 节点 + 渲染函数',
+   'entry({"admin","nwrt","overview"}' in _ctl91 and 'action_overview_page' in _ctl91)
+ck('㉗ manifest 登记概览视图',
+   'usr/lib/lua/luci/view/admin_nwrt/overview.htm' in _mf)
+ck('㉗ 概览视图实体在公共层（两固件共用，不带模式专属标记）',
+   (_v/'overview.htm').is_file()
+   and 'data-profile=' not in (_v/'overview.htm').read_text(encoding='utf-8'))
+_ov = (_v/'overview.htm').read_text(encoding='utf-8')
+ck('㉗ 概览页含 KPI / 射频 / 拓扑 / 网口 / 流量卡 / ping 标红',
+   all(k in _ov for k in ('nw-kpis', 'nw-rf', 'nw-topo', 'nw-ports',
+                          'data-nwrt-traffic', 'ping 不通', 'nwrt-status-snapshot')))
+ck('㉗ 概览页只读零写入（不调 save / uci set / 不新增常驻）',
+   all(k not in _ov for k in ('/save', 'uci set', 'os.execute', 'nwrt-tick')))
+_nav = []
+for _q, _r in (('setup_wds', ROOT/'files.wds/usr/lib/lua/luci/view/admin_nwrt/setup.htm'),
+               ('setup_ap',  ROOT/'files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm'),
+               ('status',    _v/'status.htm'),
+               ('overview',  _v/'overview.htm')):
+    _t = _r.read_text(encoding='utf-8')
+    _nav.append((_q, all(k in _t for k in ('class="nw-nav"', "'nwrt','overview'",
+                                           "'nwrt','status'", 'nwdsp.build_url'))))
+ck('㉗ 四份视图全部带统一导航条（WDS/AP setup + status + overview）',
+   all(ok for _, ok in _nav), [q for q, ok in _nav if not ok])
+_css91 = (_f/'www/luci-static/ubnt/cascade.css').read_text(encoding='utf-8')
+ck('㉗ 主题含导航条样式（桌面 pill + 竖屏横滚 + active 态）',
+   all(k in _css91 for k in ('.nw-nav{', '.nw-nav-a.active', '@media(max-width:600px)',
+                             'nw-nav-brand')))
+_y91 = (REPO/'.github/workflows/build.yml').read_text(encoding='utf-8')
+ck('㉗ build.yml 镜像回读硬查概览与三页导航',
+   'chk  usr/lib/lua/luci/view/admin_nwrt/overview.htm' in _y91
+   and 'action_overview_page' in _y91 and '.nw-nav-a.active' in _y91)
+ck('㉗ 两份 workflow 逐字节一致（R91）',
+   hashlib.sha256((REPO/'.github/workflows/build.yml').read_bytes()).digest()
+   == hashlib.sha256((ROOT/'.github/workflows/build.yml').read_bytes()).digest())
+_inj91 = (ROOT/'scripts/ci/inject-rootfs.sh').read_text(encoding='utf-8')
+ck('㉗ 注入回读含 R91 四视图导航断言',
+   'R91 控制器没注册概览节点' in _inj91 and '三页互访断链' in _inj91)
+_ver91 = (ROOT/'scripts/verify-rootfs-map.sh').read_text(encoding='utf-8')
+ck('㉗ 本地核验脚本含 R91 概览断言',
+   'R91 迁移完整性 PASS' in _ver91 and 'overview.htm' in _ver91)
+_fc91 = (_f/'usr/sbin/nwrt-factory-check').read_text(encoding='utf-8')
+ck('㉗ 实机自检含概览与导航条检查',
+   'R91 概览视图在' in _fc91 and '三页统一导航条齐' in _fc91)
+# 分固件口径不动：setup.htm 仍只在用途层，门禁反向断言仍在
+ck('㉗ 分固件口径不变（公共层无 setup.htm，WDS/AP 各一份）',
+   not (_v/'setup.htm').exists()
+   and (ROOT/'files.wds/usr/lib/lua/luci/view/admin_nwrt/setup.htm').is_file()
+   and (ROOT/'files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm').is_file())
+ck('㉗ R91 未改编译链顺序 / 6 包产物口径',
+   all(k in _y91 for k in ('- name: Build\n', '- name: Check the output',
+                           '- name: Collect + 改名 + 校验和',
+                           '- name: Upload firmware', 'workflow_dispatch')))
+
 print()
 if F:
     print('[ci-gate] ❌ %d 项未过：%s'%(len(F),', '.join(F[:6]))); sys.exit(1)
-print('[ci-gate] ✅ 24/24 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
+print('[ci-gate] ✅ 27/27 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
 PY

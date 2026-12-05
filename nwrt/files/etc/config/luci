@@ -14,4 +14,4 @@ config core 'main'
 #   官方 luci-theme-bootstrap 仍编入，但只作 @import 底资源（不是可选主题）。
 #   argon / footstrap 不在官方 luci feed，绝不写进来（幽灵项 → 白屏 / 500）。
 config internal 'themes'
-	option UBNT '/luci-static/ubnt' 
+	option UBNT '/luci-static/ubnt'

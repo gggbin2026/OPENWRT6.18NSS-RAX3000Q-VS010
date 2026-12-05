@@ -41,6 +41,9 @@ local ACTS = {
 }
 
 function index()
+    -- R91 · 概览回归：老仓 /ubnt/ 概览页搬进 admin 树，与常用设置 / 运行状态互访。
+    --   仍是全站唯一入口 /cgi-bin/luci/、一套登录；未登录由 dispatcher 302。
+    entry({"admin","nwrt","overview"}, call("action_overview_page"), _("概览"), 81)
     entry({"admin","nwrt"}, call("action_setup_page"), _("常用设置"), 80)
     entry({"admin","nwrt","status"}, call("action_status_page"), _("运行状态"), 79)
     entry({"admin","nwrt","role"}, call("action_role"), nil, nil)
@@ -50,6 +53,12 @@ function index()
     entry({"admin","nwrt","scan"}, call("action_scan"), nil, nil)
     entry({"admin","nwrt","act"}, call("action_act"), nil, nil)
     entry({"admin","nwrt","traffic"}, call("action_traffic"), nil, nil)
+end
+
+-- R91 · 概览视图（原 5.4 老仓 /ubnt/ 独立概览页 → LuCI 视图，套同一套 UBNT 主题）
+--   只读：整页一次 nwrt-status-snapshot + io.open 读 user.cfg / carrier，零写入、零常驻。
+function action_overview_page()
+    luci.template.render("admin_nwrt/overview", {})
 end
 
 -- R69：运行状态视图（原独立运行界面的状态卡，搬进 admin 树，自动套 UBNT 主题）

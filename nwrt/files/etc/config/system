@@ -1,7 +1,9 @@
 config system 'main'
 	option hostname 'WDS-Z'
 	option timezone 'CST-8'
-	option zonename 'Asia/Shanghai'   # R78 完整时区名：编译期已勾 zoneinfo-core + zoneinfo-asia
+	# R78 完整时区名：编译期已勾 zoneinfo-core + zoneinfo-asia
+	# R90：注释必须独占一行，UCI 不保证行尾井号被忽略（机型目录版已是干净写法）
+	option zonename 'Asia/Shanghai'
 	option log_size '64'
 	option urandom_seed '0'
 

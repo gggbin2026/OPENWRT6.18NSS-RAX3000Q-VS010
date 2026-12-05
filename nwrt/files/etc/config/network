@@ -29,3 +29,5 @@ config interface 'lan'
 	option ipaddr '172.10.10.241'
 	option netmask '255.255.252.0'
 	option ipv6 '0'
+	# R89 · 关掉 LuCI「委派 IPv6 前缀」：纯二层桥不向下游委派前缀
+	option delegate '0'

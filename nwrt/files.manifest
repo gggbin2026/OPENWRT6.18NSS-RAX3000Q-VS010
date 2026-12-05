@@ -5,6 +5,7 @@ etc/config/l2guard
 etc/config/luci
 etc/config/network
 etc/config/system
+etc/config/uhttpd
 etc/init.d/bridge-netfix
 etc/init.d/l2-guard
 etc/init.d/luci-fix
@@ -22,6 +23,7 @@ etc/sysctl.d/99-nwrt-lowmem.conf
 etc/sysctl.d/99-nwrt-no-ipv6.conf
 usr/lib/lua/luci/controller/admin/nwrt.lua
 usr/lib/lua/luci/view/admin_nwrt/status.htm
+usr/lib/lua/luci/view/admin_nwrt/overview.htm
 usr/sbin/health-fix
 usr/sbin/nwrt-apply-config
 usr/sbin/nwrt-apply-mode
@@ -57,3 +59,5 @@ etc/hotplug.d/iface/89-nwrt-ap-fallback
 etc/init.d/nwrt-ap-fallback
 usr/sbin/nwrt-rf-check
 usr/sbin/nwrt-boot-check
+etc/uci-defaults/99-nwrt-firstboot
+usr/sbin/nwrt-factory-check

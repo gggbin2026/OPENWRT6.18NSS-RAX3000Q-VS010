@@ -1,0 +1,82 @@
+#!/bin/sh
+# R89 · 首次开机兜底（由 OpenWrt base-files 的 /etc/init.d/boot 自动执行，成功后自动删除）
+#
+# 背景：R88 实机回读发现「banner / IP 是咱的，但主题 / 无线 / 出厂配置全没注入」。
+#   静态文件（/etc/banner、/etc/config/network）证明 files/ 进了 squashfs，
+#   但依赖 /etc/rc.d/S* 符号链接的动作没生效（overlay 遮蔽 / 链接失效 / 旧 .configured）。
+#   uci-defaults 是 base-files 自带的「首次开机必跑」机制，比 files/ 里的符号链接可靠，
+#   这里做三重兜底：重建自启链接 → 补无线 → 关 IPv6 委派 → 只在配置确实为空时下发出厂值。
+#
+# 🔴 幂等：同一固件只跑一次（标记 + base-files 自动删除）；绝不二次注入配置。
+# 🔴 与 S18/S23/S24 不冲突：enable 只建链接；apply-mode 自带 .configured 保护。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+MARK=/etc/nwrt/.firstboot-r89
+REPORT=/etc/nwrt/firstboot-report
+mkdir -p /etc/nwrt 2>/dev/null || true
+{
+  echo "=== R89 首启兜底报告 ==="
+  echo "固件: $(cat /etc/nwrt/build 2>/dev/null || echo '?')"
+  echo "身份: $(cat /etc/nwrt/profile 2>/dev/null || echo '?')"
+  echo "时间: $(date -u '+%Y-%m-%d %H:%M:%S UTC' 2>/dev/null)"
+} > "$REPORT"
+
+[ -f "$MARK" ] && { echo "已执行过，跳过" >> "$REPORT"; exit 0; }
+
+# ① 重建全部自启链接（/etc/init.d/xxx enable 由 rc.common 写到 overlay，实体可靠）
+ENABLED=0
+for s in nwrt-time luci-fix nwrt-passwd bridge-netfix l2-guard nwrt-wifi-bringup \
+         no-firewall nwrt-mode nwrt-mem-tune nwrt-longrun nwrt-ap-fallback nwrt-led; do
+  if [ -x "/etc/init.d/$s" ]; then
+    /etc/init.d/$s enable >/dev/null 2>&1 && ENABLED=$((ENABLED+1)) \
+      || echo "WARN enable 失败: $s" >> "$REPORT"
+  else
+    echo "WARN 缺 init.d 脚本: $s" >> "$REPORT"
+  fi
+done
+echo "自启链接 enable: $ENABLED/12" >> "$REPORT"
+
+# ② 显式关闭 IPv6 前缀委派（用户点名）+ 禁用 DHCPv6/RA/NDP
+#    纯二层 WDS/AP 不做任何 v6 路由/委派；内核 CONFIG_IPV6 仍保留（NSS 依赖）。
+uci -q delete network.lan.ip6assign 2>/dev/null || true
+uci -q set   network.lan.delegate='0' 2>/dev/null || true
+uci -q set   network.lan.ipv6='0' 2>/dev/null || true
+uci -q set   dhcp.lan.dhcpv6='disabled' 2>/dev/null || true
+uci -q set   dhcp.lan.ra='disabled' 2>/dev/null || true
+uci -q set   dhcp.lan.ndp='disabled' 2>/dev/null || true
+uci -q set   dhcp.lan.master='0' 2>/dev/null || true
+uci -q commit network 2>/dev/null || true
+uci -q commit dhcp 2>/dev/null || true
+echo "IPv6 委派: delegate=$(uci -q get network.lan.delegate) dhcpv6=$(uci -q get dhcp.lan.dhcpv6) ra=$(uci -q get dhcp.lan.ra)" >> "$REPORT"
+
+# ③ 主题注册（静态 /etc/config/luci 之外再兜一次，防 overlay 里旧值遮蔽）
+if [ -x /etc/init.d/luci-fix ]; then
+  /etc/init.d/luci-fix start >/dev/null 2>&1 || true
+fi
+echo "主题: mediaurlbase=$(uci -q get luci.main.mediaurlbase 2>/dev/null)" >> "$REPORT"
+
+# ④ 无线：先补 phy（幂等，已有 phy 立即返回），再看 wireless 是否为空
+if [ -x /etc/init.d/nwrt-wifi-bringup ]; then
+  /etc/init.d/nwrt-wifi-bringup start >/dev/null 2>&1 || true
+fi
+PHY=$(ls -1 /sys/class/ieee80211 2>/dev/null | wc -l)
+echo "phy 数: $PHY" >> "$REPORT"
+echo "ath11k 模块: $(find /lib/modules -type f \( -name 'ath11k.ko*' -o -name 'ath11k_ahb.ko*' \) 2>/dev/null | head -2 | tr '\n' ' ')" >> "$REPORT"
+
+RN=$(uci -q show wireless 2>/dev/null | grep -c '^wireless\.radio[01]=' || true)
+if [ "$RN" -lt 2 ] && [ -x /usr/sbin/nwrt-apply-mode ]; then
+  # 只在结构确实缺失时下发一次；apply-mode 内部 .configured 会再挡一层
+  /usr/sbin/nwrt-apply-mode boot >/dev/null 2>&1 || true
+  echo "出厂配置: wireless 结构缺失($RN)，已由 apply-mode 一次性下发" >> "$REPORT"
+else
+  echo "出厂配置: wireless 已有 $RN 个 radio，跳过下发（升级保持）" >> "$REPORT"
+fi
+wifi up >/dev/null 2>&1 || true
+echo "5G 信道=$(uci -q get wireless.radio1.channel 2>/dev/null) 频宽=$(uci -q get wireless.radio1.htmode 2>/dev/null) 功率=$(uci -q get wireless.radio1.txpower 2>/dev/null)" >> "$REPORT"
+
+# ⑤ 开机自检回执（quiet 也可见）
+[ -x /usr/sbin/nwrt-boot-check ] && /usr/sbin/nwrt-boot-check >/dev/null 2>&1 || true
+[ -x /usr/sbin/nwrt-factory-check ] && /usr/sbin/nwrt-factory-check --report >> "$REPORT" 2>&1 || true
+
+printf 'done\n' > "$MARK"
+echo "=== 完成：刷完跑 nwrt-factory-check 逐项核对 ===" >> "$REPORT"
+exit 0

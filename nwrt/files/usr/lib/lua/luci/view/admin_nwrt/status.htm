@@ -1,4 +1,16 @@
 <%+header%>
+<!-- R91 · 三页统一导航条：概览 / 常用设置 / 运行状态 / 系统后台，全站一套登录 -->
+<%
+  local nwdsp = require "luci.dispatcher"
+%>
+<nav class="nw-nav" aria-label="WDS/AP 界面导航">
+  <span class="nw-nav-brand">WDS/AP · UBNT</span>
+  <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','overview')%>">📊 概览</a>
+  <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt')%>">⚙ 常用设置</a>
+  <a class="nw-nav-a active" href="<%=nwdsp.build_url('admin','nwrt','status')%>">📈 运行状态</a>
+  <a class="nw-nav-a" href="<%=nwdsp.build_url('admin')%>">🔧 系统后台</a>
+  <span class="nw-nav-tip">全站一套登录 · 三页互访</span>
+</nav>
 <%
   local sys = require "luci.sys"
   local util = require "luci.util"

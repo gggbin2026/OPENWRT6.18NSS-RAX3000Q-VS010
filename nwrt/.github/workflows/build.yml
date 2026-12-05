@@ -507,6 +507,7 @@ jobs:
                    etc/nwrt/user.cfg etc/nwrt/led.conf \
                    etc/sysctl.d/99-nwrt-no-ipv6.conf \
                    usr/lib/lua/luci/controller/admin/nwrt.lua \
+                   usr/lib/lua/luci/view/admin_nwrt/overview.htm \
                    usr/sbin/nwrt-luci-check usr/sbin/nwrt-mem ; do
             [ -s "$INJ/$f" ] || err "R66 注入文件缺失/为空: $INJ/$f"
           done
@@ -564,6 +565,12 @@ jobs:
           #     两台 job 的 #11 Build 其实都 success，固件却被自己拦下没打包。
           #   这里改查「机型 BDF 源文件 + 最终 rootfs」，找不到也只记录。
           KO=$(find build_dir -type f \( -name 'ath11k.ko' -o -name 'ath11k_ahb.ko' \) 2>/dev/null | head -1 || true)
+          # 🔴 R89 · 不再「只记录」：#21 与 R88 实机两次复现「kmodloader 只加载
+          #   zram/tun/GACT/…、完全没有 ath11k → 有线全通、双频零射频」，
+          #   而旧版把 KO 判空放在软诊断里，CI 全绿照发半残固件。
+          #   编译产物里连 .ko 都没有 → 直接停编（最终判定仍由镜像回读段复核）。
+          [ -n "$KO" ] || err "R89 编译产物缺 ath11k.ko/ath11k_ahb.ko（无线必然零射频，拒绝出包）"
+          echo "[wifi] R89 硬条件 C：ath11k 模块产物 = ${KO:-无}"
           BDFSRC=$(find build_dir -type f \( -name "board-${BD}.*" -o -name 'board-*.ipq5018' -o -name 'board-*.qcn6122' \) 2>/dev/null | head -3 || true)
           BDFINST=$(find build_dir staging_dir bin -type f -path '*ath11k*' -name 'board-2.bin' 2>/dev/null | head -1 || true)
           FW=$(find build_dir bin -type f -name 'q6_fw.mdt' 2>/dev/null | head -1 || true)
@@ -713,12 +720,51 @@ jobs:
             wds) chkg etc/nwrt/user.cfg 'ssid5=WDS-Z' ;;
             ap)  chkg etc/nwrt/user.cfg 'ssid2=AP-WIFI' ;;
           esac
+          # ── R89 · 实机回读倒逼的 4 组硬校验（此前 CI 全绿却发出半残固件）──
+          #   ① 无线驱动产物：不再只查 .config 符号，直接查解包后的 rootfs
+          KO89=$(find "$R/lib/modules" -type f \( -name 'ath11k.ko' -o -name 'ath11k.ko.gz' \
+                    -o -name 'ath11k_ahb.ko' -o -name 'ath11k_ahb.ko.gz' \) 2>/dev/null | head -1)
+          [ -n "$KO89" ] || { echo "::error::R89 镜像里没有 ath11k.ko/ath11k_ahb.ko（零射频，拒绝出包）"; BAD=1; }
+          MAC89=$(find "$R/lib/modules" -type f \( -name 'mac80211.ko*' -o -name 'cfg80211.ko*' \) 2>/dev/null | head -1)
+          [ -n "$MAC89" ] || { echo "::error::R89 镜像里没有 mac80211/cfg80211（无线起不来）"; BAD=1; }
+          for bd in IPQ5018/hw1.0 QCN6122/hw1.0; do
+            [ -e "$R/lib/firmware/ath11k/$bd/board-2.bin" ] \
+              || { echo "::error::R89 镜像缺 /lib/firmware/ath11k/$bd/board-2.bin（BDF 空包）"; BAD=1; }
+          done
+          #   ② rc.d 链接必须是「有效」链接：-e 对断链为假，旧版只查 4 个、这里查全 12 个
+          for l in S02nwrt-time S18luci-fix S19nwrt-passwd S21bridge-netfix S22l2-guard \
+                   S23nwrt-wifi-bringup S23no-firewall S24nwrt-mode S25nwrt-mem-tune \
+                   S26nwrt-longrun S28nwrt-ap-fallback S97nwrt-led; do
+            [ -e "$R/etc/rc.d/$l" ] || { echo "::error::R89 镜像缺/断链 $R/etc/rc.d/$l（开机动作不会执行）"; BAD=1; }
+          done
+          #   ③ R89 兜底与自检必须在镜像里
+          chk  etc/uci-defaults/99-nwrt-firstboot
+          chk  usr/sbin/nwrt-factory-check
+          chkg etc/uci-defaults/99-nwrt-firstboot 'nwrt-apply-mode boot'
+          chkg etc/uci-defaults/99-nwrt-firstboot 'dhcp.lan.dhcpv6'
+          #   ④ IPv6 前缀委派必须静态就关（用户点名）
+          chkg etc/config/dhcp "option dhcpv6 'disabled'"
+          chkg etc/config/dhcp "option ra 'disabled'"
+          chkg etc/config/network "option delegate '0'"
+          # R90：静态根入口（不依赖 S18 luci-fix），旧 overlay 也能直接进 LuCI
+          chk  etc/config/uhttpd
+          chkg etc/config/uhttpd "option index_page"
+          # R91 · 概览页回归 + 三页统一导航条（静态路径逐份验，⑦ 门禁按 chkg 清单回读）
+          chk  usr/lib/lua/luci/view/admin_nwrt/overview.htm
+          chkg usr/lib/lua/luci/view/admin_nwrt/overview.htm 'class="nw-nav"'
+          chkg usr/lib/lua/luci/view/admin_nwrt/setup.htm 'class="nw-nav"'
+          chkg usr/lib/lua/luci/view/admin_nwrt/status.htm 'class="nw-nav"'
+          chkg usr/lib/lua/luci/view/admin_nwrt/overview.htm 'data-nwrt-traffic'
+          chkg usr/lib/lua/luci/view/admin_nwrt/overview.htm 'ping 不通'
+          chkg www/luci-static/ubnt/cascade.css '.nw-nav-a.active'
+          chkg usr/lib/lua/luci/controller/admin/nwrt.lua 'action_overview_page'
+          echo "[squash] R89 硬校验：ath11k=${KO89:-无} mac80211=${MAC89:-无} / BDF×2 / rc.d×12 / uci-defaults / IPv6 委派"
           # 镜像里没有 /etc/config/wireless 是设计口径：由 S24 按 phy 生成（已验 wifi up）
-          [ "$BAD" = 0 ] || { echo "::error::R78 固件内容回读未通过，停止出包"; exit 1; }
-          echo "[squash] PASS：39 项配置全在（$P / $MODE）"
+          [ "$BAD" = 0 ] || { echo "::error::R78/R89 固件内容回读未通过，停止出包"; exit 1; }
+          echo "[squash] PASS：39 项配置 + R89 硬校验 + R91 概览/三页导航全在（$P / $MODE）"
           {
             echo "## ✅ R78.14 固件内容回读（$P）"
-            echo "- 39 项实证：$MODE；最终镜像 \`$BIN\` 含 squashfs 魔数（不再从 UBI/tar 容器切片）"
+            echo "- 39 项 + R91 概览/导航实证：$MODE；最终镜像 \`$BIN\` 含 squashfs 魔数（不再从 UBI/tar 容器切片）"
             echo "- 主题 / 控制器 / rc.d / 出厂标记 / 5G 开启 / LED / 完整时区名全在；无线由 S24 开机生成并 \`wifi up\`"
           } >> "$GITHUB_STEP_SUMMARY"
 

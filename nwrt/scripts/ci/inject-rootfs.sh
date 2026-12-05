@@ -111,9 +111,10 @@ BAD=0
 for f in etc/shadow etc/hotplug.d/ieee80211/20-nss-wifi-netifd \
          etc/init.d/nwrt-wifi-bringup etc/init.d/nwrt-mem-tune \
          etc/init.d/nwrt-passwd etc/init.d/luci-fix \
-         etc/config/luci etc/nwrt/user.cfg etc/nwrt/led.conf \
+         etc/config/luci etc/config/uhttpd etc/nwrt/user.cfg etc/nwrt/led.conf \
          etc/sysctl.d/99-nwrt-no-ipv6.conf \
          usr/lib/lua/luci/controller/admin/nwrt.lua \
+         usr/lib/lua/luci/view/admin_nwrt/overview.htm \
          usr/sbin/nwrt-luci-check usr/sbin/nwrt-mem ; do
   [ -s "$INJ/$f" ] || { echo "::error::R66 注入缺失/为空: $INJ/$f"; BAD=1; }
 done
@@ -171,6 +172,19 @@ grep -q 'data-nwrt-traffic' "$INJ/usr/lib/lua/luci/view/admin_nwrt/setup.htm" \
   || { echo "::error::R77 本模式界面没挂流量卡"; BAD=1; }
 grep -q 'data-nwrt-traffic' "$INJ/usr/lib/lua/luci/view/admin_nwrt/status.htm" \
   || { echo "::error::R77 运行状态页没挂流量卡"; BAD=1; }
+# R91 · 概览回归 + 三页统一导航条：四份视图一份都不能漏插
+for vw in usr/lib/lua/luci/view/admin_nwrt/overview.htm \
+          usr/lib/lua/luci/view/admin_nwrt/setup.htm \
+          usr/lib/lua/luci/view/admin_nwrt/status.htm ; do
+  grep -qF 'class="nw-nav"' "$INJ/$vw" \
+    || { echo "::error::R91 $vw 缺统一导航条（三页互访断链）"; BAD=1; }
+  grep -qF "'nwrt','overview'" "$INJ/$vw" \
+    || { echo "::error::R91 $vw 缺概览入口"; BAD=1; }
+done
+grep -qF '.nw-nav-a.active' "$INJ/www/luci-static/ubnt/cascade.css" \
+  || { echo "::error::R91 主题缺导航条样式"; BAD=1; }
+grep -qF 'action_overview_page' "$INJ/usr/lib/lua/luci/controller/admin/nwrt.lua" \
+  || { echo "::error::R91 控制器没注册概览节点"; BAD=1; }
 # R78：无线 5G 恒开 / 主题 / LED 绿灯 / 时区 / 出厂标记
 [ "$(cat "$INJ/etc/nwrt/cfg-rev" 2>/dev/null)" = 4 ] \
   || { echo "::error::R78 cfg-rev 没写进固件（开机不会强制出厂注入）"; BAD=1; }
