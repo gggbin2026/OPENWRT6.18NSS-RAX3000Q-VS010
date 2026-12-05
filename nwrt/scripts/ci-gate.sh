@@ -2,7 +2,7 @@
 # ═══════════════════════════════════════════════════════════════════
 # R78.5 · 编译前秒级门禁（一个文件 / 一条命令 / 一行输出）
 #
-#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 23/23 PASS（约 5s）
+#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 24/24 PASS（约 5s）
 #
 # 只查「会让 GitHub 拒跑 / make 挂掉 / 出半残固件」的硬条件。
 # 其余文档审计（老仓 1307 行 verify.sh）已归档到 nwrt/archive/legacy/，不进 CI。
@@ -275,8 +275,23 @@ ck('㉓ preflight 在红线体检之前调用兜底脚本',
 ck('㉓ 板级说明写明 BDF≠ART / QCN6122 不改名 / 上游优先',
    all(k in (_bd/'README.md').read_text(encoding='utf-8') for k in ('BDF 补不了','QCN6102','不覆盖')))
 
+# ── ㉔ R88 · 根 CHECKSUMS 防漂移（布局变了必须重算，中间文件不得入库）──
+_cs = (REPO/'CHECKSUMS.sha256').read_text(encoding='utf-8').splitlines()
+_badcs, _listed = [], set()
+for _line in _cs:
+    _h, _rel = _line.split(None, 1)
+    _rel = _rel.strip(); _listed.add(_rel)
+    _f = REPO/_rel
+    if not _f.is_file() or hashlib.sha256(_f.read_bytes()).hexdigest() != _h:
+        _badcs.append(_rel)
+ck('㉔ 根 CHECKSUMS 全自洽（每条路径存在且哈希对）', not _badcs, _badcs[:3])
+_allf = {q.relative_to(REPO).as_posix() for q in REPO.rglob('*')
+         if q.is_file() and q != (REPO/'CHECKSUMS.sha256') and '.git' not in q.relative_to(REPO).parts}
+_orphan = sorted(_allf - _listed)
+ck('㉔ 仓内无未登记文件（防中间产物/布局漂移）', not _orphan, _orphan[:3])
+
 print()
 if F:
     print('[ci-gate] ❌ %d 项未过：%s'%(len(F),', '.join(F[:6]))); sys.exit(1)
-print('[ci-gate] ✅ 23/23 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
+print('[ci-gate] ✅ 24/24 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
 PY
