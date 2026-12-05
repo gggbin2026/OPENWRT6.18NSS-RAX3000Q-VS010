@@ -400,6 +400,11 @@ jobs:
         run: |
           set -eu
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-rootfs.sh"
+          # R92 · BDF 进通用 rootfs：上游 ipq-wifi 用 install-overlay +
+          #   CONFIG_TARGET_PER_DEVICE_ROOTFS=y，board-2.bin 只进设备 overlay，
+          #   不在通用 root.squashfs；下面的 R89 回读解包的是通用 squashfs，
+          #   不补这一份就会误报「BDF 空包」把 6 个 job 全拦下。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
       # 上游第 6 步：下载源码（3 次重试 + 超时保护）
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
@@ -721,6 +726,11 @@ jobs:
             ap)  chkg etc/nwrt/user.cfg 'ssid2=AP-WIFI' ;;
           esac
           # ── R89 · 实机回读倒逼的 4 组硬校验（此前 CI 全绿却发出半残固件）──
+          #   R92 口径更正：kmodloader 阶段不加载 ath11k 是上游刻意设计
+          #     （见 nwrt/config/wds-ap.fragment 注释），NSS firmware plane armed
+          #     之后才加载；实机「无线没起来」的真断点是触发链，不是 BDF 空包。
+          #     这里【仍逐 bus 硬查 board-2.bin，一条没放宽】：R92 已把 BDF
+          #     静态注入通用 rootfs，正常固件必然有；真缺件照样停编。
           #   ① 无线驱动产物：不再只查 .config 符号，直接查解包后的 rootfs
           KO89=$(find "$R/lib/modules" -type f \( -name 'ath11k.ko' -o -name 'ath11k.ko.gz' \
                     -o -name 'ath11k_ahb.ko' -o -name 'ath11k_ahb.ko.gz' \) 2>/dev/null | head -1)

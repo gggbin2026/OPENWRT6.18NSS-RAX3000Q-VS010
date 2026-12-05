@@ -2,7 +2,7 @@
 # ═══════════════════════════════════════════════════════════════════
 # R78.5 · 编译前秒级门禁（一个文件 / 一条命令 / 一行输出）
 #
-#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 27/27 PASS（约 5s）
+#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 28/28 PASS（约 5s）
 #
 # 只查「会让 GitHub 拒跑 / make 挂掉 / 出半残固件」的硬条件。
 # 其余文档审计（老仓 1307 行 verify.sh）已归档到 nwrt/archive/legacy/，不进 CI。
@@ -442,8 +442,74 @@ ck('㉗ R91 未改编译链顺序 / 6 包产物口径',
                            '- name: Collect + 改名 + 校验和',
                            '- name: Upload firmware', 'workflow_dispatch')))
 
+# ── ㉘ R92 · BDF 静态注入（修 R89 回读误报，不放宽任何硬校验）──
+_bdf = ROOT/'scripts/ci/inject-bdf.sh'
+_bdft = _bdf.read_text(encoding='utf-8') if _bdf.is_file() else ''
+ck('㉘ inject-bdf.sh 存在且 sh -n 通过',
+   _bdf.is_file() and subprocess.run(['sh','-n',str(_bdf)],capture_output=True).returncode==0)
+_y92 = (REPO/'.github/workflows/build.yml').read_text(encoding='utf-8')
+_mer = _y92[_y92.find('name: 合并 rootfs'):_y92.find('name: Download sources')]
+ck('㉘ 合并 rootfs 在 inject-rootfs.sh 之后调用 inject-bdf.sh',
+   'inject-rootfs.sh' in _mer and 'inject-bdf.sh' in _mer
+   and _mer.find('inject-rootfs.sh') < _mer.find('inject-bdf.sh'))
+ck('㉘ BDF 取源为 ipq-wifi 包 files（与 install-overlay 同源，不分叉）',
+   'package/firmware/ipq-wifi/files' in _bdft and 'nwrt/board' not in _bdft)
+ck('㉘ 三机型 BD 映射齐（vs010 / rax3000q / mr3000d-ci）',
+   all(k in _bdft for k in ('vs010)        BD=cucc_vs010','rax3000q)     BD=cmcc_rax3000q',
+                            'mr3000d-ci)   BD=cmcc_mr3000d-ci')))
+ck('㉘ 两条 bus 都注入且带 QCA-ATH11K-BOARD 魔数校验',
+   'IPQ5018/hw1.0' in _bdft and 'QCN6122/hw1.0' in _bdft
+   and 'QCA-ATH11K-BOARD' in _bdft)
+ck('㉘ R89 硬校验未被删除/放宽（仍逐 bus 查 board-2.bin）',
+   'for bd in IPQ5018/hw1.0 QCN6122/hw1.0; do' in _y92
+   and 'R89 镜像缺 /lib/firmware/ath11k/$bd/board-2.bin' in _y92
+   and '[ "$BAD" = 0 ] ||' in _y92)
+ck('㉘ 两份 workflow 逐字节一致（R92）',
+   hashlib.sha256((REPO/'.github/workflows/build.yml').read_bytes()).digest()
+   == hashlib.sha256((ROOT/'.github/workflows/build.yml').read_bytes()).digest())
+ck('㉘ 编译链顺序 / 6 包产物口径不变',
+   all(k in _y92 for k in ('- name: Build\n','- name: Check the output',
+                           '- name: Collect + 改名 + 校验和','- name: Upload firmware')))
+# 真跑：mock 编译树里放三机型 6 份源，跑 6 组合，验两份 board-2.bin 与源逐字节一致
+_M92 = pathlib.Path(tempfile.mkdtemp(prefix='nwrt-bdf92-'))
+try:
+    _s92 = _M92/'openwrt/package/firmware/ipq-wifi/files'; _s92.mkdir(parents=True)
+    (_M92/'openwrt/files').mkdir(parents=True)
+    (_M92/'nwrt/scripts/ci').mkdir(parents=True)
+    shutil.copy(_bdf, _M92/'nwrt/scripts/ci/inject-bdf.sh')
+    for _bd in ('cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci'):
+        for _ex in ('ipq5018','qcn6122'):
+            (_s92/f'board-{_bd}.{_ex}').write_bytes(
+                b'QCA-ATH11K-BOARD' + _bd.encode() + _ex.encode() + b'\x00'*32)
+    _ok92 = []
+    for _dev, _bd in (('vs010','cucc_vs010'),('rax3000q','cmcc_rax3000q'),
+                      ('mr3000d-ci','cmcc_mr3000d-ci')):
+        for _pf in ('wds','ap'):
+            _fw = _M92/'openwrt/files/lib/firmware/ath11k'
+            if _fw.exists(): shutil.rmtree(_fw)
+            _e = os.environ.copy(); _e.update(GITHUB_WORKSPACE=str(_M92), NWRT_DEVICE=_dev)
+            _r = subprocess.run(['bash',str(_M92/'nwrt/scripts/ci/inject-bdf.sh')],
+                                env=_e,capture_output=True,text=True,timeout=30)
+            _a = _fw/'IPQ5018/hw1.0/board-2.bin'; _b = _fw/'QCN6122/hw1.0/board-2.bin'
+            _ok92.append(_r.returncode==0 and _a.is_file() and _b.is_file()
+                         and _a.read_bytes()==(_s92/f'board-{_bd}.ipq5018').read_bytes()
+                         and _b.read_bytes()==(_s92/f'board-{_bd}.qcn6122').read_bytes())
+    ck('㉘ inject-bdf.sh 真跑 6 组合 RC=0 且两份 board-2.bin 与源逐字节一致',
+       all(_ok92), [i for i,v in enumerate(_ok92) if not v])
+    _e = os.environ.copy(); _e.update(GITHUB_WORKSPACE=str(_M92), NWRT_DEVICE='bogus')
+    ck('㉘ 未知机型必须拒绝（防串机型 BDF）',
+       subprocess.run(['bash',str(_M92/'nwrt/scripts/ci/inject-bdf.sh')],
+                      env=_e,capture_output=True,timeout=30).returncode!=0)
+    (_s92/'board-cucc_vs010.qcn6122').unlink()
+    _e.update(NWRT_DEVICE='vs010')
+    ck('㉘ BDF 源缺失必须拒绝（不拿半残固件放行）',
+       subprocess.run(['bash',str(_M92/'nwrt/scripts/ci/inject-bdf.sh')],
+                      env=_e,capture_output=True,timeout=30).returncode!=0)
+finally:
+    shutil.rmtree(_M92, ignore_errors=True)
+
 print()
 if F:
     print('[ci-gate] ❌ %d 项未过：%s'%(len(F),', '.join(F[:6]))); sys.exit(1)
-print('[ci-gate] ✅ 27/27 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
+print('[ci-gate] ✅ 28/28 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
 PY
