@@ -1,0 +1,179 @@
+#!/bin/sh
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R65 · LED 应用器（绿色常亮 + 绿/黄交替闪烁）
+#   S97 nwrt-led 开机调用；上层入口 USE_PROCD=0 一次性。
+#   R65 默认 TRAFFIC_MODE=alternate：就绪绿灯常亮作 ALT_LED，第二颗灯作
+#   TRAFFIC_LED，单进程守护按多接口计数交替翻转（覆盖 LAN + WIFI）。
+#   可选 TRAFFIC_MODE=netdev：绿灯挂内核 netdev trigger（link=1 + tx/rx=1），
+#   原生零 CPU 零常驻、同颗绿灯闪 —— 想压内存就切这个。
+#   所有路径可注入（LED_SYSFS / NET_SYSFS / LED_CONF），供 verify.sh 本地 mock 真跑。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+ROOT=${LED_SYSFS:-/sys/class/leds}
+NET=${NET_SYSFS:-/sys/class/net}
+CONF=${LED_CONF:-/etc/nwrt/led.conf}
+BIN=${LED_TRAFFIC_BIN:-/usr/sbin/nwrt-led-traffic}
+PIDF=${LED_PID:-/var/run/nwrt-led-traffic.pid}
+
+getconf(){
+  v=$(grep -m1 "^$1=" "$CONF" 2>/dev/null | cut -d= -f2-)
+  printf '%s' "${v:-$2}"
+}
+READYC=$(getconf READY_CANDIDATES 'green:wan,green:status,led-status:status,led-status,status')
+WARNC=$(getconf WARN_CANDIDATES 'red:lan,red:status,led-power:power,led-power,power,led-0:status,blue:status,led-status:status')
+READYW=$(getconf READY_WORDS 'green,status,wan,running,led-status')
+EXCLW=$(getconf EXCLUDE_WORDS 'red,blue,power,boot,failsafe,upgrade')
+ONREADY=$(getconf TRAFFIC_ON_READY 1)
+DEV=$(getconf TRAFFIC_DEV 'eth1')
+DEVS=$(getconf TRAFFIC_DEVS 'eth1,br-lan,lan1,lan2,lan3,lan4,wan,wlan0,wlan1')
+INTERVAL=$(getconf TRAFFIC_INTERVAL 50)
+TMODE=$(getconf TRAFFIC_MODE 'netdev')
+ALTMS=$(getconf ALT_BLINK_MS 200)
+DAEMON=$(getconf FALLBACK_DAEMON 0)
+IDLE=$(getconf TRAFFIC_IDLE on)
+
+# 逗号串切分（dash 安全，不用 IFS / 管道子 shell）
+pick(){ # <候选串> → 第一个存在的 LED 目录
+  rest=$1
+  while [ -n "$rest" ]; do
+    case "$rest" in
+      *,*) n=${rest%%,*}; rest=${rest#*,} ;;
+      *)   n=$rest; rest='' ;;
+    esac
+    [ -n "$n" ] && [ -d "$ROOT/$n" ] && { printf '%s' "$ROOT/$n"; return 0; }
+  done
+  return 1
+}
+# R63 兜底：按名字关键字找绿灯，排除红/蓝/电源/启动灯；最后取任意一颗
+pick_by_words(){
+  best=''
+  for d in "$ROOT"/*; do
+    [ -d "$d" ] || continue
+    b=${d##*/}
+    skip=0; r=$EXCLW
+    while [ -n "$r" ]; do
+      case "$r" in *,*) w=${r%%,*}; r=${r#*,} ;; *) w=$r; r='' ;; esac
+      case "$b" in *"$w"*) skip=1; break ;; esac
+    done
+    [ "$skip" = 1 ] && continue
+    r=$READYW
+    while [ -n "$r" ]; do
+      case "$r" in *,*) w=${r%%,*}; r=${r#*,} ;; *) w=$r; r='' ;; esac
+      case "$b" in *"$w"*) printf '%s' "$d"; return 0 ;; esac
+    done
+    [ -z "$best" ] && best=$d
+  done
+  [ -n "$best" ] && { printf '%s' "$best"; return 0; }
+  return 1
+}
+pick_any(){
+  for d in "$ROOT"/*; do [ -d "$d" ] && { printf '%s' "$d"; return 0; }; done
+  return 1
+}
+led_write(){ [ -e "$1/$2" ] && printf '%s\n' "$3" > "$1/$2" 2>/dev/null; return 0; }
+maxb(){ [ -r "$1/max_brightness" ] && cat "$1/max_brightness" 2>/dev/null || printf '255\n'; }
+log(){ nwrt_qlog nwrt-led "$1"; }
+
+RD=$(pick "$READYC") || RD=''
+[ -z "$RD" ] && { RD=$(pick_by_words) || RD=''; }
+[ -z "$RD" ] && { RD=$(pick_any) || RD=''; }
+
+# R63：同颗绿灯闪（ONREADY=1）；alternate 或 ONREADY=0 才挑第二颗灯
+if [ "$ONREADY" = 1 ] && [ "$TMODE" = netdev ]; then
+  TF=$RD
+else
+  TF=$(pick "$WARNC") || TF=''
+  [ -n "$TF" ] && [ "$TF" = "$RD" ] && TF=''
+fi
+
+system_ready(){
+  [ -n "$RD" ] || { log 'FAILED 找不到任何 LED sysfs（内核缺 kmod-leds-gpio？），LED 不接管'; return 1; }
+  for d in "$ROOT"/*; do
+    [ -d "$d" ] || continue
+    [ "$d" = "$RD" ] && continue
+    led_write "$d" trigger none
+    led_write "$d" brightness 0
+  done
+  led_write "$RD" trigger none
+  led_write "$RD" brightness "$(maxb "$RD")"
+  log "R63 系统就绪：$(basename "$RD") 绿色常亮（其余灯已灭）"
+}
+has_netdev_trigger(){
+  [ -n "$TF" ] && [ -r "$TF/trigger" ] && grep -qw netdev "$TF/trigger" 2>/dev/null
+}
+choose_dev(){
+  for c in "$DEV" br-lan eth1; do
+    [ -d "$NET/$c" ] && { printf '%s' "$c"; return 0; }
+  done
+  printf '%s' "$DEV"
+}
+native_mode(){
+  D=$(choose_dev)
+  # Linux 4.16+ / 6.18 的 ledtrig-netdev ABI：device_name / interval / link / tx / rx
+  # 没有 mode 文件（OpenWrt base-files 2018 起逐个写 3 个文件）
+  led_write "$TF" trigger netdev
+  led_write "$TF" device_name "$D"
+  led_write "$TF" interval "$INTERVAL"
+  led_write "$TF" link 1      # 链路 up → 绿色常亮
+  led_write "$TF" tx 1        # 有收发 → 同一颗绿灯闪
+  led_write "$TF" rx 1
+  log "R63 原生 netdev：$(basename "$TF") 随 $D 收发绿色闪烁（LAN+WIFI）"
+}
+fallback_mode(){
+  led_write "$TF" trigger none
+  if [ "$TF" = "$RD" ]; then
+    led_write "$TF" brightness "$(maxb "$TF")"   # 同颗灯：无流量也保持绿色常亮
+  else
+    led_write "$TF" brightness 0
+  fi
+  if [ "$DAEMON" = 1 ] && [ -x "$BIN" ] && [ -w "$TF/brightness" ]; then
+    # 🔴 必须重定向：常驻进程继承调用方 stdout/stderr 管道会让父进程等 EOF 挂死
+    LED_SYSFS="$ROOT" NET_SYSFS="$NET" LED_TRAFFIC_DEV="$(choose_dev)" \
+      LED_TRAFFIC_DEVS="$DEVS" LED_TRAFFIC_IDLE="$IDLE" \
+      LED_TRAFFIC_LED="$TF" LED_ALT_LED="$RD" LED_ALT_MS="$ALTMS" \
+      "$BIN" >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "$PIDF" 2>/dev/null || true
+    log "R63 守护兜底：$(basename "$TF") 随多接口计数闪烁（FALLBACK_DAEMON=1）"
+  else
+    log "R63 缺 netdev trigger 且 FALLBACK_DAEMON=0：仅绿色常亮，流量闪灯未启用（如实，不假装）"
+  fi
+}
+kill_daemon(){
+  [ -f "$PIDF" ] || return 0
+  p=$(cat "$PIDF" 2>/dev/null)
+  [ -n "$p" ] && kill "$p" 2>/dev/null || true
+  rm -f "$PIDF" 2>/dev/null || true
+}
+case "${1:-start}" in
+  start)
+    kill_daemon
+    # 🔴 能力探测必须在写 trigger 之前读进变量：system_ready() 会把非就绪灯
+    #    的 trigger 清成 none，若之后再读 trigger 列表，永远判不到 netdev。
+    HAS_NETDEV=0
+    has_netdev_trigger && HAS_NETDEV=1
+    system_ready
+    if [ "$TMODE" = alternate ] && [ -n "$RD" ] && [ -n "$TF" ] && [ "$TF" != "$RD" ]; then
+      DAEMON=1 fallback_mode          # 可选：绿 / 第二颗灯交替（保留旧口径）
+    elif [ "$HAS_NETDEV" = 1 ]; then native_mode
+    elif [ -n "$TF" ]; then fallback_mode
+    else log '未找到流量灯，仅系统就绪灯' ; fi
+    ;;
+  stop)
+    kill_daemon
+    if [ -n "$TF" ] && [ "$TF" != "$RD" ]; then
+      led_write "$TF" trigger none; led_write "$TF" brightness 0
+    fi
+    # 就绪灯保持常亮：服务停了系统仍在跑
+    [ -n "$RD" ] && { led_write "$RD" trigger none; led_write "$RD" brightness "$(maxb "$RD")"; }
+    ;;
+  status)
+    if [ -n "$TF" ] && [ -r "$TF/trigger" ] && grep -qw netdev "$TF/trigger" 2>/dev/null; then
+      echo "nwrt-led: R63 原生 netdev（dev=$(choose_dev), 绿灯=$(basename "$TF"), 同颗闪=$ONREADY）"
+    elif [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then
+      echo "nwrt-led: R63 守护兜底（pid=$(cat "$PIDF")）"
+    else
+      echo "nwrt-led: R63 仅绿色常亮 / 流量闪灯未启用"
+    fi
+    ;;
+  *) echo "用法: $0 start|stop|status" ;;
+esac
+exit 0

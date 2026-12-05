@@ -1,0 +1,10 @@
+#!/bin/sh
+# R76.1 · 上级 DHCP 后来恢复时清掉回落地址（事件触发、零常驻）
+#   排在 90-nwrt-devname 之前：先删 172.10.10.241/22，再按真实租约改名，
+#   避免 90 读到回落地址把设备名算成 AP-241。
+#   WDS / 手动静态由 nwrt-ap-fallback 内部秒退，不产生任何副作用。
+[ "$INTERFACE" = lan ] || exit 0
+case "$ACTION" in ifup|ifupdate) ;; *) exit 0 ;; esac
+[ -x /usr/sbin/nwrt-ap-fallback ] || exit 0
+/usr/sbin/nwrt-ap-fallback clear 2>/dev/null || true
+exit 0
