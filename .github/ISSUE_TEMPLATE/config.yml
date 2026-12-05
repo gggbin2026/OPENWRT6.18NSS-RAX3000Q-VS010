@@ -1,8 +1,0 @@
-blank_issues_enabled: false
-contact_links:
-  - name: QSDK 固件（r 版本）/ QSDK firmware (r releases)
-    url: https://github.com/FlyFish-go/H3C-RT3000-Product-R1/issues
-    about: 高通 QSDK 内核的 H3C Magic 固件的问题请到这里 / Issues with the QSDK-based H3C Magic firmware go here.
-  - name: U-Boot 和救援页 / U-Boot and the rescue page
-    url: https://github.com/FlyFish-go/IPQ50XX-Uboot/issues
-    about: 刷机、救援页、系统槽切换的问题请到这里 / Flashing, the rescue page and system slots.
