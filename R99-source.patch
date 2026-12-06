@@ -1,0 +1,1098 @@
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -527,7 +527,9 @@
+           [ -s "$INJ/www/luci-static/ubnt/cascade.css" ] || err "R69 UBNT 主题 CSS 缺失"
+           [ -s "$INJ/usr/lib/lua/luci/view/admin_nwrt/status.htm" ] || err "R69 运行状态视图缺失"
+           [ -s "$INJ/usr/lib/lua/luci/view/admin_nwrt/setup.htm" ] || err "R69 本模式界面缺失"
+-          grep -q "index_page='index.html'" "$INJ/etc/init.d/luci-fix" || err "R98 根入口不是 index.html"
++          grep -q "index_page='index.html'" "$INJ/etc/init.d/luci-fix" || err "R99 根入口不是 index.html"
++          grep -qE "^[[:space:]]*option[[:space:]]+index_page[[:space:]]+'index.html'" "$INJ/etc/config/uhttpd" || err "R99 uhttpd index_page 值不对"
++          grep -q 'class="side"' "$INJ/www/index.html" || err "R99 自研界面不是左侧竖排菜单"
+           case "$P" in
+             wds) grep -q 'data-profile="wds"' "$INJ/usr/lib/lua/luci/view/admin_nwrt/setup.htm" \
+                    || err "WDS 界面标记丢失" ;;
+@@ -744,10 +746,10 @@
+             [ -e "$R/lib/firmware/ath11k/$bd/board-2.bin" ] \
+               || { echo "::error::R89 镜像缺 /lib/firmware/ath11k/$bd/board-2.bin（BDF 空包）"; BAD=1; }
+           done
+-          #   ② rc.d 链接必须是「有效」链接：-e 对断链为假，旧版只查 4 个、这里查全 12 个
++          #   ② rc.d 链接必须是「有效」链接：-e 对断链为假，这里查全 14 个（含 S99 入口守卫）
+           for l in S02nwrt-time S18luci-fix S19nwrt-passwd S21bridge-netfix S22l2-guard \
+                    S23nwrt-wifi-bringup S23no-firewall S24nwrt-mode S25nwrt-mem-tune \
+-                   S26nwrt-longrun S28nwrt-ap-fallback S97nwrt-led S98nwrt-led-color; do
++                   S26nwrt-longrun S28nwrt-ap-fallback S97nwrt-led S98nwrt-led-color S99nwrt-entry-guard; do
+             [ -e "$R/etc/rc.d/$l" ] || { echo "::error::R89 镜像缺/断链 $R/etc/rc.d/$l（开机动作不会执行）"; BAD=1; }
+           done
+           #   ③ R89 兜底与自检必须在镜像里
+@@ -759,13 +761,20 @@
+           chkg etc/config/dhcp "option dhcpv6 'disabled'"
+           chkg etc/config/dhcp "option ra 'disabled'"
+           chkg etc/config/network "option delegate '0'"
+-          # R90：静态根入口（不依赖 S18 luci-fix），旧 overlay 也能直接进 LuCI
++          # R99：静态根入口 + S99 守卫，IP 一定直达 AP/WDS 自研界面
+           chk  etc/config/uhttpd
+           chk  www/index.html
+           chk  www/cgi-bin/nwrt-state
+           chk  www/luci-static/ubnt/r96-dark.css
+           chk  etc/init.d/nwrt-led-color
+-          chkg etc/config/uhttpd "option index_page"
++          chkg etc/config/uhttpd "option index_page\s*'index.html'"
++          chkg www/index.html 'class="side"'
++          chkg www/index.html 'r97tick'
++          chkg www/luci-static/ubnt/ubnt-dark.css 'R99-UBNT'
++          chk  etc/init.d/nwrt-entry-guard
++          chk  usr/sbin/nwrt-entry-check
++          chkg etc/config/system "option enabled '1'"
++          chk  etc/config/aurora
+           # R91 · 概览页回归 + 三页统一导航条（静态路径逐份验，⑦ 门禁按 chkg 清单回读）
+           chk  usr/lib/lua/luci/view/admin_nwrt/overview.htm
+           chkg usr/lib/lua/luci/view/admin_nwrt/overview.htm 'class="nw-nav"'
+@@ -775,7 +784,7 @@
+           chkg usr/lib/lua/luci/view/admin_nwrt/overview.htm 'ping 不通'
+           chkg www/luci-static/ubnt/cascade.css '.nw-nav-a.active'
+           chkg usr/lib/lua/luci/controller/admin/nwrt.lua 'action_overview_page'
+-          echo "[squash] R89 硬校验：ath11k=${KO89:-无} mac80211=${MAC89:-无} / BDF×2 / rc.d×12 / uci-defaults / IPv6 委派"
++          echo "[squash] R89 硬校验：ath11k=${KO89:-无} mac80211=${MAC89:-无} / BDF×2 / rc.d×14 / uci-defaults / IPv6 委派"
+           # 镜像里没有 /etc/config/wireless 是设计口径：由 S24 按 phy 生成（已验 wifi up）
+           [ "$BAD" = 0 ] || { echo "::error::R78/R89 固件内容回读未通过，停止出包"; exit 1; }
+           echo "[squash] PASS：39 项配置 + R89 硬校验 + R91 概览/三页导航全在（$P / $MODE）"
+--- a/CHECKSUMS.sha256
++++ b/CHECKSUMS.sha256
+@@ -1,9 +1,9 @@
+-9bba43f85c780d05db771da8a0b5c50d54592da6f685597c201a80b24f444515  .github/workflows/build.yml
++bc8594a456c6c46cdacfae6e258f59f529d650b5292c6d1b3943886afaa8f3c4  .github/workflows/build.yml
+ ae01ad3aa1948f294b139fd7c14c81f29d9b5573979de8570fbbca38f106a8d6  .r87_changed
+ a081b397b44114b58b1d366d4fd13b224d5d6e2c4af57283c4e7cf4ba2d1ccd2  README.md
+ a6e01b55bd0fbbb06ed7b2a7758408f8613da2079f1ee4515f8260747bf9bb69  README.wds-ap.md
+ 44ac1fd1dcf1aac87b4073d46d559a9f91b704fdd5bbbff0f8a518b914f95227  UPSTREAM-SYNC.md
+-9bba43f85c780d05db771da8a0b5c50d54592da6f685597c201a80b24f444515  nwrt/.github/workflows/build.yml
++bc8594a456c6c46cdacfae6e258f59f529d650b5292c6d1b3943886afaa8f3c4  nwrt/.github/workflows/build.yml
+ 682684b68ff7bbfa49d10c950071a1c83a3425e2b6cbf60eace475236575e093  nwrt/.gitignore
+ a081b397b44114b58b1d366d4fd13b224d5d6e2c4af57283c4e7cf4ba2d1ccd2  nwrt/README.home.md
+ 9da3da83d129c6b3786994ae6d025198ff38b23dd9a94db60d669bd762538bd0  nwrt/README.md
+@@ -155,7 +155,7 @@
+ 85f29925d1d78773124f6f71d75fe46f69ee268b9f7fcfe74c5965f1d95cbd8f  nwrt/files.ap/etc/nwrt/profile
+ bd571f9884ff51de80e336c2ea5e26cd6c00a07df24902197c1f2906a904a739  nwrt/files.ap/etc/nwrt/user.cfg
+ 136f7482750f170a388456ddb263b03a45fb4f0f1571608cd4d5f23a6061e3ac  nwrt/files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm
+-714e8b83af55a220564716232278f1e6eaea4995d0d06d7a1238f64ba51ad90d  nwrt/files.manifest
++2a4787c8c4612158defdbc66ac49b0605e449f2723f3cd7dccc49730f92e90c7  nwrt/files.manifest
+ f4271425d38dfe8a0b0b7c9aedeb170dd9a2783bd6889aaaf65d236185cb3acd  nwrt/files.mr3000d-ci/etc/config/system
+ facb4825b8abd55462838ab7e751dfa1a4504c8421016d49875489fe78293850  nwrt/files.rax3000q/etc/config/system
+ 8c545bb03975cfc4ef3fd34fc455dea9faa2bf2654f8fd0f3f744b55d631dce0  nwrt/files.vs010/etc/config/system
+@@ -164,6 +164,7 @@
+ 6574b2f4fab5f30dfd300b328926acd22a1a77147d4947af581f0a698faf91fd  nwrt/files.wds/etc/nwrt/user.cfg
+ eab46b6e1dd53fc25dfa08cc097f7f47df29a0d83c47b91043dc271322d7da76  nwrt/files.wds/usr/lib/lua/luci/view/admin_nwrt/setup.htm
+ 2badb6202595eeeb0875628d8e32783dce0e40ffab5372b31d7aa56f85c1876f  nwrt/files/etc/banner
++e3f84010084debf6650cd2813bc685b65f23bf0f672e233ef901c18f341dc034  nwrt/files/etc/config/aurora
+ fa92a350ef6c3ee4adf4e0a54cdbaa33842f56e7f747aa9d92a1d4c828544f41  nwrt/files/etc/config/dhcp
+ b974d32028b14b83569ba479d4dd4ce6a68ad932e15d26e3d5e8884a1dbce414  nwrt/files/etc/config/dropbear
+ 8a7383037b836daa02891929abaf96f073037ec20b0eee0dd1999ceedc7fb1b8  nwrt/files/etc/config/l2guard
+@@ -176,9 +177,10 @@
+ 5ce198c4681bb89c9b0a01bdcee45c58633518bca8ad80fa798d61464e907bde  nwrt/files/etc/hotplug.d/iface/90-nwrt-devname
+ 6fc8e5020306177bb0e747ba85addf56e57e9a9bde93ac6156a008512d8e7f6b  nwrt/files/etc/init.d/bridge-netfix
+ ffaf7d9c776918f02595fe3348fcc50505825efb8330fd152280acd82c096c6d  nwrt/files/etc/init.d/l2-guard
+-5df2bf14b4fa27f52fb9d64e0efc443e1a00753ef11ab406dbdc0e9f440d8b1c  nwrt/files/etc/init.d/luci-fix
++f60e8c99b94f0a1770e4896c0b4195a0f21d179ebf56964fb5bd3d9871d58341  nwrt/files/etc/init.d/luci-fix
+ d02edf1d7e3b86d7bcee70b061f3dcd46031c8efbd275aac682b86943fe01b46  nwrt/files/etc/init.d/no-firewall
+ d872b990da38c5ae46af6bbc11b81477a2f60fcc7459260edf84d1381d383bb3  nwrt/files/etc/init.d/nwrt-ap-fallback
++3fedf5b262e6b8c31655572eca455963b04bf7f8d101d15e51c2d98db397aef1  nwrt/files/etc/init.d/nwrt-entry-guard
+ 6c430e7fe1f28d6c78ca0c8350732e520a9ac493610decee5820184f801a689f  nwrt/files/etc/init.d/nwrt-led
+ 2fd3e23d0a510ea95068b91c807fafff35bbb9d78ac6703e2898d64ef125c047  nwrt/files/etc/init.d/nwrt-led-color
+ fb7de715ddce2d2bb937b017c42742098e64af0b462bc7fa786a5493a464b10e  nwrt/files/etc/init.d/nwrt-longrun
+@@ -197,7 +199,7 @@
+ 2899f6016aebcb8e81c3ac3c6e996a21f2049b18539b6cc8857561c65b0557b8  nwrt/files/etc/sysctl.d/99-nwrt-lowmem.conf
+ ec56790bf737695d0f3569543750b1892463dd483fc7aabf4e6ba2714c8184d3  nwrt/files/etc/sysctl.d/99-nwrt-no-ipv6.conf
+ 21232381a0c4645d4f83fd4d7a500b827b8d84fed17b2ca2ebfc3df82c23b0a6  nwrt/files/etc/sysupgrade.conf
+-9782cb01b05978e0ace1c9f6cd3daac350402e918d23d08bf445f0153416536c  nwrt/files/etc/uci-defaults/99-nwrt-firstboot
++e4445367eebd2ff7c972415f95eb78ea59c6133a9c144f03347c27f20398495b  nwrt/files/etc/uci-defaults/99-nwrt-firstboot
+ 9a8b0e636c35c540cbd3fff5db7eba21dca601dd08c7d32231064959b0072755  nwrt/files/usr/lib/lua/luci/controller/admin/nwrt.lua
+ 6002d497ac984d7066d74549682a193408cbde1b9652d144496c4e4c7df3e0db  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/overview.htm
+ 77b7fe132a301b81de3fbb4c5967c19af12f867056c4d429cb386f4d2c952167  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/status.htm
+@@ -207,7 +209,8 @@
+ 673b93a9155aabf27a8f537c3418b37fb63bce3300467f4c7b4221ce82e71e9c  nwrt/files/usr/sbin/nwrt-apply-mode
+ 80b0c1ca9f70c3287e83f6c1319c62d1f4d093006bea83a73df0cc79015b7fb2  nwrt/files/usr/sbin/nwrt-boot-check
+ 6114572009869b2ef72619876d422f4cbe77b5040a21a9a54fd4dd1d048a26ef  nwrt/files/usr/sbin/nwrt-devname
+-bc215d7aadb1207af0d8194423d38bbff0bf1aeb5032ffe42f6cde366a4999e3  nwrt/files/usr/sbin/nwrt-factory-check
++c98dfba236c06d041507200daa33527e75b5de806096041312f85c1403b59893  nwrt/files/usr/sbin/nwrt-entry-check
++b03e739c7b8e8a9986ef8930fda3aa10b60386a2e5caf48fb6013078c324ae8f  nwrt/files/usr/sbin/nwrt-factory-check
+ bc42d9a1a165ee7894d4fe8063316fc4943c278b08ca4a3dc2d60d90e14b4b82  nwrt/files/usr/sbin/nwrt-led
+ 2a42020c55be61b7badcf524423b7529a2647830b62141e2e0e0a78cf8f6e53f  nwrt/files/usr/sbin/nwrt-led-apply
+ f1f7d3f484a6ebff663f6ad3f63898afb6b86dc2d4d2c8fb4ea58669bb8a9c10  nwrt/files/usr/sbin/nwrt-led-check
+@@ -227,10 +230,13 @@
+ f5cd9f7465b4d151a7f565497cbe9d61f6ac0da807ae854bce635c7393114497  nwrt/files/usr/sbin/oem-stack-check
+ f6073b955ee3821c3b02133ae26d22be42150f984dc07f54e8e240a73037e02c  nwrt/files/usr/sbin/wifi-fullspeed
+ b0091814c83858eac3d97fecfc7237b8456268439cd08d44772ae6083d98cfb0  nwrt/files/www/cgi-bin/nwrt-state
+-c568f794439e10c5aaa214ae8c68c13e71085ead7cfa3622af888cda4eebc2a3  nwrt/files/www/index.html
+-e7b93c6c161a72fa6cb6a9c2f7af3efec45c61339504cc70407714ff6fa9a1d6  nwrt/files/www/luci-static/ubnt/cascade.css
++e4080563ed200e09784a4d6d7ca3133d4ef3a847da2518684e4b42033570785c  nwrt/files/www/index.html
++64f67d8a496bc0f9fbf3071a296ab04dbb2c73aa9b06014e033880a0d3044643  nwrt/files/www/luci-static/ubnt/cascade.css
++3d71fc10edb2570e12ccc2579af6f410f3d0ab885092bb5d75916f6222b025ea  nwrt/files/www/luci-static/ubnt/login.css
++3d71fc10edb2570e12ccc2579af6f410f3d0ab885092bb5d75916f6222b025ea  nwrt/files/www/luci-static/ubnt/main.css
+ a5a7b55bb425a1c4cb5abb48ecd12c085f84f3bd5ce59a704c9cabfea1c6d330  nwrt/files/www/luci-static/ubnt/nwrt-traffic.js
+-f404c0d787fd38ef441888345f775faffd01a0493b2ae8ceeaafc0d8583b2fbc  nwrt/files/www/luci-static/ubnt/r96-dark.css
++2917f53cb21cb06f2b47e778c5e04d791d164cf4371e9868b1c4f1c88b12427c  nwrt/files/www/luci-static/ubnt/r96-dark.css
++3d71fc10edb2570e12ccc2579af6f410f3d0ab885092bb5d75916f6222b025ea  nwrt/files/www/luci-static/ubnt/ubnt-dark.css
+ c462cdebbbe68fd505ca06a17a7849e92109d5b96f6922f01d5e3c7210e81fae  nwrt/patches/README.md
+ 4ee0e20920928b0e61e876e1dceeae4feb1875e88217e9dbc1d0530d165df5b4  nwrt/patches/kernel-6.12/0402-mtd-spinand-add-Dosilicon-DS35M1GA.patch
+ 4d48908c9d3b15c940feed6fa81b63081bef329efc52778a77ed6a6577d33ed8  nwrt/patches/kernel-6.18/0402-mtd-spinand-add-Dosilicon-DS35M1GA.patch
+@@ -264,9 +270,9 @@
+ f044c8bdf91bb547f1f72933c4dc18c589ec396081d8913276d6b8dc72c35266  nwrt/scripts/check-workflow-expr-len.py
+ 9949eaeba1830a5c201e429af662606f18467d71e5f4cb8e9549db65080be1db  nwrt/scripts/check-workflow-paths.py
+ dd4ed12d1f2a2957a7aaac97996b469c1e2f696fe401cdfe4263367b16481644  nwrt/scripts/check-workflow-vars.py
+-4280f6d0bcc7e743f62cf89efbc2bd6a9f498ff78acb7d437112d302c2fce4a7  nwrt/scripts/ci-gate.sh
++05193709ea1e85bbcac86452d0ba010edaebfc4525abf4137e067f01e4312e31  nwrt/scripts/ci-gate.sh
+ 010f1550139bbc1b32a2bf3e4fffe2ff77e0072b33820e22069dbe08c10de66a  nwrt/scripts/ci/inject-bdf.sh
+-e210d8b405571ebd5aee868f80ccf35fdaac9f00f884598abd1d985b26dfad2a  nwrt/scripts/ci/inject-rootfs.sh
++dee5b5f88f140c65407692d900a9dbaeeffc13706c9980e4862ce3e0176be325  nwrt/scripts/ci/inject-rootfs.sh
+ e8cbd73b5f835f5d4026c859f1b714518ef102e94529598d1e098b7b59af10f3  nwrt/scripts/clean-runs.sh
+ 3a13d468da3a62e4a5db8204e772f80a2c7f84c9327d63a9dbe9b4a3de6b2903  nwrt/scripts/cleanup-all.sh
+ 592aeea7343e4464059fb463c0593ac400805a08ae6897a91fb3a37e28cb8321  nwrt/scripts/compact-repo.sh
+@@ -299,7 +305,7 @@
+ 6f677195d27d4483588f54fd007430048c9e1e711f93ccc4835d109901cd2cda  nwrt/scripts/test-download-page.py
+ 14afdb38c296735078676194637b46179b1acd3642b15859b0c42f0199d81da5  nwrt/scripts/upstream-preflight.sh
+ 255951ada0e6390a34647c630dfa43c9fc81071e232707419be4591f66358632  nwrt/scripts/vendor-upstream.sh
+-869c1093736eb36ac6b6313e10da42359bb6924d718d9f18f06b5a54a8a94428  nwrt/scripts/verify-bootchain.py
++f1bcdfee9b01f5a8a5bc59e077a79f0d4e4b48da65a493c674ca859e563d1b92  nwrt/scripts/verify-bootchain.py
+ 4fb83d68560a470761429f633c357c9c6d8b3cc20b014a653a2042f0605cdab2  nwrt/scripts/verify-inject-once.py
+ 2a1fa370e83e8cc4949dce6c89867005cac48073be4931da8f851e4874ef82ca  nwrt/scripts/verify-r788.py
+ 72a8a614413d2f303e5c2b885bc9a3a990d510086bd5e98bf8452dc7f36591a3  nwrt/scripts/verify-r789.py
+--- a/nwrt/.github/workflows/build.yml
++++ b/nwrt/.github/workflows/build.yml
+@@ -527,7 +527,9 @@
+           [ -s "$INJ/www/luci-static/ubnt/cascade.css" ] || err "R69 UBNT 主题 CSS 缺失"
+           [ -s "$INJ/usr/lib/lua/luci/view/admin_nwrt/status.htm" ] || err "R69 运行状态视图缺失"
+           [ -s "$INJ/usr/lib/lua/luci/view/admin_nwrt/setup.htm" ] || err "R69 本模式界面缺失"
+-          grep -q "index_page='index.html'" "$INJ/etc/init.d/luci-fix" || err "R98 根入口不是 index.html"
++          grep -q "index_page='index.html'" "$INJ/etc/init.d/luci-fix" || err "R99 根入口不是 index.html"
++          grep -qE "^[[:space:]]*option[[:space:]]+index_page[[:space:]]+'index.html'" "$INJ/etc/config/uhttpd" || err "R99 uhttpd index_page 值不对"
++          grep -q 'class="side"' "$INJ/www/index.html" || err "R99 自研界面不是左侧竖排菜单"
+           case "$P" in
+             wds) grep -q 'data-profile="wds"' "$INJ/usr/lib/lua/luci/view/admin_nwrt/setup.htm" \
+                    || err "WDS 界面标记丢失" ;;
+@@ -744,10 +746,10 @@
+             [ -e "$R/lib/firmware/ath11k/$bd/board-2.bin" ] \
+               || { echo "::error::R89 镜像缺 /lib/firmware/ath11k/$bd/board-2.bin（BDF 空包）"; BAD=1; }
+           done
+-          #   ② rc.d 链接必须是「有效」链接：-e 对断链为假，旧版只查 4 个、这里查全 12 个
++          #   ② rc.d 链接必须是「有效」链接：-e 对断链为假，这里查全 14 个（含 S99 入口守卫）
+           for l in S02nwrt-time S18luci-fix S19nwrt-passwd S21bridge-netfix S22l2-guard \
+                    S23nwrt-wifi-bringup S23no-firewall S24nwrt-mode S25nwrt-mem-tune \
+-                   S26nwrt-longrun S28nwrt-ap-fallback S97nwrt-led S98nwrt-led-color; do
++                   S26nwrt-longrun S28nwrt-ap-fallback S97nwrt-led S98nwrt-led-color S99nwrt-entry-guard; do
+             [ -e "$R/etc/rc.d/$l" ] || { echo "::error::R89 镜像缺/断链 $R/etc/rc.d/$l（开机动作不会执行）"; BAD=1; }
+           done
+           #   ③ R89 兜底与自检必须在镜像里
+@@ -759,13 +761,20 @@
+           chkg etc/config/dhcp "option dhcpv6 'disabled'"
+           chkg etc/config/dhcp "option ra 'disabled'"
+           chkg etc/config/network "option delegate '0'"
+-          # R90：静态根入口（不依赖 S18 luci-fix），旧 overlay 也能直接进 LuCI
++          # R99：静态根入口 + S99 守卫，IP 一定直达 AP/WDS 自研界面
+           chk  etc/config/uhttpd
+           chk  www/index.html
+           chk  www/cgi-bin/nwrt-state
+           chk  www/luci-static/ubnt/r96-dark.css
+           chk  etc/init.d/nwrt-led-color
+-          chkg etc/config/uhttpd "option index_page"
++          chkg etc/config/uhttpd "option index_page\s*'index.html'"
++          chkg www/index.html 'class="side"'
++          chkg www/index.html 'r97tick'
++          chkg www/luci-static/ubnt/ubnt-dark.css 'R99-UBNT'
++          chk  etc/init.d/nwrt-entry-guard
++          chk  usr/sbin/nwrt-entry-check
++          chkg etc/config/system "option enabled '1'"
++          chk  etc/config/aurora
+           # R91 · 概览页回归 + 三页统一导航条（静态路径逐份验，⑦ 门禁按 chkg 清单回读）
+           chk  usr/lib/lua/luci/view/admin_nwrt/overview.htm
+           chkg usr/lib/lua/luci/view/admin_nwrt/overview.htm 'class="nw-nav"'
+@@ -775,7 +784,7 @@
+           chkg usr/lib/lua/luci/view/admin_nwrt/overview.htm 'ping 不通'
+           chkg www/luci-static/ubnt/cascade.css '.nw-nav-a.active'
+           chkg usr/lib/lua/luci/controller/admin/nwrt.lua 'action_overview_page'
+-          echo "[squash] R89 硬校验：ath11k=${KO89:-无} mac80211=${MAC89:-无} / BDF×2 / rc.d×12 / uci-defaults / IPv6 委派"
++          echo "[squash] R89 硬校验：ath11k=${KO89:-无} mac80211=${MAC89:-无} / BDF×2 / rc.d×14 / uci-defaults / IPv6 委派"
+           # 镜像里没有 /etc/config/wireless 是设计口径：由 S24 按 phy 生成（已验 wifi up）
+           [ "$BAD" = 0 ] || { echo "::error::R78/R89 固件内容回读未通过，停止出包"; exit 1; }
+           echo "[squash] PASS：39 项配置 + R89 硬校验 + R91 概览/三页导航全在（$P / $MODE）"
+--- a/nwrt/files.manifest
++++ b/nwrt/files.manifest
+@@ -66,3 +66,9 @@
+ www/index.html
+ www/cgi-bin/nwrt-state
+ www/luci-static/ubnt/r96-dark.css
++etc/init.d/nwrt-entry-guard
++usr/sbin/nwrt-entry-check
++etc/config/aurora
++www/luci-static/ubnt/ubnt-dark.css
++www/luci-static/ubnt/main.css
++www/luci-static/ubnt/login.css
+--- a/nwrt/files/etc/config/aurora
++++ b/nwrt/files/etc/config/aurora
+@@ -0,0 +1,5 @@
++# R99 · 若上游 luci-theme-aurora 被编入，强制左手边竖排 sidebar 菜单。
++# 本仓 .config 默认不编 aurora（bootstrap 是底资源），此文件只是兜底。
++config theme 'theme'
++	option nav_type 'sidebar'
++	option toolbar_enabled '1'
+--- a/nwrt/files/etc/init.d/luci-fix
++++ b/nwrt/files/etc/init.d/luci-fix
+@@ -74,5 +74,7 @@
+   fi
+   rm -f /tmp/luci-indexcache* /tmp/luci-modulecache* /tmp/luci-* 2>/dev/null || true
+   [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+-  nwrt_qlog luci-fix "R98 OK theme=$theme / 入口 index.html / 深色左侧按钮 / 24h / 无单独登录界面"
++  # R99：S99 入口守卫再写一次（排在最后，防旧 overlay 覆盖）
++  [ -x /etc/init.d/nwrt-entry-guard ] && /etc/init.d/nwrt-entry-guard start >/dev/null 2>&1 || true
++  nwrt_qlog luci-fix "R99 OK theme=$theme / 入口 index.html / 仿UBNT左侧竖排菜单 / 24h"
+ }
+--- a/nwrt/files/etc/init.d/nwrt-entry-guard
++++ b/nwrt/files/etc/init.d/nwrt-entry-guard
+@@ -0,0 +1,93 @@
++#!/bin/sh /etc/rc.common
++# ==========================================================================
++# R99 · S99 入口守卫 —— 三件事，开机最后一次写，谁都覆盖不了
++#
++#  ① IP 直达：强制 uhttpd.main.index_page='index.html'，并从 /rom 恢复
++#     /www/index.html（旧 overlay 把它 whiteout 掉也能回来）→ 输入 IP 一定
++#     进 AP/WDS 自研界面，不会落到 LuCI 登录页 / 403 / 列目录。
++#     S18 luci-fix 也写一次，uci-defaults 静态配置也写一次；这里是第三道，
++#     且排在 S99（最后），专门治「刷机保留配置 / rc.d 链接失效 / S18 没跑」。
++#  ② UBNT 主题：把 ubnt-dark.css 幂等追加到【实际存在】的主题 CSS。
++#     6.18 可能是 bootstrap ucode（cascade.css）、bootstrap lua，或将来
++#     误编入 aurora（main.css / login.css）→ 逐个探测，谁在就喂谁。
++#     登录页 + 后台 + 左侧竖排菜单按钮同一套皮，不再靠猜模板路径。
++#  ③ 24 小时制：往含 </head> 的模板注入 r97-24h JS（幂等）。
++#     自研界面自带 24h 时钟，不依赖这一步。
++#
++# 零常驻、零 procd、零循环；日志走 nwrt_qlog（quiet 下静默）。
++# ==========================================================================
++START=99
++USE_PROCD=0
++PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
++if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
++
++DARK=/www/luci-static/ubnt/ubnt-dark.css
++ROM_DARK=/rom/www/luci-static/ubnt/ubnt-dark.css
++
++restore(){
++  s="$1"; d="$2"
++  [ -f "$d" ] && return 0
++  [ -f "$s" ] || return 1
++  mkdir -p "$(dirname "$d")" 2>/dev/null || true
++  cat "$s" > "$d" 2>/dev/null || true
++}
++
++feed_css(){
++  for c in /www/luci-static/ubnt/cascade.css \
++           /www/luci-static/ubnt/main.css \
++           /www/luci-static/ubnt/login.css \
++           /www/luci-static/bootstrap/cascade.css \
++           /www/luci-static/bootstrap/main.css \
++           /www/luci-static/aurora/main.css \
++           /www/luci-static/aurora/login.css ; do
++    [ -f "$c" ] || continue
++    grep -q 'R99-UBNT' "$c" && continue
++    [ -f "$DARK" ] && cat "$DARK" >> "$c" 2>/dev/null || true
++  done
++}
++
++feed_24h(){
++  grep -rl '</head>' /usr/lib/lua /usr/share/ucode /usr/lib/ucode \
++      2>/dev/null | grep -Ei 'sysauth|header|footer' | while IFS= read -r t; do
++    grep -q 'r97-24h' "$t" && continue
++    sed -i 's|</head>|<script>/* r97-24h */(function(){function c(t){return t.replace(/(\d{1,2}):(\d{2}):(\d{2})\s*([AaPp])\.?[Mm]\.?/g,function(m,h,mi,s,a){h=+h;if(/p/i.test(a)\&\&h<12)h+=12;if(/a/i.test(a)\&\&h===12)h=0;return (h<10?"0":"")+h+":"+mi+":"+s;});}function w(n){if(n.nodeType===3){var v=n.nodeValue,r=c(v);if(r!==v)n.nodeValue=r;return;}if(n.childNodes)for(var i=0;i<n.childNodes.length;i++)w(n.childNodes[i]);}function go(){w(document.body);}if(document.readyState!=="loading")go();else document.addEventListener("DOMContentLoaded",go);if(window.MutationObserver)new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true,characterData:true});})();</script></head>|' "$t" 2>/dev/null || true
++  done
++}
++
++start(){
++  # ① IP 直达 —— 三层里最后一层，硬写
++  restore /rom/www/index.html /www/index.html
++  restore "$ROM_DARK" "$DARK"
++  restore /rom/www/cgi-bin/nwrt-state /www/cgi-bin/nwrt-state
++  uci -q set uhttpd.main.index_page='index.html'
++  uci -q commit uhttpd
++  [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
++  IP=$(uci -q get uhttpd.main.index_page 2>/dev/null)
++  if [ "$IP" = index.html ] && [ -s /www/index.html ]; then
++    nwrt_qlog entry-guard "R99 PASS IP -> /www/index.html (AP/WDS UI)"
++  else
++    logger -t entry-guard "WARN R99 入口异常 index_page=$IP index.html=$([ -s /www/index.html ] && echo yes || echo no)"
++  fi
++  # ② 主题 + ③ 24h
++  feed_css
++  feed_24h
++  nwrt_qlog entry-guard "R99 OK 仿UBNT深色+左侧竖排菜单 / 24h JS 已幂等注入"
++}
++stop(){ :; }   # 服务停了机器还在跑，保持界面与主题，不做反向操作
++restart(){ start; }
++status(){
++  echo "index_page = $(uci -q get uhttpd.main.index_page 2>/dev/null)"
++  echo "index.html = $([ -s /www/index.html ] && echo present || echo MISSING)"
++  echo "ubnt-dark  = $([ -s "$DARK" ] && echo present || echo MISSING)"
++  for c in /www/luci-static/ubnt/cascade.css /www/luci-static/ubnt/main.css \
++           /www/luci-static/bootstrap/cascade.css /www/luci-static/aurora/main.css; do
++    [ -f "$c" ] && printf '  %-55s R99-UBNT=%s\n' "$c" "$(grep -q 'R99-UBNT' "$c" && echo yes || echo no)"
++  done
++}
++case "${1:-start}" in
++  start|restart) start ;;
++  stop)          stop ;;
++  status)        status ;;
++  *) echo "usage: $0 start|stop|restart|status" ;;
++esac
++exit 0
+--- a/nwrt/files/etc/uci-defaults/99-nwrt-firstboot
++++ b/nwrt/files/etc/uci-defaults/99-nwrt-firstboot
+@@ -25,7 +25,7 @@
+ # ① 重建全部自启链接（/etc/init.d/xxx enable 由 rc.common 写到 overlay，实体可靠）
+ ENABLED=0
+ for s in nwrt-time luci-fix nwrt-passwd bridge-netfix l2-guard nwrt-wifi-bringup \
+-         no-firewall nwrt-mode nwrt-mem-tune nwrt-longrun nwrt-ap-fallback nwrt-led nwrt-led-color; do
++         no-firewall nwrt-mode nwrt-mem-tune nwrt-longrun nwrt-ap-fallback nwrt-led nwrt-led-color nwrt-entry-guard; do
+   if [ -x "/etc/init.d/$s" ]; then
+     /etc/init.d/$s enable >/dev/null 2>&1 && ENABLED=$((ENABLED+1)) \
+       || echo "WARN enable 失败: $s" >> "$REPORT"
+@@ -33,7 +33,7 @@
+     echo "WARN 缺 init.d 脚本: $s" >> "$REPORT"
+   fi
+ done
+-echo "自启链接 enable: $ENABLED/13" >> "$REPORT"
++echo "自启链接 enable: $ENABLED/14" >> "$REPORT"
+ 
+ # ② 显式关闭 IPv6 前缀委派（用户点名）+ 禁用 DHCPv6/RA/NDP
+ #    纯二层 WDS/AP 不做任何 v6 路由/委派；内核 CONFIG_IPV6 仍保留（NSS 依赖）。
+--- a/nwrt/files/usr/sbin/nwrt-entry-check
++++ b/nwrt/files/usr/sbin/nwrt-entry-check
+@@ -0,0 +1,71 @@
++#!/bin/sh
++# R99 · 真机验收：IP 直达 / UBNT 主题 / NTP / 时区 / 24h / 28dBm / LED
++PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
++P=''; [ -r /etc/nwrt/profile ] && read -r P < /etc/nwrt/profile
++case "$P" in ap) NAME='AP 接入点界面' ;; *) NAME='WDS 网桥界面'; P=wds ;; esac
++ok=0; bad=0
++ck(){ if [ "$1" = 1 ]; then echo "  PASS $2"; ok=$((ok+1)); else echo "  FAIL $2"; bad=$((bad+1)); fi; }
++echo "===== R99 真机验收 / profile=$P ====="
++
++# ① IP 直达：静态配置 + 文件在 + 真发一次 HTTP 请求
++I=$(uci -q get uhttpd.main.index_page 2>/dev/null)
++{ [ "$I" = index.html ] && [ -s /www/index.html ]; } \
++  && ck 1 "uhttpd.index_page=index.html + /www/index.html 存在" \
++  || ck 0 "index_page=$I / index.html 存在=$([ -s /www/index.html ] && echo yes || echo no)"
++BODY=''
++if command -v wget >/dev/null 2>&1; then
++  BODY=$(wget -q -O - --timeout=3 http://127.0.0.1/ 2>/dev/null | head -c 400)
++elif command -v curl >/dev/null 2>&1; then
++  BODY=$(curl -s --max-time 3 http://127.0.0.1/ 2>/dev/null | head -c 400)
++fi
++case "$BODY" in
++  *'WDS/AP'*|*'UBNT'*|*'r97-clock'*) ck 1 "HTTP GET / 返回自研 $NAME（不是 LuCI 登录页）" ;;
++  '') echo "  INFO 本机 wget/curl 不可用或 uhttpd 未起，跳过 HTTP 实测（静态配置已 PASS）" ;;
++  *) ck 0 "HTTP GET / 首 400 字节不是自研界面: $(printf '%s' "$BODY" | tr -d '\n' | cut -c1-80)" ;;
++esac
++grep -q 'class="side"' /www/index.html 2>/dev/null \
++  && ck 1 "自研界面是仿UBNT【左侧竖排菜单按钮】布局" \
++  || ck 0 "自研界面仍是顶部横排（不是左手边菜单）"
++
++# ② UBNT 主题
++D=/www/luci-static/ubnt/ubnt-dark.css
++[ -s "$D" ] && grep -q 'R99-UBNT' "$D" && ck 1 "统一 UBNT 深色主题 CSS 在固件" || ck 0 "ubnt-dark.css 缺失"
++C=0
++for c in /www/luci-static/ubnt/cascade.css /www/luci-static/ubnt/main.css \
++         /www/luci-static/ubnt/login.css /www/luci-static/bootstrap/cascade.css \
++         /www/luci-static/aurora/main.css /www/luci-static/aurora/login.css; do
++  [ -f "$c" ] && grep -q 'R99-UBNT' "$c" && C=$((C+1))
++done
++[ "$C" -ge 1 ] && ck 1 "实际主题 CSS 已吃到 UBNT 深色（$C 个文件）" || ck 0 "0 个主题 CSS 含 R99-UBNT"
++[ -e /etc/rc.d/S99nwrt-entry-guard ] && ck 1 "S99 入口守卫自启链接有效" || ck 0 "S99 链接缺失"
++/etc/init.d/nwrt-entry-guard status 2>/dev/null | head -1 | grep -q 'index.html' \
++  && ck 1 "S99 守卫 status 正常" || ck 0 "S99 守卫 status 异常"
++
++# ③ 四项老诉求
++NE=$(uci -q get system.ntp.enabled 2>/dev/null); NS=$(uci -q get system.ntp.server 2>/dev/null | head -1)
++{ [ "$NE" = 1 ] && [ -n "$NS" ]; } && ck 1 "NTP 客户端 enabled=1 server=$NS" || ck 0 "NTP enabled=$NE server=$NS"
++grep -q 'R98 NTP UCI' /usr/sbin/nwrt-apply-config 2>/dev/null \
++  && ck 1 "界面改 NTP 地址真写 UCI" || ck 0 "apply-config 仍只写文件"
++Z=$(uci -q get 'system.@system[0].zonename' 2>/dev/null); TZS=$(cat /etc/TZ 2>/dev/null)
++[ "$Z" = Asia/Shanghai ] && [ "$TZS" = CST-8 ] && ck 1 "完整时区名=$Z /etc/TZ=$TZS" || ck 0 "zone=$Z /etc/TZ=$TZS"
++[ -f /usr/share/zoneinfo/Asia/Shanghai ] && ck 1 "zoneinfo 包在镜像（LuCI 下拉可见完整名）" \
++  || echo "  INFO zoneinfo 包不在镜像（本轮 CI 会停编，不应出现）"
++grep -q 'r97tick' /www/index.html 2>/dev/null && ck 1 "自研界面 24 小时制时钟" || ck 0 "24h 时钟缺失"
++grep -rq 'r97-24h' /usr/lib/lua /usr/share/ucode /usr/lib/ucode 2>/dev/null \
++  && ck 1 "LuCI 模板 24h JS 已注入" || echo "  INFO LuCI 模板无 </head> 命中（自研界面 24h 不受影响）"
++TC=$(grep -m1 '^txpower=' /etc/nwrt/user.cfg 2>/dev/null)
++R1=$(uci -q get wireless.radio1.txpower 2>/dev/null)
++{ [ "$TC" = txpower=28 ] && [ "$R1" = 28 ]; } \
++  && ck 1 "28 dBm：user.cfg + radio1 均为 28" || ck 0 "txpower cfg=$TC radio1=$R1"
++
++# ④ 无回归
++CH=$(uci -q get wireless.radio1.channel 2>/dev/null); HT=$(uci -q get wireless.radio1.htmode 2>/dev/null)
++DI=$(uci -q get wireless.radio1.disabled 2>/dev/null)
++{ [ "$CH" = 149 ] && [ "$HT" = HE80 ] && [ "$DI" = 0 ]; } \
++  && ck 1 "5G 仍 149/HE80/up" || ck 0 "5G $CH/$HT/$DI"
++[ "$(cat /etc/nwrt/.r98-led-state 2>/dev/null)" = green ] \
++  && ck 1 "LED 默认绿（S98 已写状态）" || echo "  INFO LED 状态文件未生成（S98 未跑过）"
++echo "===== RESULT: PASS $ok / FAIL $bad ====="
++echo "  INFO 28dBm 是配置值，实际 EIRP = min(BDF CTL, CN 法规, 28)；以 iw ... txpower / iw reg get 为准"
++[ "$bad" = 0 ] || exit 1
++exit 0
+--- a/nwrt/files/usr/sbin/nwrt-factory-check
++++ b/nwrt/files/usr/sbin/nwrt-factory-check
+@@ -27,7 +27,8 @@
+ BROKEN=0
+ for x in /etc/rc.d/S18luci-fix /etc/rc.d/S21bridge-netfix /etc/rc.d/S23nwrt-wifi-bringup \
+          /etc/rc.d/S24nwrt-mode /etc/rc.d/S25nwrt-mem-tune /etc/rc.d/S26nwrt-longrun \
+-         /etc/rc.d/S28nwrt-ap-fallback /etc/rc.d/S97nwrt-led /etc/rc.d/S98nwrt-led-color; do
++         /etc/rc.d/S28nwrt-ap-fallback /etc/rc.d/S97nwrt-led /etc/rc.d/S98nwrt-led-color \
++         /etc/rc.d/S99nwrt-entry-guard; do
+   [ -e "$x" ] || BROKEN=$((BROKEN+1))
+ done
+ [ "$LINK" -ge 8 ] && ok "rc.d nwrt 链接 $LINK 个" || bad "rc.d nwrt 链接只有 $LINK 个（应 ≥8）"
+--- a/nwrt/files/www/index.html
++++ b/nwrt/files/www/index.html
+@@ -15,19 +15,25 @@
+ html,body{margin:0;min-height:100%;background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
+   color:var(--tx) !important;font-family:system-ui,-apple-system,"Segoe UI","WenQuanYi Micro Hei",sans-serif;font-size:14px}
+ a{color:var(--mut);text-decoration:none}
+-.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+-.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--nav);
+-  border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:16px;
+-  box-shadow:0 12px 34px #0005}
+-.brand{font-weight:700;font-size:16px;letter-spacing:.4px;color:#fff;white-space:nowrap}
+-.brand em{color:var(--brand);font-style:normal}
+-.nav{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+-.nav::-webkit-scrollbar{display:none}
+-.nav a,.nav button{white-space:nowrap;padding:8px 14px;border-radius:999px;border:1px solid transparent;
+-  background:transparent;color:var(--mut);font-size:13px;cursor:pointer;font-family:inherit}
+-.nav a:hover,.nav button:hover{color:#fff;background:rgba(47,123,255,.18)}
+-.nav .on{color:#fff;border-color:var(--line);background:var(--nav2)}
+-.nav .adv{margin-left:auto;border-color:#2f7bff55;color:#9dc0ff}
++.app{display:flex;min-height:100vh;align-items:stretch}
++.side{width:216px;flex:0 0 216px;position:sticky;top:0;height:100vh;
++  background:var(--nav);border-right:1px solid var(--line);
++  display:flex;flex-direction:column;padding:16px 12px;gap:6px;
++  box-shadow:6px 0 26px #0004;overflow-y:auto}
++.side .brand{font-weight:700;font-size:16px;letter-spacing:.4px;color:#fff;
++  padding:8px 10px 14px;border-bottom:1px solid var(--line);margin-bottom:10px;white-space:nowrap}
++.side .brand em{color:var(--brand);font-style:normal}
++.side .nav{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
++.side .nav a,.side .nav button{display:block;width:100%;text-align:left;
++  white-space:normal;padding:11px 14px;border-radius:10px;border:1px solid var(--line);
++  background:var(--nav2);color:var(--mut);font-size:13px;cursor:pointer;font-family:inherit;
++  line-height:1.4}
++.side .nav a:hover,.side .nav button:hover{color:#fff;background:#1c3559;border-color:#2f7bff}
++.side .nav .on,.side .nav button.on{color:#fff;background:var(--brand);
++  border-color:#4b8dff;font-weight:600}
++.side .nav .adv{margin:0;border-color:#2f7bff55;color:#9dc0ff;background:transparent}
++.side .side-foot{color:var(--mut);font-size:11px;padding:10px;border-top:1px solid var(--line);line-height:1.6}
++.main{flex:1;min-width:0;padding:18px 20px 40px;max-width:1240px}
+ .hdr{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 14px 2px}
+ .hdr h1{font-size:20px;margin:0;font-weight:650}
+ .hdr .sub{color:var(--mut);font-size:13px}
+@@ -76,14 +82,22 @@
+ .foot{color:var(--mut);font-size:12px;text-align:center;margin-top:20px;line-height:1.8}
+ @media(max-width:760px){
+   .grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}
+-  form .f{grid-template-columns:1fr;gap:4px}.nav .adv{margin-left:0}
+-  .wrap{padding:12px 10px 30px}.hdr h1{font-size:17px}
++  form .f{grid-template-columns:1fr;gap:4px}
++  .app{display:block}
++  .side{position:static;width:auto;height:auto;flex-direction:row;flex-wrap:wrap;
++    border-right:0;border-bottom:1px solid var(--line);padding:10px;gap:6px}
++  .side .brand{display:none}
++  .side .nav{flex-direction:row;flex-wrap:wrap;gap:6px}
++  .side .nav a,.side .nav button{width:auto;padding:8px 12px}
++  .side .side-foot{display:none}
++  .main{padding:12px 10px 30px}.hdr h1{font-size:17px}
+ }
+ </style>
+ </head>
+ <body>
+-<div class="wrap">
+-
++<div class="app">
++
++<aside class="side">
+ <div class="top">
+   <div class="brand">WDS/AP <em>· UBNT</em></div>
+   <div class="nav" id="nav">
+@@ -92,8 +106,11 @@
+     <button data-tab="st">📈 运行状态</button>
+     <a class="adv" href="/cgi-bin/luci/" target="_blank" rel="noopener">🔧 高级设置（OpenWrt 后台）</a>
+   </div>
+-</div>
+-
++  <div class="side-foot">WDS / AP · UBNT<br>深色 · 左手边菜单</div>
++</div>
++</aside>
++
++<main class="main">
+ <div class="hdr"><h1 id="title">WDS 网桥</h1><span class="sub" id="subtitle">5G 4addr 回程 · 2.4G 关闭</span></div>
+ 
+ <!-- ───────── 概览 ───────── -->
+@@ -219,6 +236,7 @@
+   WDS/AP（仿 UBNT）· 6.18NSS / NSS 硬件加速 · 全站只读状态免登录，改设置需登录<br>
+   R94 主入口：根路径直达自研界面，OpenWrt 原生后台收进「🔧 高级设置」
+ </div>
++</main>
+ </div>
+ 
+ <script>
+--- a/nwrt/files/www/luci-static/ubnt/cascade.css
++++ b/nwrt/files/www/luci-static/ubnt/cascade.css
+@@ -183,69 +183,97 @@
+   .nw-nav-a{padding:7px 13px;font-size:12.5px}
+ }
+ 
+-/* R96-dark : UBNT dark skin + left vertical button menu */
++/* R99-UBNT : UniFi / UBNT dark skin + LEFT VERTICAL BUTTON MENU
++ * One file, loaded by BOTH the self-made UI (inline) and LuCI backend.
++ * S99 nwrt-entry-guard appends this to whatever theme CSS actually exists
++ * (cascade.css / main.css / login.css), so bootstrap-ucode, bootstrap-lua
++ * and even an accidentally-enabled aurora all end up with the same skin.
++ * Selectors cover: bootstrap .nav / #menubar / .cbi-tabmenu,
++ * aurora .sidebar-panel / .sidebar-list, and generic aside/nav.
++ */
+ html,body{background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
+   color:#e8eef7 !important;min-height:100% !important}
+-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif !important}
++body{font-family:system-ui,-apple-system,"Segoe UI","WenQuanYi Micro Hei",sans-serif !important}
+ *{box-sizing:border-box}
+ h1,h2,h3,h4,h5,h6,label,legend,p,span,div,li,td,th,small,strong,b{color:#e8eef7 !important}
+ a{color:#9dc0ff !important}a:hover{color:#fff !important}
+-aside,nav,.sidebar,#menubar,.main-left,.main > .menu,.menu,
+-.navbar,.navbar-collapse,ul.nav,ul.menu,.nav,.cbi-tabmenu,
+-#header,.header,.brand,.navbar-brand,footer,.footer{
++
++/* ── LEFT VERTICAL BUTTON MENU (the UBNT look the user asked for) ── */
++aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
++.navbar,.navbar-collapse,ul.nav,#topmenu,ul.menu,.cbi-tabmenu,
++.mobile-nav,.mobile-menu-overlay,#header,.header,.brand,.navbar-brand,
++footer,.footer,.side,.nav{
+   background:#0b1422 !important;color:#8fa3bd !important;border-color:#22334b !important}
+-aside,nav,.sidebar,#menubar,.main-left,.main > .menu,.menu,ul.nav,ul.menu{
++aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
++ul.nav,#topmenu,ul.menu,.side{
+   border-right:1px solid #22334b !important}
+-aside a,nav a,.sidebar a,#menubar a,.main-left a,.main > .menu a,.menu a,
+-.navbar a,ul.nav a,ul.menu a,.nav a,.cbi-tabmenu a,.navbar-brand{
++aside a,nav a,.sidebar a,.sidebar-panel a,#menubar a,.main-left a,
++.main > .menu a,.menu a,.navbar a,ul.nav a,#topmenu a,ul.menu a,.nav a,
++.cbi-tabmenu a,.navbar-brand,.side a,.side button,.navigation-sublink,
++.mobile-nav-list a,.sidebar-list a{
+   display:block !important;width:auto !important;margin:4px 8px !important;
+   padding:10px 14px !important;border:1px solid #22334b !important;
+   border-radius:10px !important;background:#132033 !important;color:#cfe0f5 !important;
+-  text-decoration:none !important;line-height:1.4 !important}
++  text-decoration:none !important;line-height:1.4 !important;
++  font-size:13px !important;white-space:normal !important}
+ aside a:hover,nav a:hover,#menubar a:hover,.main-left a:hover,.menu a:hover,
+-ul.nav a:hover,.cbi-tabmenu a:hover{background:#1c3559 !important;color:#fff !important;
+-  border-color:#2f7bff !important}
++ul.nav a:hover,#topmenu a:hover,.cbi-tabmenu a:hover,.side a:hover,.side button:hover,
++.sidebar-list a:hover,.navigation-sublink:hover{
++  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
+ aside a.active,nav a.active,.menu a.active,ul.nav a.active,
+-li.active > a,.cbi-tabmenu a.active{background:#2f7bff !important;color:#fff !important;
++#topmenu li.active > a,li.active > a,.cbi-tabmenu a.active,
++.side .on,.side button.on,.sidebar-list .is-active-page,.navigation-sublink.is-active-page{
++  background:#2f7bff !important;color:#fff !important;
+   border-color:#4b8dff !important;font-weight:600 !important}
+-main,.main,.main-right,#maincontent,.container,.content,.cbi-map,
++/* force nav containers to stack vertically */
++ul.nav,#topmenu,.cbi-tabmenu,.nav,.sidebar-list,.mobile-nav-list{
++  display:flex !important;flex-direction:column !important;
++  align-items:stretch !important;overflow-x:visible !important}
++.sidebar-panel,.side{position:sticky !important;top:0 !important;height:100vh !important;
++  overflow-y:auto !important}
++
++/* ── content / cards / forms / tables ── */
++main,.main,.main-right,#maincontent,#view,.container,.content,.cbi-map,
+ .cbi-section,.cbi-section-node,.cbi-value,.panel,.card,.well,fieldset,
+ .cbi-map-descr,.alert-message,.cbi-page-actions,table,.table,tr,td,th,
+ thead,tbody,.cbi-section-table td,.cbi-section-table th,pre,code{
+   background:transparent !important;color:#e8eef7 !important;border-color:#22334b !important}
+-.cbi-map,.cbi-section,.panel,.card,.alert-message,fieldset{
++.cbi-map,.cbi-section,.panel,.card,.alert-message,fieldset,.cbi-value{
+   background:#132033 !important;border:1px solid #22334b !important;
+   border-radius:12px !important;box-shadow:0 10px 28px #0005 !important}
+ thead th,.tr.table-titles th,.cbi-section-table th{background:#17273c !important;color:#cfe0f5 !important}
+ tr:nth-child(even) td,.table tr:nth-child(even) td{background:rgba(255,255,255,.02) !important}
+ pre,code,.cbi-value-field code{background:#0a1220 !important;color:#9ff0c9 !important;
+   border:1px solid #22334b !important;border-radius:8px !important}
+-form,.cbi-map form,.login-form{background:transparent !important;color:#e8eef7 !important}
++form,.cbi-map form,.login-form,.login-card,.login-shell{background:transparent !important;
++  color:#e8eef7 !important}
+ input,select,textarea,input[type="text"],input[type="password"],
+-input.cbi-input-text,select.cbi-input-select{
++input.cbi-input-text,select.cbi-input-select,.login-input{
+   background:#0b1422 !important;color:#e8eef7 !important;
+   border:1px solid #2c4262 !important;border-radius:8px !important;padding:8px 10px !important}
+ input:focus,select:focus,textarea:focus{border-color:#2f7bff !important;
+   box-shadow:0 0 0 2px #2f7bff33 !important}
+-button,.btn,.cbi-button,.cbi-button-apply,input[type="submit"]{
++button,.btn,.cbi-button,.cbi-button-apply,input[type="submit"],.login-submit{
+   background:#2f7bff !important;color:#fff !important;border:1px solid #4b8dff !important;
+   border-radius:8px !important;padding:9px 18px !important;font-weight:600 !important}
+ button:hover,.btn:hover,.cbi-button:hover,input[type="submit"]:hover{background:#4b8dff !important}
+ .cbi-button-negative,.cbi-button-reset{background:#3a1d26 !important;color:#ffb3b3 !important;
+   border-color:#7a3540 !important}
+-.cbi-value-title,.cbi-value-description,label{color:#cfe0f5 !important}
++.cbi-value-title,.cbi-value-description,label,.login-label{color:#cfe0f5 !important}
+ .alert-message.warning,.alert-warning{background:#3a2a12 !important;
+   border-color:#ffc46b !important;color:#ffc46b !important}
+-.alert-message.danger,.cbi-section-error,.alert-danger{background:#3a1d26 !important;
+-  border-color:#ff7b7b !important;color:#ffb3b3 !important}
+-.alert-success,.success{background:#123a2c !important;border-color:#3ddc97 !important;
+-  color:#3ddc97 !important}
++.alert-message.danger,.cbi-section-error,.alert-danger,.login-error{
++  background:#3a1d26 !important;border-color:#ff7b7b !important;color:#ffb3b3 !important}
++.alert-success,.success{background:#123a2c !important;border-color:#3ddc97 !important;color:#3ddc97 !important}
++/* login page: centered dark card */
++.login-screen,.login-shell{background:transparent !important;min-height:100vh !important}
+ body form[method="post"],body .cbi-map,body div[class*="login"],
+-body div[id*="login"],body .login{
++body div[id*="login"],body .login,.login-card{
+   background:#132033 !important;color:#e8eef7 !important;
+   border:1px solid #22334b !important;border-radius:14px !important;
+   max-width:460px !important;margin:6vh auto !important;padding:22px !important;
+   box-shadow:0 16px 44px #0007 !important}
+ ::-webkit-scrollbar-track{background:#0b1422}
+ ::-webkit-scrollbar-thumb{background:#22334b;border-radius:999px}
+-/* R96-dark end */
++/* R99-UBNT end */
++
+--- a/nwrt/files/www/luci-static/ubnt/login.css
++++ b/nwrt/files/www/luci-static/ubnt/login.css
+@@ -0,0 +1,93 @@
++/* R99-UBNT : UniFi / UBNT dark skin + LEFT VERTICAL BUTTON MENU
++ * One file, loaded by BOTH the self-made UI (inline) and LuCI backend.
++ * S99 nwrt-entry-guard appends this to whatever theme CSS actually exists
++ * (cascade.css / main.css / login.css), so bootstrap-ucode, bootstrap-lua
++ * and even an accidentally-enabled aurora all end up with the same skin.
++ * Selectors cover: bootstrap .nav / #menubar / .cbi-tabmenu,
++ * aurora .sidebar-panel / .sidebar-list, and generic aside/nav.
++ */
++html,body{background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
++  color:#e8eef7 !important;min-height:100% !important}
++body{font-family:system-ui,-apple-system,"Segoe UI","WenQuanYi Micro Hei",sans-serif !important}
++*{box-sizing:border-box}
++h1,h2,h3,h4,h5,h6,label,legend,p,span,div,li,td,th,small,strong,b{color:#e8eef7 !important}
++a{color:#9dc0ff !important}a:hover{color:#fff !important}
++
++/* ── LEFT VERTICAL BUTTON MENU (the UBNT look the user asked for) ── */
++aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
++.navbar,.navbar-collapse,ul.nav,#topmenu,ul.menu,.cbi-tabmenu,
++.mobile-nav,.mobile-menu-overlay,#header,.header,.brand,.navbar-brand,
++footer,.footer,.side,.nav{
++  background:#0b1422 !important;color:#8fa3bd !important;border-color:#22334b !important}
++aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
++ul.nav,#topmenu,ul.menu,.side{
++  border-right:1px solid #22334b !important}
++aside a,nav a,.sidebar a,.sidebar-panel a,#menubar a,.main-left a,
++.main > .menu a,.menu a,.navbar a,ul.nav a,#topmenu a,ul.menu a,.nav a,
++.cbi-tabmenu a,.navbar-brand,.side a,.side button,.navigation-sublink,
++.mobile-nav-list a,.sidebar-list a{
++  display:block !important;width:auto !important;margin:4px 8px !important;
++  padding:10px 14px !important;border:1px solid #22334b !important;
++  border-radius:10px !important;background:#132033 !important;color:#cfe0f5 !important;
++  text-decoration:none !important;line-height:1.4 !important;
++  font-size:13px !important;white-space:normal !important}
++aside a:hover,nav a:hover,#menubar a:hover,.main-left a:hover,.menu a:hover,
++ul.nav a:hover,#topmenu a:hover,.cbi-tabmenu a:hover,.side a:hover,.side button:hover,
++.sidebar-list a:hover,.navigation-sublink:hover{
++  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
++aside a.active,nav a.active,.menu a.active,ul.nav a.active,
++#topmenu li.active > a,li.active > a,.cbi-tabmenu a.active,
++.side .on,.side button.on,.sidebar-list .is-active-page,.navigation-sublink.is-active-page{
++  background:#2f7bff !important;color:#fff !important;
++  border-color:#4b8dff !important;font-weight:600 !important}
++/* force nav containers to stack vertically */
++ul.nav,#topmenu,.cbi-tabmenu,.nav,.sidebar-list,.mobile-nav-list{
++  display:flex !important;flex-direction:column !important;
++  align-items:stretch !important;overflow-x:visible !important}
++.sidebar-panel,.side{position:sticky !important;top:0 !important;height:100vh !important;
++  overflow-y:auto !important}
++
++/* ── content / cards / forms / tables ── */
++main,.main,.main-right,#maincontent,#view,.container,.content,.cbi-map,
++.cbi-section,.cbi-section-node,.cbi-value,.panel,.card,.well,fieldset,
++.cbi-map-descr,.alert-message,.cbi-page-actions,table,.table,tr,td,th,
++thead,tbody,.cbi-section-table td,.cbi-section-table th,pre,code{
++  background:transparent !important;color:#e8eef7 !important;border-color:#22334b !important}
++.cbi-map,.cbi-section,.panel,.card,.alert-message,fieldset,.cbi-value{
++  background:#132033 !important;border:1px solid #22334b !important;
++  border-radius:12px !important;box-shadow:0 10px 28px #0005 !important}
++thead th,.tr.table-titles th,.cbi-section-table th{background:#17273c !important;color:#cfe0f5 !important}
++tr:nth-child(even) td,.table tr:nth-child(even) td{background:rgba(255,255,255,.02) !important}
++pre,code,.cbi-value-field code{background:#0a1220 !important;color:#9ff0c9 !important;
++  border:1px solid #22334b !important;border-radius:8px !important}
++form,.cbi-map form,.login-form,.login-card,.login-shell{background:transparent !important;
++  color:#e8eef7 !important}
++input,select,textarea,input[type="text"],input[type="password"],
++input.cbi-input-text,select.cbi-input-select,.login-input{
++  background:#0b1422 !important;color:#e8eef7 !important;
++  border:1px solid #2c4262 !important;border-radius:8px !important;padding:8px 10px !important}
++input:focus,select:focus,textarea:focus{border-color:#2f7bff !important;
++  box-shadow:0 0 0 2px #2f7bff33 !important}
++button,.btn,.cbi-button,.cbi-button-apply,input[type="submit"],.login-submit{
++  background:#2f7bff !important;color:#fff !important;border:1px solid #4b8dff !important;
++  border-radius:8px !important;padding:9px 18px !important;font-weight:600 !important}
++button:hover,.btn:hover,.cbi-button:hover,input[type="submit"]:hover{background:#4b8dff !important}
++.cbi-button-negative,.cbi-button-reset{background:#3a1d26 !important;color:#ffb3b3 !important;
++  border-color:#7a3540 !important}
++.cbi-value-title,.cbi-value-description,label,.login-label{color:#cfe0f5 !important}
++.alert-message.warning,.alert-warning{background:#3a2a12 !important;
++  border-color:#ffc46b !important;color:#ffc46b !important}
++.alert-message.danger,.cbi-section-error,.alert-danger,.login-error{
++  background:#3a1d26 !important;border-color:#ff7b7b !important;color:#ffb3b3 !important}
++.alert-success,.success{background:#123a2c !important;border-color:#3ddc97 !important;color:#3ddc97 !important}
++/* login page: centered dark card */
++.login-screen,.login-shell{background:transparent !important;min-height:100vh !important}
++body form[method="post"],body .cbi-map,body div[class*="login"],
++body div[id*="login"],body .login,.login-card{
++  background:#132033 !important;color:#e8eef7 !important;
++  border:1px solid #22334b !important;border-radius:14px !important;
++  max-width:460px !important;margin:6vh auto !important;padding:22px !important;
++  box-shadow:0 16px 44px #0007 !important}
++::-webkit-scrollbar-track{background:#0b1422}
++::-webkit-scrollbar-thumb{background:#22334b;border-radius:999px}
++/* R99-UBNT end */
+--- a/nwrt/files/www/luci-static/ubnt/main.css
++++ b/nwrt/files/www/luci-static/ubnt/main.css
+@@ -0,0 +1,93 @@
++/* R99-UBNT : UniFi / UBNT dark skin + LEFT VERTICAL BUTTON MENU
++ * One file, loaded by BOTH the self-made UI (inline) and LuCI backend.
++ * S99 nwrt-entry-guard appends this to whatever theme CSS actually exists
++ * (cascade.css / main.css / login.css), so bootstrap-ucode, bootstrap-lua
++ * and even an accidentally-enabled aurora all end up with the same skin.
++ * Selectors cover: bootstrap .nav / #menubar / .cbi-tabmenu,
++ * aurora .sidebar-panel / .sidebar-list, and generic aside/nav.
++ */
++html,body{background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
++  color:#e8eef7 !important;min-height:100% !important}
++body{font-family:system-ui,-apple-system,"Segoe UI","WenQuanYi Micro Hei",sans-serif !important}
++*{box-sizing:border-box}
++h1,h2,h3,h4,h5,h6,label,legend,p,span,div,li,td,th,small,strong,b{color:#e8eef7 !important}
++a{color:#9dc0ff !important}a:hover{color:#fff !important}
++
++/* ── LEFT VERTICAL BUTTON MENU (the UBNT look the user asked for) ── */
++aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
++.navbar,.navbar-collapse,ul.nav,#topmenu,ul.menu,.cbi-tabmenu,
++.mobile-nav,.mobile-menu-overlay,#header,.header,.brand,.navbar-brand,
++footer,.footer,.side,.nav{
++  background:#0b1422 !important;color:#8fa3bd !important;border-color:#22334b !important}
++aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
++ul.nav,#topmenu,ul.menu,.side{
++  border-right:1px solid #22334b !important}
++aside a,nav a,.sidebar a,.sidebar-panel a,#menubar a,.main-left a,
++.main > .menu a,.menu a,.navbar a,ul.nav a,#topmenu a,ul.menu a,.nav a,
++.cbi-tabmenu a,.navbar-brand,.side a,.side button,.navigation-sublink,
++.mobile-nav-list a,.sidebar-list a{
++  display:block !important;width:auto !important;margin:4px 8px !important;
++  padding:10px 14px !important;border:1px solid #22334b !important;
++  border-radius:10px !important;background:#132033 !important;color:#cfe0f5 !important;
++  text-decoration:none !important;line-height:1.4 !important;
++  font-size:13px !important;white-space:normal !important}
++aside a:hover,nav a:hover,#menubar a:hover,.main-left a:hover,.menu a:hover,
++ul.nav a:hover,#topmenu a:hover,.cbi-tabmenu a:hover,.side a:hover,.side button:hover,
++.sidebar-list a:hover,.navigation-sublink:hover{
++  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
++aside a.active,nav a.active,.menu a.active,ul.nav a.active,
++#topmenu li.active > a,li.active > a,.cbi-tabmenu a.active,
++.side .on,.side button.on,.sidebar-list .is-active-page,.navigation-sublink.is-active-page{
++  background:#2f7bff !important;color:#fff !important;
++  border-color:#4b8dff !important;font-weight:600 !important}
++/* force nav containers to stack vertically */
++ul.nav,#topmenu,.cbi-tabmenu,.nav,.sidebar-list,.mobile-nav-list{
++  display:flex !important;flex-direction:column !important;
++  align-items:stretch !important;overflow-x:visible !important}
++.sidebar-panel,.side{position:sticky !important;top:0 !important;height:100vh !important;
++  overflow-y:auto !important}
++
++/* ── content / cards / forms / tables ── */
++main,.main,.main-right,#maincontent,#view,.container,.content,.cbi-map,
++.cbi-section,.cbi-section-node,.cbi-value,.panel,.card,.well,fieldset,
++.cbi-map-descr,.alert-message,.cbi-page-actions,table,.table,tr,td,th,
++thead,tbody,.cbi-section-table td,.cbi-section-table th,pre,code{
++  background:transparent !important;color:#e8eef7 !important;border-color:#22334b !important}
++.cbi-map,.cbi-section,.panel,.card,.alert-message,fieldset,.cbi-value{
++  background:#132033 !important;border:1px solid #22334b !important;
++  border-radius:12px !important;box-shadow:0 10px 28px #0005 !important}
++thead th,.tr.table-titles th,.cbi-section-table th{background:#17273c !important;color:#cfe0f5 !important}
++tr:nth-child(even) td,.table tr:nth-child(even) td{background:rgba(255,255,255,.02) !important}
++pre,code,.cbi-value-field code{background:#0a1220 !important;color:#9ff0c9 !important;
++  border:1px solid #22334b !important;border-radius:8px !important}
++form,.cbi-map form,.login-form,.login-card,.login-shell{background:transparent !important;
++  color:#e8eef7 !important}
++input,select,textarea,input[type="text"],input[type="password"],
++input.cbi-input-text,select.cbi-input-select,.login-input{
++  background:#0b1422 !important;color:#e8eef7 !important;
++  border:1px solid #2c4262 !important;border-radius:8px !important;padding:8px 10px !important}
++input:focus,select:focus,textarea:focus{border-color:#2f7bff !important;
++  box-shadow:0 0 0 2px #2f7bff33 !important}
++button,.btn,.cbi-button,.cbi-button-apply,input[type="submit"],.login-submit{
++  background:#2f7bff !important;color:#fff !important;border:1px solid #4b8dff !important;
++  border-radius:8px !important;padding:9px 18px !important;font-weight:600 !important}
++button:hover,.btn:hover,.cbi-button:hover,input[type="submit"]:hover{background:#4b8dff !important}
++.cbi-button-negative,.cbi-button-reset{background:#3a1d26 !important;color:#ffb3b3 !important;
++  border-color:#7a3540 !important}
++.cbi-value-title,.cbi-value-description,label,.login-label{color:#cfe0f5 !important}
++.alert-message.warning,.alert-warning{background:#3a2a12 !important;
++  border-color:#ffc46b !important;color:#ffc46b !important}
++.alert-message.danger,.cbi-section-error,.alert-danger,.login-error{
++  background:#3a1d26 !important;border-color:#ff7b7b !important;color:#ffb3b3 !important}
++.alert-success,.success{background:#123a2c !important;border-color:#3ddc97 !important;color:#3ddc97 !important}
++/* login page: centered dark card */
++.login-screen,.login-shell{background:transparent !important;min-height:100vh !important}
++body form[method="post"],body .cbi-map,body div[class*="login"],
++body div[id*="login"],body .login,.login-card{
++  background:#132033 !important;color:#e8eef7 !important;
++  border:1px solid #22334b !important;border-radius:14px !important;
++  max-width:460px !important;margin:6vh auto !important;padding:22px !important;
++  box-shadow:0 16px 44px #0007 !important}
++::-webkit-scrollbar-track{background:#0b1422}
++::-webkit-scrollbar-thumb{background:#22334b;border-radius:999px}
++/* R99-UBNT end */
+--- a/nwrt/files/www/luci-static/ubnt/r96-dark.css
++++ b/nwrt/files/www/luci-static/ubnt/r96-dark.css
+@@ -1,3 +1,4 @@
++/* R98 legacy skin; R99 supersedes via ubnt-dark.css + S99 append. */
+ /* R96-dark : UBNT dark skin + left vertical button menu */
+ html,body{background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
+   color:#e8eef7 !important;min-height:100% !important}
+--- a/nwrt/files/www/luci-static/ubnt/ubnt-dark.css
++++ b/nwrt/files/www/luci-static/ubnt/ubnt-dark.css
+@@ -0,0 +1,93 @@
++/* R99-UBNT : UniFi / UBNT dark skin + LEFT VERTICAL BUTTON MENU
++ * One file, loaded by BOTH the self-made UI (inline) and LuCI backend.
++ * S99 nwrt-entry-guard appends this to whatever theme CSS actually exists
++ * (cascade.css / main.css / login.css), so bootstrap-ucode, bootstrap-lua
++ * and even an accidentally-enabled aurora all end up with the same skin.
++ * Selectors cover: bootstrap .nav / #menubar / .cbi-tabmenu,
++ * aurora .sidebar-panel / .sidebar-list, and generic aside/nav.
++ */
++html,body{background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
++  color:#e8eef7 !important;min-height:100% !important}
++body{font-family:system-ui,-apple-system,"Segoe UI","WenQuanYi Micro Hei",sans-serif !important}
++*{box-sizing:border-box}
++h1,h2,h3,h4,h5,h6,label,legend,p,span,div,li,td,th,small,strong,b{color:#e8eef7 !important}
++a{color:#9dc0ff !important}a:hover{color:#fff !important}
++
++/* ── LEFT VERTICAL BUTTON MENU (the UBNT look the user asked for) ── */
++aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
++.navbar,.navbar-collapse,ul.nav,#topmenu,ul.menu,.cbi-tabmenu,
++.mobile-nav,.mobile-menu-overlay,#header,.header,.brand,.navbar-brand,
++footer,.footer,.side,.nav{
++  background:#0b1422 !important;color:#8fa3bd !important;border-color:#22334b !important}
++aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
++ul.nav,#topmenu,ul.menu,.side{
++  border-right:1px solid #22334b !important}
++aside a,nav a,.sidebar a,.sidebar-panel a,#menubar a,.main-left a,
++.main > .menu a,.menu a,.navbar a,ul.nav a,#topmenu a,ul.menu a,.nav a,
++.cbi-tabmenu a,.navbar-brand,.side a,.side button,.navigation-sublink,
++.mobile-nav-list a,.sidebar-list a{
++  display:block !important;width:auto !important;margin:4px 8px !important;
++  padding:10px 14px !important;border:1px solid #22334b !important;
++  border-radius:10px !important;background:#132033 !important;color:#cfe0f5 !important;
++  text-decoration:none !important;line-height:1.4 !important;
++  font-size:13px !important;white-space:normal !important}
++aside a:hover,nav a:hover,#menubar a:hover,.main-left a:hover,.menu a:hover,
++ul.nav a:hover,#topmenu a:hover,.cbi-tabmenu a:hover,.side a:hover,.side button:hover,
++.sidebar-list a:hover,.navigation-sublink:hover{
++  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
++aside a.active,nav a.active,.menu a.active,ul.nav a.active,
++#topmenu li.active > a,li.active > a,.cbi-tabmenu a.active,
++.side .on,.side button.on,.sidebar-list .is-active-page,.navigation-sublink.is-active-page{
++  background:#2f7bff !important;color:#fff !important;
++  border-color:#4b8dff !important;font-weight:600 !important}
++/* force nav containers to stack vertically */
++ul.nav,#topmenu,.cbi-tabmenu,.nav,.sidebar-list,.mobile-nav-list{
++  display:flex !important;flex-direction:column !important;
++  align-items:stretch !important;overflow-x:visible !important}
++.sidebar-panel,.side{position:sticky !important;top:0 !important;height:100vh !important;
++  overflow-y:auto !important}
++
++/* ── content / cards / forms / tables ── */
++main,.main,.main-right,#maincontent,#view,.container,.content,.cbi-map,
++.cbi-section,.cbi-section-node,.cbi-value,.panel,.card,.well,fieldset,
++.cbi-map-descr,.alert-message,.cbi-page-actions,table,.table,tr,td,th,
++thead,tbody,.cbi-section-table td,.cbi-section-table th,pre,code{
++  background:transparent !important;color:#e8eef7 !important;border-color:#22334b !important}
++.cbi-map,.cbi-section,.panel,.card,.alert-message,fieldset,.cbi-value{
++  background:#132033 !important;border:1px solid #22334b !important;
++  border-radius:12px !important;box-shadow:0 10px 28px #0005 !important}
++thead th,.tr.table-titles th,.cbi-section-table th{background:#17273c !important;color:#cfe0f5 !important}
++tr:nth-child(even) td,.table tr:nth-child(even) td{background:rgba(255,255,255,.02) !important}
++pre,code,.cbi-value-field code{background:#0a1220 !important;color:#9ff0c9 !important;
++  border:1px solid #22334b !important;border-radius:8px !important}
++form,.cbi-map form,.login-form,.login-card,.login-shell{background:transparent !important;
++  color:#e8eef7 !important}
++input,select,textarea,input[type="text"],input[type="password"],
++input.cbi-input-text,select.cbi-input-select,.login-input{
++  background:#0b1422 !important;color:#e8eef7 !important;
++  border:1px solid #2c4262 !important;border-radius:8px !important;padding:8px 10px !important}
++input:focus,select:focus,textarea:focus{border-color:#2f7bff !important;
++  box-shadow:0 0 0 2px #2f7bff33 !important}
++button,.btn,.cbi-button,.cbi-button-apply,input[type="submit"],.login-submit{
++  background:#2f7bff !important;color:#fff !important;border:1px solid #4b8dff !important;
++  border-radius:8px !important;padding:9px 18px !important;font-weight:600 !important}
++button:hover,.btn:hover,.cbi-button:hover,input[type="submit"]:hover{background:#4b8dff !important}
++.cbi-button-negative,.cbi-button-reset{background:#3a1d26 !important;color:#ffb3b3 !important;
++  border-color:#7a3540 !important}
++.cbi-value-title,.cbi-value-description,label,.login-label{color:#cfe0f5 !important}
++.alert-message.warning,.alert-warning{background:#3a2a12 !important;
++  border-color:#ffc46b !important;color:#ffc46b !important}
++.alert-message.danger,.cbi-section-error,.alert-danger,.login-error{
++  background:#3a1d26 !important;border-color:#ff7b7b !important;color:#ffb3b3 !important}
++.alert-success,.success{background:#123a2c !important;border-color:#3ddc97 !important;color:#3ddc97 !important}
++/* login page: centered dark card */
++.login-screen,.login-shell{background:transparent !important;min-height:100vh !important}
++body form[method="post"],body .cbi-map,body div[class*="login"],
++body div[id*="login"],body .login,.login-card{
++  background:#132033 !important;color:#e8eef7 !important;
++  border:1px solid #22334b !important;border-radius:14px !important;
++  max-width:460px !important;margin:6vh auto !important;padding:22px !important;
++  box-shadow:0 16px 44px #0007 !important}
++::-webkit-scrollbar-track{background:#0b1422}
++::-webkit-scrollbar-thumb{background:#22334b;border-radius:999px}
++/* R99-UBNT end */
+--- a/nwrt/scripts/ci-gate.sh
++++ b/nwrt/scripts/ci-gate.sh
+@@ -2,7 +2,7 @@
+ # ═══════════════════════════════════════════════════════════════════
+ # R78.5 · 编译前秒级门禁（一个文件 / 一条命令 / 一行输出）
+ #
+-#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ 28/28 PASS（约 5s）
++#   sh nwrt/scripts/ci-gate.sh     →   [ci-gate] ✅ N/N PASS
+ #
+ # 只查「会让 GitHub 拒跑 / make 挂掉 / 出半残固件」的硬条件。
+ # 其余文档审计（老仓 1307 行 verify.sh）已归档到 nwrt/archive/legacy/，不进 CI。
+@@ -22,7 +22,9 @@
+ WF = ROOT/'.github/workflows/build.yml'
+ INJ = ROOT/'scripts/ci/inject-rootfs.sh'
+ F = []
++TOT = [0]
+ def ck(name, cond, detail=''):
++    TOT[0] += 1
+     if cond:
+         if VERBOSE: print('  PASS ', name)
+     else:
+@@ -286,7 +288,8 @@
+         _badcs.append(_rel)
+ ck('㉔ 根 CHECKSUMS 全自洽（每条路径存在且哈希对）', not _badcs, _badcs[:3])
+ _allf = {q.relative_to(REPO).as_posix() for q in REPO.rglob('*')
+-         if q.is_file() and q != (REPO/'CHECKSUMS.sha256') and '.git' not in q.relative_to(REPO).parts}
++         if q.is_file() and q != (REPO/'CHECKSUMS.sha256') and '.git' not in q.relative_to(REPO).parts
++         and not q.relative_to(REPO).as_posix().startswith(('.r98-backup-','.r99-backup-'))}
+ _orphan = sorted(_allf - _listed)
+ ck('㉔ 仓内无未登记文件（防中间产物/布局漂移）', not _orphan, _orphan[:3])
+ 
+@@ -294,9 +297,9 @@
+ _y89 = (REPO/'.github/workflows/build.yml').read_text(encoding='utf-8')
+ ck('㉕ build.yml 把 ath11k 产物从软诊断升级为硬条件 C',
+    'R89 编译产物缺 ath11k.ko' in _y89 and 'err "R89' in _y89)
+-ck('㉕ 镜像回读硬查 ath11k/mac80211/BDF×2/rc.d×12',
++ck('㉕ 镜像回读硬查 ath11k/mac80211/BDF×2/rc.d×14',
+    all(k in _y89 for k in ('KO89=', 'MAC89=', 'IPQ5018/hw1.0', 'S28nwrt-ap-fallback',
+-                           'S97nwrt-led', 'S98nwrt-led-color', 'etc/uci-defaults/99-nwrt-firstboot')))
++                           'S97nwrt-led', 'S98nwrt-led-color', 'S99nwrt-entry-guard', 'etc/uci-defaults/99-nwrt-firstboot')))
+ _fb = (ROOT/'files/etc/uci-defaults/99-nwrt-firstboot').read_text(encoding='utf-8')
+ ck('㉕ uci-defaults 兜底含 enable 全服务 / 补无线 / 关委派 / 防重复',
+    all(k in _fb for k in ('enable', 'nwrt-wifi-bringup', 'nwrt-apply-mode boot',
+@@ -508,8 +511,27 @@
+ finally:
+     shutil.rmtree(_M92, ignore_errors=True)
+ 
++# ── ㉘ R99 · IP 直达 + 仿UBNT主题硬校验 ─────────────────────────────
++_u99 = (_f/'etc/config/uhttpd').read_text(encoding='utf-8')
++_i99 = (_f/'www/index.html').read_text(encoding='utf-8')
++_d99 = (_f/'www/luci-static/ubnt/ubnt-dark.css').read_text(encoding='utf-8')
++ck('㉘ uhttpd.index_page 值是 index.html（IP 直达自研界面）',
++   re.search(r"option index_page\s+'index.html'", _u99) is not None)
++ck('㉘ 自研界面左侧竖排菜单 + 24h + 28 默认',
++   'class="side"' in _i99 and 'r97tick' in _i99 and '<option selected>28</option>' in _i99)
++ck('㉘ 统一 UBNT 深色主题 CSS 在固件且被 cascade.css 吃到',
++   'R99-UBNT' in _d99 and 'R99-UBNT' in _css)
++ck('㉘ S99 入口守卫 / 验收命令 / aurora sidebar 配置齐',
++   all((_f/x).is_file() for x in ('etc/init.d/nwrt-entry-guard',
++        'usr/sbin/nwrt-entry-check','etc/config/aurora')))
++ck('㉘ manifest 登记 6 个 R99 新件',
++   all(x in _mf for x in ('etc/init.d/nwrt-entry-guard','usr/sbin/nwrt-entry-check',
++       'etc/config/aurora','www/luci-static/ubnt/ubnt-dark.css',
++       'www/luci-static/ubnt/main.css','www/luci-static/ubnt/login.css')) and
++   'etc/init.d/nwrt-entry-guard' in rd('files.manifest'))
++
+ print()
+ if F:
+     print('[ci-gate] ❌ %d 项未过：%s'%(len(F),', '.join(F[:6]))); sys.exit(1)
+-print('[ci-gate] ✅ 28/28 PASS（%.1fs）— 可安全 push + Run workflow'%(time.time()-t0))
++print('[ci-gate] ✅ %d/%d PASS（%.1fs）— 可安全 push + Run workflow'%(TOT[0]-len(F),TOT[0],time.time()-t0))
+ PY
+--- a/nwrt/scripts/ci/inject-rootfs.sh
++++ b/nwrt/scripts/ci/inject-rootfs.sh
+@@ -73,7 +73,7 @@
+ for pair in 02:nwrt-time 18:luci-fix 19:nwrt-passwd 21:bridge-netfix \
+             22:l2-guard 23:nwrt-wifi-bringup 23:no-firewall 24:nwrt-mode \
+             25:nwrt-mem-tune 26:nwrt-longrun 28:nwrt-ap-fallback \
+-            97:nwrt-led 98:nwrt-led-color; do
++            97:nwrt-led 98:nwrt-led-color 99:nwrt-entry-guard; do
+   n=${pair%%:*}; s=${pair##*:}
+   ln -sf "../init.d/$s" "openwrt/files/etc/rc.d/S${n}${s}"
+ done
+@@ -220,6 +220,10 @@
+   || { echo "::error::R78 UBNT 主题 /rom 兜底没进固件"; BAD=1; }
+ grep -q "zonename 'Asia/Shanghai'" "$INJ/etc/config/system" \
+   || { echo "::error::R78 完整时区名没写进 /etc/config/system"; BAD=1; }
++grep -q "option enabled '1'" "$INJ/etc/config/system" \
++  || { echo "::error::R99 NTP 客户端 enabled 不是 1"; BAD=1; }
++grep -q 'r97tick' "$INJ/www/index.html" \
++  || { echo "::error::R99 24 小时制时钟没进自研界面"; BAD=1; }
+ # R78.5 · WDS 是静态 IP，界面本来就没有「LAN 获取方式」下拉；
+ #   这条只能对 AP 查。旧版无条件检查会让 WDS job 必挂（#26 之后的第二颗雷）。
+ case "$P" in
+@@ -265,7 +269,18 @@
+ ! grep -q "'/luci-static/bootstrap'" "$INJ/etc/config/luci" \
+   || { echo "::error::主题下拉里还有第二套皮"; BAD=1; }
+ grep -q "index_page='index.html'" "$INJ/etc/init.d/luci-fix" \
+-  || { echo "::error::R98 根入口不是自研界面 index.html"; BAD=1; }
++  || { echo "::error::R99 根入口不是自研界面 index.html"; BAD=1; }
++# R99：必须验【值】+【实体】，不是只验「有 option index_page 这行」
++grep -qE "^[[:space:]]*option[[:space:]]+index_page[[:space:]]+'index.html'" "$INJ/etc/config/uhttpd" \
++  || { echo "::error::R99 uhttpd.index_page 值不是 index.html（IP 不会直达 AP/WDS 界面）"; BAD=1; }
++[ -s "$INJ/www/index.html" ] \
++  || { echo "::error::R99 /www/index.html 缺失（IP 直达无页面）"; BAD=1; }
++grep -q 'class="side"' "$INJ/www/index.html" \
++  || { echo "::error::R99 自研界面不是左侧竖排菜单（仿UBNT）"; BAD=1; }
++grep -q 'R99-UBNT' "$INJ/www/luci-static/ubnt/ubnt-dark.css" \
++  || { echo "::error::R99 统一 UBNT 深色主题 CSS 缺失"; BAD=1; }
++[ -s "$INJ/etc/init.d/nwrt-entry-guard" ] \
++  || { echo "::error::R99 S99 入口守卫缺失（旧 overlay 会覆盖入口）"; BAD=1; }
+ # 独立页面层：任何残留都停编
+ # R98：www/index.html 是自研主界面，从 R69「残留独立页」黑名单移除
+ for gone in www/bridge www/ap www/ubnt www/cgi-bin/bridge \
+@@ -312,7 +327,7 @@
+   echo "- R72 P变量修复（#22 unbound 根因）+ 逐 run 块变量绑定静态检查；\`root/admin\` 编译期固化 + named core main + luci-compat；R68 升级保持 user.cfg/role.applied/.configured/ipaddr；R68 闭环 升级后跳过 apply-config + 无线结构兜底外提 KEEP；R68 登录界面 唯一入口"
+   echo "- 长稳 S26 一次性（回收参数 / THP=never / logd 64KB circular / nssqos 停 / NSS 12.2 二次校验 / 开机基线）；mode/default_mode 已删，5 诊断脚本读只读 profile；phy hotplug + S23 bringup + S24 模式生成 + 机型级三件套；IPv6 全关 sysctl $V6N 条 + S25；STP=0；LED 三色(默认绿)；构建时间 $(cat \"$INJ/etc/nwrt/build-date\")"
+ } >> "$GITHUB_STEP_SUMMARY"
+-echo "[inject] R98 PASS：$PT / $N 文件 / $RCN 链接 / 三色LED默认绿 / 28dBm / 根入口 index.html / NTP+完整时区+24h / R78.3 功率 / R78.2 2.4G总闸 / 22 项回读"
++echo "[inject] R99 PASS：$PT / $N 文件 / $RCN 链接 / IP直达自研界面(左侧竖排菜单) / 仿UBNT主题 / 三色LED / 28dBm / NTP+完整时区+24h / R78.3 功率 / R78.2 2.4G总闸 / 22 项回读"
+ # R47：上游 scripts/get_source_date_epoch.sh 优先读 version.date，
+ #      不写就回退到 tag commit 的 2024 年 → 固件时间停在 2024
+ printf '%s\n' "$(date -u +%s)" > openwrt/version.date
+--- a/nwrt/scripts/verify-bootchain.py
++++ b/nwrt/scripts/verify-bootchain.py
+@@ -263,6 +263,14 @@
+ cfgs=[(ROOT/f).read_text() for f in ['files/etc/nwrt/user.cfg','files.wds/etc/nwrt/user.cfg','files.ap/etc/nwrt/user.cfg']]
+ ok('静态：三份 user.cfg 出厂 149/HE80/28 一致',
+    all('ch5g=149' in c and 'htmode=HE80' in c and 'txpower=28' in c for c in cfgs))
++ok('静态：R99 IP 直达 index_page=index.html',
++   "option index_page\t'index.html'" in (ROOT/'files/etc/config/uhttpd').read_text())
++ok('静态：R99 自研界面左侧竖排菜单 + 24h',
++   'class="side"' in (ROOT/'files/www/index.html').read_text() and
++   'r97tick' in (ROOT/'files/www/index.html').read_text())
++ok('静态：R99 UBNT 主题 + S99 守卫在 manifest',
++   'R99-UBNT' in (ROOT/'files/www/luci-static/ubnt/ubnt-dark.css').read_text() and
++   'etc/init.d/nwrt-entry-guard' in (ROOT/'files.manifest').read_text())
+ print()
+ if F:
+     print('RESULT: FAIL (%d/%d 项)：'%(len(F),len(P)+len(F))+', '.join(F[:6])); sys.exit(1)

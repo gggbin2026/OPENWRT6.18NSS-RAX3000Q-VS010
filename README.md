@@ -1,133 +1,122 @@
-# VS010-6.18 · 三机型 WDS / AP 分固件
+# R99 增量包 · 在【已打过 R98】的仓库上补最后一层
 
-> 新仓，以后只在这里修复、优化、编译。
-> 上游：[FlyFish-go/H3C-Magic-NSS](https://github.com/FlyFish-go/H3C-Magic-NSS)（OpenWrt 主线 + 内核 6.18 + Qualcomm NSS 卸载），本仓是它的 fork。
-> 命名：`VS010-6.18-Rxx-*`，与 5.4 老仓 `VS010-5.4-*` 区分。
+> 适用基线：**已经应用 `R98-源码补丁包.zip`** 的仓库（`nwrt/files/etc/init.d/nwrt-led-color` 存在）。
+> 如果你还没打 R98 / 想要一步到位 → 用 **`R99-全包.zip`**。
+>
+> 本包只含 **19 个差异文件**（R98 → R99），不含 R98 已改的 33 个文件。
 
-## 这个仓库是什么
+---
 
-一个**精简的 WDS 网桥 / AP 接入点固件**编译仓，不是上游的 H3C Magic 全家桶。
+## 〇、先正面回答「是不是没修改、没注入」
 
-| | |
-|---|---|
-| 机型 | 联通 **VS010**、移动 **RAX3000Q**、移动 **MR3000D-CI** |
-| 用途 | 每台出 **WDS 网桥** + **AP 接入点** 两份独立固件 |
-| 一次编译 | `device=both / profile=both` → **3 机型 × 2 用途 = 6 个包**，12 个直链、6 份日志合并 |
-| 内核 | 6.18（随上游同步）+ **NSS 12.2-156 + LOW**（256MB 不死机红线，绝不升 12.5） |
-| 界面 | **概览 / 常用设置 / 运行状态** 三页统一导航条互访 + LuCI 系统后台，全站一套 UBNT 深色主题；WDS 包只带网桥设置页，AP 包只带 AP 设置页 |
-| 出厂无线 | 5G `WDS-Z` / `AP-WIFI`，`CN · 149 · HE80 · 20dBm`（802.11ax / Wi-Fi 6）；WDS 2.4G 彻底关 |
-| 管理地址 | `http://172.10.10.241/cgi-bin/luci/`，`root / admin` |
+我把 R98 应用后的树逐行核了一遍，**结论分三类**：
 
-定制层全部收在 **`nwrt/`**（约 280 个文件），与上游源码树零路径冲突；根目录除 `README.md`、`README.wds-ap.md`、`UPSTREAM-SYNC.md`、`CHECKSUMS.sha256` 外都是上游源码。
-
-## 🔴 刷机前必读
-
-- **本机不发 DHCP**：电脑「自动获取 IP」拿不到地址，会误以为「网口不通」。手动设 `172.10.10.x / 255.255.252.0` 才能 ping 通 `172.10.10.241`。四个 RJ45 平级，随便插。
-- **留另一个系统槽**作退路；首次刷 factory **别勾「保留配置」**；**别 `apk upgrade`**（会把固件搞坏）。
-- **VS010 TTL 是 1.8V**，3.3V 模块必须加电平转换，禁止直连。
-- **MR3000D-CI 的 U-Boot 是 `config@mp03.3-m1`**，与另两台的 `mp02.1` **不能混用**；且它**没有专用 BDF 实体文件、上游标注无实机测试**，射频能否起来未验证。
-- 测试版，**没做过 7×24 长稳测试**；长稳请跑几天看 `free`、`dmesg | grep -iE 'oom|killed|reset'`。
-
-刷机步骤、逐口验证、开机回读见 **`nwrt/docs/刷机与验收.md`** 与 `README.wds-ap.md`。
-
-## 编译
-
-**Actions → 「Build WDS / AP 分固件（本仓定制 · 6.18NSS）」→ Run workflow**（左侧只有这一个入口，push 不触发编译）。
-
-- `device=both` / `profile=both` → 一次三台 6 个包
-- 点名 `vs010` / `rax3000q` / `mr3000d-ci` → 只出该机型 2 个包
-
-编译前会自动做三件事（R84 起）：**比对上游 HEAD → 有更新就吸收内核/驱动/板级修复 → 跑上游修复红线体检**，任一不过直接停编。下载页与构建日志会写明本次对齐的上游 commit。
-
-## 上游同步与精简
-
-```sh
-sh nwrt/scripts/sync-upstream.sh --check      # 只看上游有没有新提交 / 红线是否还在
-sh nwrt/scripts/sync-upstream.sh --merge      # 吸收上游修复 + 更新 PIN + 门禁
-sh nwrt/scripts/prune-unrelated.sh            # dry-run 看可删清单
-sh nwrt/scripts/prune-unrelated.sh --apply    # 真删：无关平台 + 杂项，幂等
-sh nwrt/scripts/ci-gate.sh                   # ✅ 20/20 PASS 才 push
-```
-
-同步走**文件级**（不 `git merge`），所以不会和 `nwrt/`、根 README、精简清单打架；每次同步后会自动重跑精简，仓库始终干净。详见 `UPSTREAM-SYNC.md`。
-
-## 每次修改的大原则（固化在 `nwrt/docs/VS010-6.18-修改大原则.md`）
-
-系统精简 · 速度快 · 不死机 · 长时间有线无线无死机 · 内存与 CPU 不暴增 · 三套仿 UBNT 界面 · 注入配置不重复且**首次启动就生效** · 编译代码精简 · 日志合并精简 · 重要提示**标红** · 🔴 必须提示「网口 ping 不通」的真实原因（本机不发 DHCP）· 命名 `VS010-6.18-Rxx` · 可随时拉上游内核/驱动修复。
-
-## 目录速查
-
-| 路径 | 用途 |
-|---|---|
-| `nwrt/files*` | 注入固件的配置、UBNT 主题、WDS/AP 页面、开机脚本 |
-| `nwrt/config/wds-ap.fragment` | 第 4 个 `.config` 片段（最后覆盖，精简 + 三机型无线包） |
-| `nwrt/scripts/` | 门禁、注入/回读、上游同步、精简、下载页生成 |
-| `nwrt/docs/` | 刷机验收、大原则、**唯一一份**合并修复日志 |
-| `.github/ci/ipq50xx/` | 上游 3 个 `.config` 输入（**不能删**） |
-| `.github/workflows/build.yml` | 唯一编译入口 |
-
-> 上游原始技术文档见上游仓库 `README.ipq50xx.md` / `README.upstream.md`；本仓首页只讲我们自己的固件。
-
-## 仓库体积（R85 实测）
-
-GitHub 显示 **296.8 MB**，其中工作树只有 74.78 MB（R84 精简后 42.18 MB），**剩下约 222 MB 是 73,488 条上游 commit 的 `.git` 历史**。
-🔴 删工作树文件不会让这个数字变小 —— 历史里还存着那些 blob。
-
-```sh
-sh nwrt/scripts/prune-unrelated.sh --apply    # 页面文件数 11,611 → 5,420（保编译、保刷机资料）
-sh nwrt/scripts/compact-repo.sh               # 看体积体检，0 改动
-sh nwrt/scripts/compact-repo.sh --apply --yes-i-understand   # 压历史，地址不变
-```
-
-详见 `UPSTREAM-SYNC.md` 的「仓库体积」一节。
-
-## R86 · 本仓只留定制层，编译直接拉上游
-
-🔴 **这次可以清空仓库了** —— 因为编译树不再来自本仓。
-
-| | 改前（R79~R85） | 改后（R86） |
+| 你点的项 | R98 里写了没 | 为什么你还是没看到 |
 |---|---|---|
-| 编译树 | 第二次 checkout 拉「本仓自己」到 `openwrt/` | 第二次 checkout 拉 **FlyFish-go/H3C-Magic-NSS:h3c-magic** 到 `openwrt/` |
-| 本仓要存什么 | 11,340 个上游源码文件 + `nwrt/` | **只有 `nwrt/` + workflow + 说明**（约 282 文件 / 5 MB） |
-| 上游修复怎么进 | `git merge upstream` 或编译前 tarball 同步 | **每次 Run workflow 自动用上游最新** |
-| `.github/ci/ipq50xx/*.config` | 必须留在本仓 | 来自 `openwrt/`（上游树自带），本仓不用留 |
-| 仓库体积 | 296.8 MB（含 73,488 条历史） | 精简 + 压历史后约 **5 MB** |
+| **输入 IP 自动进 AP/网桥界面** | ⚠️ 写了 `index_page='index.html'`，但**没保证** | 🔴 `build.yml` 产物回读是 `chkg etc/config/uhttpd "option index_page"` —— **只验「有这一行」，不验值**；旧 overlay 把配置覆盖成 `cgi-bin/luci`、或 S18 `luci-fix` 没跑（rc.d 断链）时，**没有任何兜底**，IP 就落到 LuCI 登录页 / 403。R90 注释里自己写过这个风险，但一直没补 |
+| **仿 UBNT 主题、左手边菜单按钮** | ❌ **方向错了** | 🔴 R94 自研界面是**顶部横向胶囊 `.nav`**（`display:flex` 横排），不是 UniFi 那种**左侧竖排按钮**；🔴 `r96-dark.css` 往 LuCI `cascade.css` 追加的是 `aside/nav/.menu` 通用猜测选择器，且 6.18 是 **bootstrap ucode 模板**（本仓 `.config` 明确 `# CONFIG_PACKAGE_luci-theme-aurora is not set`），R98 又往模板里 sed 注入 `<link>` / 24h JS，**没验到底命中几个文件** |
+| NTP / 完整时区 / 24h / 28dBm | ✅ R98 都改了 | 这四项已落地，但产物级回读**没有逐项验运行态**；本轮补上硬校验，并再核一遍值 |
 
-编译前 `upstream-preflight.sh` 仍会比对上游 HEAD、写对齐报告、跑 🔴 红线体检（NSS 12.2+LOW / RAX3000Q caldata / 三机型板级），上游改坏了直接停编。`source_ref` 填 commit 可锁定复现；留空就跟进上游最新。
+另外查到一条上游事实：6.18 上游树里带 `luci-theme-aurora` 的 ucode 模板，它加载 `main.css`/`login.css` 而不是 `cascade.css`，且支持 `nav_type='sidebar'`（左手边竖排）。本仓默认**不编它**，但我做了兜底，见下。
+
+**所以不是「没注入」，是「入口只验存在不验值 + 主题布局做反了 + 兜底缺失」。R99 就是把这三处结构性漏洞堵死。**
+
+---
+
+## 一、R99 改了什么（19 个文件）
+
+### ① IP 直达：三道锁 + 验值（你最强调的「一定要保证」）
+- **新增 S99 `nwrt-entry-guard`**（排在开机最后）：强制 `uci set uhttpd.main.index_page=index.html` → commit → reload；`/www/index.html`、`nwrt-state`、`ubnt-dark.css` 被旧 overlay whiteout 时**从 `/rom` 恢复**。`stop()` 不反操作，机器在跑就一直是自研界面。
+- `luci-fix`(S18) 再显式调一次守卫；`uci-defaults/99-nwrt-firstboot` enable 列表加它（13→14）；`inject-rootfs.sh` rc.d 加 `99:nwrt-entry-guard`。
+- **CI 验值不再验存在**：`inject-rootfs.sh`、`build.yml`、`ci-gate.sh` 全部改成
+  `option index_page\s*'index.html'` + `/www/index.html` 非空 + `class="side"` + `R99-UBNT` + S99 文件存在，任一不满足**停编**。
+
+> 三层：静态 `etc/config/uhttpd`（编译期）→ S18 `luci-fix`（首启）→ **S99 守卫（最后一道，专治保留配置/链接失效）**。
+
+### ② 仿 UBNT 主题 + 左手边竖排菜单按钮
+- **`www/index.html` 改版**：`.top` 横排胶囊 → `<aside class="side">` **左侧固定竖排按钮菜单**（概览 / 常用设置 / 运行状态 / 高级设置），右侧 `<main>` 内容区；深色 UniFi 配色、选中态蓝色按钮；手机窄屏自动折成顶部横排。24h 时钟、2.4G 字段、28dBm 默认全部保留。
+- **新增统一 `ubnt-dark.css`**（`R99-UBNT` 标记）：一套 CSS 同时覆盖 bootstrap 的 `.nav/#menubar/.cbi-tabmenu`、aurora 的 `.sidebar-panel/.sidebar-list`、通用 `aside/nav`，把菜单**强制竖排成按钮**，卡片/表单/表格/登录页全深色。
+- 同时提供 `ubnt/main.css`、`ubnt/login.css`（给加载这两个名字的 ucode 主题）；`cascade.css` 尾部 R98 那套替换成 R99 版；S99 开机**探测实际存在的 CSS 逐个幂等追加**，谁在就喂谁，不再猜模板路径。
+- 新增 `etc/config/aurora`：`nav_type='sidebar'`（万一上游主题被编入，直接就是左手边菜单）。
+- 24h JS 同样改为「探测含 `</head>` 的模板幂等注入」，自研界面自带 24h 时钟不依赖它。
+
+### ③ 其余四项：补运行态硬校验
+NTP `enabled=1`、`zonename=Asia/Shanghai`、`r97tick` 24h、`txpower=28` 全部进产物回读门禁；`zoneinfo` 缺包**停编**（R98 已改，本轮确认）；新增 `nwrt-entry-check` 真机验收命令，会**真的 `wget http://127.0.0.1/` 看返回是不是自研界面**。
+
+### ④ 同步解锁
+`files.manifest` 登记 6 个新件、`factory-check` 链接表加 S99、`build.yml` 两份同步、rc.d 回读 12→14、`ci-gate.sh` 加 ㉘ 六项硬校验、`verify-bootchain.py` 加 3 项、`CHECKSUMS.sha256` 重算。
+
+---
+
+## 二、验证（补丁应用在基线上真跑，不预支结论）
+
+```
+sha256sum -c CHECKSUMS.sha256        全部 OK
+两份 workflow 逐字节一致             OK
+全部定制层 shell sh -n / UI JS node --check    OK
+RESULT: PASS (67 checks)  verify-inject-once.py
+RESULT: PASS (95 checks)  verify-bootchain.py
+[ci-gate] ✅ 119/119 PASS（含 6 组合真跑 inject-rootfs.sh）
+git apply --check R99-source.patch   exit 0
+apply.sh 覆盖式 + git apply 两条路径 → 与 FINAL 树逐文件一致
+```
+
+---
+
+## 三、怎么打
 
 ```sh
-# ① 解压覆盖 R86 包（build.yml 已改为拉上游）
-sh nwrt/scripts/ci-gate.sh                                   # ✅ 22/22
-git add -A && git commit && git push
-# ② 🔴 现在才允许清：把 fork 整树清成纯定制层（带防呆，workflow 没改会拒绝）
-sh nwrt/scripts/slim-to-custom-layer.sh                     # 看清单
-sh nwrt/scripts/slim-to-custom-layer.sh --apply --yes-i-understand
-# ③ 压掉 73,488 条上游历史（地址不变）
-sh nwrt/scripts/compact-repo.sh --apply --yes-i-understand
-# ④ Actions → Run workflow（both/both 一次三台 6 包）
+unzip R99-增量包.zip && cd R99-增量包
+sh apply.sh /path/to/仓库         # 自动备份到 .r99-backup-<时间戳>/
+sh verify.sh /path/to/仓库        # 全量门禁，PASS 再继续
+git add -A && git commit
+# 然后 GitHub → Actions → Run workflow 重编
 ```
 
-🔴 **顺序别反**：必须先传 R86 包再清源码树，否则编译必挂（脚本会拦你）。刷机红线不变：留另一个槽、VS010 TTL 1.8V、首次别勾保留配置、别 `apk upgrade`、本机不发 DHCP。
+或 `git apply --check R99-source.patch && git apply R99-source.patch`。
 
+> 仓库里若有额外未登记文件（ci-gate ㉔ 会报「仓内无未登记文件」），跑
+> `sh tools/refresh-checksums.sh <仓库根>` 重算校验和即可。
 
-## R91 · 概览页回归 + 三页互访（分固件口径不变）
+---
 
-老仓 5.4 的三个独立页面（`/ubnt/` 概览、`/bridge/` 网桥、`/ap/` AP）在 6.18 仓
-R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP 包一个设置页 + 运行状态页」。
-**R91 把概览页加回来**，作为 LuCI 视图 `admin/nwrt/overview`：
+## 四、重编后怎么确认「一定是」
+
+```sh
+nwrt-entry-check              # 真发 HTTP GET / 验是不是自研 AP/WDS 界面
+/etc/init.d/nwrt-entry-guard status
+```
+
+浏览器直接输 `http://172.10.10.241/` → **深色 + 左手边竖排按钮菜单的 WDS 网桥 / AP 接入点界面**；右上角「🔧 高级设置」进 LuCI，仍是同一套仿 UBNT 深色 + 竖排菜单。
+
+`nwrt-entry-check` 会逐项报：IP 直达 / 左侧菜单 / UBNT 主题 / S99 / NTP / 完整时区 / zoneinfo / 24h / 28dBm / 5G 无回归。
+
+---
+
+## 五、如实边界
+
+- 🔴 **28 dBm 是配置值**，实际 EIRP = `min(board-2.bin CTL, CN 法规限值, 28)`；用 `iw dev phy1-ap0 info | grep -i txpower`、`iw reg get` 看实际值，无线电功率以当地法规为准。
+- 🔴 LED 默认绿 `LED_GREEN_PS=0,1` 是依据 5.4 FDT + 6.18 极性的**推导**；不是绿就用 `nwrt-led-set scan` / `invert` / 改 `led.conf`，**不用重编第二次**。
+- ⚠ zoneinfo 包缺失现在会**停编**（不再静默出半残固件）；上游 feed 没有这两个包就先补 feed。
+- ⚠ 24h 的 LuCI 后台部分靠 S99 往模板注入 JS；模板无字面 `</head>` 时后台时间格式不变，自研界面 24h 时钟不受影响。
+- ⚠ 两台默认都是 `172.10.10.241`，别同时接同一交换机；电脑手动设 `172.10.10.x / 255.255.252.0`。
+- ⚠ 刷机老三样：留另一个系统槽、首次别勾「保留配置」、VS010 TTL **1.8V**、别 `apk upgrade`。
+
+## 六、回退
+
+```sh
+cp -a <仓库>.r99-backup-<时间戳>/. <仓库>/
+# 或 git 方式：git apply -R R99-source.patch
+```
+
+---
+
+## 七、包内
 
 ```
-📊 概览   ⚙ 常用设置   📈 运行状态   🔧 系统后台
-   └── 三页顶部同一条导航，点开互访；全站仍只有 /cgi-bin/luci/ 一个入口、一套登录
+overlay/                 19 个差异文件（按仓库根相对路径）
+R99-source.patch         unified diff，已 git apply --check 通过
+apply.sh / verify.sh     应用 + 全量门禁
+tools/refresh-checksums.sh
+README.md
 ```
-
-- 概览页只读：KPI 四卡（设备名 / 运行 / 内存 / NSS 固件）、无线射频出厂值、
-  纯二层上行拓扑、网口 carrier、流量卡、🔴 ping 不通标红提示。
-  整页只 1 次 `nwrt-status-snapshot`，其余用 `io.open` 内建读，零 fork、零写入、零常驻。
-- 导航条样式只在 `cascade.css` 写一处，三页共用；手机竖屏横向 pill 滚动不隐藏。
-- **WDS 固件仍只带网桥设置页、AP 固件仍只带 AP 设置页**（`switch.htm` 模式切换页继续不生成）；
-  概览 / 运行状态 / 控制器 / 主题放在公共层，两固件共用。
-- 6 包产物、16 步编译链、`cfg-rev=4` 首启注入、149/HE80/20、NSS 12.2-156+LOW 一字未动；
-  `build.yml` 只加 7 行镜像回读断言。`ci-gate` 26/26 → **27/27**。
-- 刷完跑 `nwrt-factory-check`，[5] 会报「概览视图 / 三页导航条 3/3」；
-  本地 `sh nwrt/scripts/verify-rootfs-map.sh wds vs010` 打印 69 文件 + 12 链接全树。
