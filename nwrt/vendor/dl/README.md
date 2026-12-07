@@ -32,9 +32,18 @@ sh nwrt/scripts/ci/stage-vendor-dl.sh openwrt "$GITHUB_WORKSPACE"
 
 ## 如实边界
 
-- 本仓**没有**预置二进制 tarball：Linux/backports/firmware 等几十 MB 的文件
-  必须从一次真实成功编译取得，我不能凭空生成。本轮落地的是**完整机制 + 校验 +
-  一键登记脚本**，你填一次之后就是真·零外网下载。
+- ✅ **已填一次**：`ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst`
+  （90,547,129 B / 86.35 MiB，sha256 `b55bf720…a9daa`）取自一次成功编译的
+  `openwrt/dl/`，与 pinned 上游 `ath11k-firmware-Makefile` 的 `MIRROR_HASH`
+  逐字一致。run #11 里 `rax3000q,wds` / `vs010,ap` 两个最慢 job 因 CDN 只有
+  30~45 KB/s、四轮重试都拉不完这一个大包而失败；预置后 step 12 校验并 `cp`
+  进 `openwrt/dl/`，`make download` 直接命中本地，不再看 CDN 脸色。
+- ⚠️ **其余包仍走外网**：Linux/backports/firmware 等其余 tarball、6 个 feed 的
+  固定 commit sha 未做全量 vendoring（整树 ~1 GB），见基准清单 A14。
+- 🔴 `MANIFEST.sha256` 每行必须是「64 位 sha256 + **两个空格** + 文件名」，
+  文件名前**不要** `*`：编译期 `stage-vendor-dl.sh` 用 `set -- $line` 取第二
+  字段当文件名。Windows Git Bash 的 `sha256sum` 默认二进制模式会输出
+  `hash *文件名`，本仓已规范为双空格；Linux runner 默认文本模式即双空格。
 - 只想解决「偶发网络抖动」：即使不填，`build.yml` 已把 download 改成
   **清 .dl 残留 → 三次重试 → 从 vendor 再补一次 → 仍失败才停编**，并打印
   具体未完成的包名。

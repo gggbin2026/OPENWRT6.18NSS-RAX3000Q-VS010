@@ -1,8 +1,8 @@
 ====================================================================================================
 VS010-6.18-R104 · 全仓文件清单（带大小标识）
 ====================================================================================================
-仓库终态 : 342 个登记文件（含 hotfix2 免责声明）
-原始总大小: 9,521,690 B / 9298.5 KiB / 9.08 MiB
+仓库终态 : 343 个登记文件（含 hotfix4 离线大包）
+原始总大小: 100,070,609 B / 97725.2 KiB / 95.43 MiB
 字段      : 字节数  sha256前16位  相对路径
 
 ── 分类小计 ──
@@ -12,12 +12,12 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
   BDF / ART 资料（只读）               14 个  809,511 B / 790.5 KiB / 0.77 MiB
   注入固件 files（三套）                 92 个  359,168 B / 350.8 KiB / 0.34 MiB
   CI / 装配 / 自检脚本                 62 个  344,931 B / 336.8 KiB / 0.33 MiB
-  文档与报告                          24 个  203,367 B / 198.6 KiB / 0.19 MiB
+  文档与报告                          24 个  203,764 B / 199.0 KiB / 0.19 MiB
   历史归档                            2 个  88,680 B / 86.6 KiB / 0.08 MiB
   编译链 workflow                    1 个  72,867 B / 71.2 KiB / 0.07 MiB
-  仓库根文档                           6 个  68,275 B / 66.7 KiB / 0.07 MiB
+  仓库根文档                           6 个  68,754 B / 67.1 KiB / 0.07 MiB
   测试夹具                            4 个  63,241 B / 61.8 KiB / 0.06 MiB
-  R104 离线资产                       4 个  4,780 B / 4.7 KiB / 0.00 MiB
+  R104 离线资产                       5 个  90,552,823 B / 88430.5 KiB / 86.36 MiB
 
 ── 逐文件 ──
      72867  a294deea217b209c  .github/workflows/build.yml
@@ -26,7 +26,7 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
       3510  a6e01b55bd0fbbb0  README.wds-ap.md
       5029  44ac1fd1dcf1aac8  UPSTREAM-SYNC.md
      26898  54b9e46c18494786  VS010-6.18-R104-全仓文件清单.txt
-     22923  778d92d189cb7b2d  VS010-6.18-R104-需求配置界面基准清单.md
+     23402  3c261f15ff67dfb8  VS010-6.18-R104-需求配置界面基准清单.md
      72867  a294deea217b209c  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
       8797  a081b397b44114b5  nwrt/README.home.md
@@ -162,7 +162,7 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
       7478  0459dd6d729f7851  nwrt/docs/LED行为.md
       2793  e3deda1302f434ad  nwrt/docs/VS010-6.18-R104-hotfix2-免责声明说明.md
       8708  f4cd51febfa0bc33  nwrt/docs/VS010-6.18-R104-全量核验报告.md
-     10974  50d267c72d05a905  nwrt/docs/VS010-6.18-R104-离线资产与编译防失败说明.md
+     11371  dad428092e235284  nwrt/docs/VS010-6.18-R104-离线资产与编译防失败说明.md
       4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
       3498  7c741ded4054abfa  nwrt/docs/上游同步.md
       5233  9408ebbde3d8abaa  nwrt/docs/主题与UBNT界面.md
@@ -353,8 +353,9 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
      40971  35e73eacd3061ae7  nwrt/tests/fixtures/kernel-6.12-spinand/drivers/mtd/nand/spi/core.c
      17805  5b5db1e3db611879  nwrt/tests/fixtures/kernel-6.12-spinand/include/linux/mtd/spinand.h
       4215  93341aa33b69bfd3  nwrt/tests/ipv6-impact.txt
-       206  d88b368d47ff6ef2  nwrt/vendor/dl/MANIFEST.sha256
-      1832  ea3454292f43c262  nwrt/vendor/dl/README.md
+       325  da46203416086bba  nwrt/vendor/dl/MANIFEST.sha256
+      2627  5615beaa039d30bc  nwrt/vendor/dl/README.md
+  90547129  b55bf7204543c7ba  nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst
       2022  2936a052d2c58e38  nwrt/vendor/feeds/README.md
        720  8eae1a4cfc078a2a  nwrt/vendor/feeds/feeds.conf.pinned
     620532  98a72383f5b95ca9  最新UBOOT-RAX3000Q-VS010X64/3000D-CI/ipq5018_cmcc_mr3000d_ci.mbn
@@ -363,4 +364,4 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
 
-合计 342 个文件 / 9,521,690 B / 9298.5 KiB / 9.08 MiB
+合计 343 个文件 / 100,070,609 B / 97725.2 KiB / 95.43 MiB
