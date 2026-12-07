@@ -398,7 +398,7 @@ RCN=$(find "$INJ/etc/rc.d" -name 'S*' 2>/dev/null | wc -l)
   echo "- R70 基线对齐+未保存标红：flyfish-6.18-nss @ 1ccf836 / 6.18.64 / NSS 12.2-156 + LOW，零注入；改动未保存标红 + 重启/升级/离开前提示（纯前端零常驻）"
   echo "- R71 13 个旧残留不进固件 / 状态页 10 次 fork 合并 1 次 / LED 空闲降频；R76.1 AP 自动获取 + 无 DHCP 回落 172.10.10.241/22；R77 DHCP 服务端彻底删除 + 速率 MB/s；R78.4 出厂 ch5g=149 / HE80 / txpower=28（免 DFS CAC）+ 日志分级 quiet，R78.3 功率真下发 / peer_ssid / disassoc=0 / rssi -95 / nwrt-rf-check 与 R78.2 的 2.4G 彻底关口径不变"
   echo "- R72 P变量修复（#22 unbound 根因）+ 逐 run 块变量绑定静态检查；\`root/admin\` 编译期固化 + named core main + luci-compat；R68 升级保持 user.cfg/role.applied/.configured/ipaddr；R68 闭环 升级后跳过 apply-config + 无线结构兜底外提 KEEP；R68 登录界面 唯一入口"
-  echo "- 长稳 S26 一次性（回收参数 / THP=never / logd 64KB circular / nssqos 停 / NSS 12.2 二次校验 / 开机基线）；mode/default_mode 已删，5 诊断脚本读只读 profile；phy hotplug + S23 bringup + S24 模式生成 + 机型级三件套；IPv6 全关 sysctl $V6N 条 + S25；STP=0；LED 三色(默认绿)；构建时间 $(cat \"$INJ/etc/nwrt/build-date\")"
+  echo "- 长稳 S26 一次性（回收参数 / THP=never / logd 64KB circular / nssqos 停 / NSS 12.2 二次校验 / 开机基线）；mode/default_mode 已删，5 诊断脚本读只读 profile；phy hotplug + S23 bringup + S24 模式生成 + 机型级三件套；IPv6 全关 sysctl $V6N 条 + S25；STP=0；LED 三色(默认绿)；构建时间 $(cat "$INJ/etc/nwrt/build-date")"
 } >> "$GITHUB_STEP_SUMMARY"
 echo "[inject] R99 PASS：$PT / $N 文件 / $RCN 链接 / IP直达自研界面(左侧竖排菜单) / 仿UBNT主题 / 三色LED / 28dBm / NTP+完整时区+24h / R78.3 功率 / R78.2 2.4G总闸 / 22 项回读"
 # R47：上游 scripts/get_source_date_epoch.sh 优先读 version.date，

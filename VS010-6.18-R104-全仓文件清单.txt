@@ -2,7 +2,7 @@
 VS010-6.18-R104 · 全仓文件清单（带大小标识）
 ====================================================================================================
 仓库终态 : 342 个登记文件（含 hotfix2 免责声明）
-原始总大小: 9,518,688 B / 9295.6 KiB / 9.08 MiB
+原始总大小: 9,519,722 B / 9296.6 KiB / 9.08 MiB
 字段      : 字节数  sha256前16位  相对路径
 
 ── 分类小计 ──
@@ -11,7 +11,7 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
   板级 DTS / BDF / 基线              83 个  1,999,752 B / 1952.9 KiB / 1.91 MiB
   BDF / ART 资料（只读）               14 个  809,511 B / 790.5 KiB / 0.77 MiB
   注入固件 files（三套）                 92 个  359,168 B / 350.8 KiB / 0.34 MiB
-  CI / 装配 / 自检脚本                 62 个  343,429 B / 335.4 KiB / 0.33 MiB
+  CI / 装配 / 自检脚本                 62 个  344,463 B / 336.4 KiB / 0.33 MiB
   文档与报告                          24 个  203,367 B / 198.6 KiB / 0.19 MiB
   历史归档                            2 个  88,680 B / 86.6 KiB / 0.08 MiB
   编译链 workflow                    1 个  72,117 B / 70.4 KiB / 0.07 MiB
@@ -304,9 +304,9 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
       6669  9949eaeba1830a5c  nwrt/scripts/check-workflow-paths.py
       6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
       2304  010f1550139bbc1b  nwrt/scripts/ci/inject-bdf.sh
-      2706  fd6a962f70f31192  nwrt/scripts/ci/inject-dts.sh
+      3087  1800a03637c64f02  nwrt/scripts/ci/inject-dts.sh
       7772  2bc74f5c73e0fc18  nwrt/scripts/ci/inject-pinned-upstream.sh
-     27876  140168e370a11cbd  nwrt/scripts/ci/inject-rootfs.sh
+     27874  dc8a0387ee9bb37d  nwrt/scripts/ci/inject-rootfs.sh
       1227  2294fd9e63d945e2  nwrt/scripts/ci/make-vendor-dl-manifest.sh
       2780  c5ec66c2f0043c38  nwrt/scripts/ci/stage-vendor-dl.sh
       8215  b82158069c760633  nwrt/scripts/ci/verify-rootfs.py
@@ -343,7 +343,7 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
      11840  6f677195d27d4483  nwrt/scripts/test-download-page.py
       4658  14afdb38c2967350  nwrt/scripts/upstream-preflight.sh
       2158  255951ada0e6390a  nwrt/scripts/vendor-upstream.sh
-     16393  b511dc22479a7f93  nwrt/scripts/verify-bootchain.py
+     17048  e49c629ae96bbcae  nwrt/scripts/verify-bootchain.py
       7211  4fb83d68560a4707  nwrt/scripts/verify-inject-once.py
       6141  2a1fa370e83e8cc4  nwrt/scripts/verify-r788.py
       7444  72a8a614413d2f30  nwrt/scripts/verify-r789.py
@@ -363,4 +363,4 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
 
-合计 342 个文件 / 9,518,688 B / 9295.6 KiB / 9.08 MiB
+合计 342 个文件 / 9,519,722 B / 9296.6 KiB / 9.08 MiB
