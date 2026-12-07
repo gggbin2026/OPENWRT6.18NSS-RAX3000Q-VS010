@@ -106,7 +106,12 @@ t('usr/sbin/nwrt-apply-config',"dhcp.lan.ignore='1'")
 f('usr/sbin/nwrt-ap-fallback'); f('etc/init.d/nwrt-ap-fallback')
 f('etc/hotplug.d/iface/89-nwrt-ap-fallback'); f('etc/hotplug.d/iface/90-nwrt-devname')
 f('usr/sbin/nwrt-devname')
-for s in ('FBIP=172.10.10.241','FBMASK=22','has_real_ipv4','R104-hotfix1 开机即时回落'):
+# 🔴 R104-hotfix2 回归：这里原写成 'R104-hotfix1 开机即时回落'，但源文件
+#    usr/sbin/nwrt-ap-fallback 的日志字面串一直是 'R103 开机即时回落'，
+#    ci-gate.sh 的门禁断言、init.d 注释也都是 R103；清单 D4 只要求「开机即时
+#    回落、不写 UCI」，并未要求版本标签。该错字让 src/ap 144 项里唯一 1 项
+#    假 FAIL、6 个 job 全在「合并 rootfs」停编。改为与源文件/门禁一致。
+for s in ('FBIP=172.10.10.241','FBMASK=22','has_real_ipv4','R103 开机即时回落'):
     t('usr/sbin/nwrt-ap-fallback', s)
 t('etc/hotplug.d/iface/89-nwrt-ap-fallback','172.10.10.241/22')
 # ── ⑨ LED：WiFi 有数据 → 黄绿交替 ──
