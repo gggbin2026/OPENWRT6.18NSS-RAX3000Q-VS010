@@ -450,20 +450,47 @@ jobs:
             echo "::warning::R103 .config 未见 CONFIG_LEDS_TRIGGER_NETDEV=y → S98 开机探测 trigger，无 netdev 自动降级守护（不静默跳过）"
           fi
 
-      # 上游第 6 步：下载源码（3 次重试 + 超时保护）
+      # 上游第 6 步：下载源码（预取大包 + 3 次重试 + 超时保护）
+      # R103.2 · 实测根因：6 个 matrix job 同时 make download -j$(nproc)，
+      # 几十个并发连接打 sources.openwrt.org → 限流，90MB 的
+      # ath11k-legacy-firmware 20 分钟下不完，且 curl 不续传、每次从头来。
+      # 先串行预取两个已知大包（官方镜像成品，hash 与 Makefile 完全一致），
+      # 断点续传 + 校验；命中后 download.pl 直接跳过，小包再走原逻辑。
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
-        timeout-minutes: 75
+        timeout-minutes: 200
         run: |
           set -euo pipefail
           cd openwrt
+          mkdir -p dl
+          prefetch_big() {
+            name="$1"; want="$2"
+            dst="dl/$name"; tmp="dl/$name.dl"
+            if [ -f "$dst" ] && [ "$(sha256sum "$dst" | awk '{print $1}')" = "$want" ]; then
+              echo "[prefetch] $name 已就绪，跳过"; return 0
+            fi
+            rm -f "$tmp"
+            for r in 1 2 3 4; do
+              [ -f "$tmp" ] && [ "$(sha256sum "$tmp" | awk '{print $1}')" = "$want" ] && break
+              timeout --kill-after=15 15m curl -fsSL -C - --retry 2 \
+                -o "$tmp" "https://sources.openwrt.org/$name" \
+                || echo "[prefetch] $name 第 $r 轮未完成，已续传 $(stat -c%s "$tmp" 2>/dev/null || echo 0) 字节"
+            done
+            if [ -f "$tmp" ] && [ "$(sha256sum "$tmp" | awk '{print $1}')" = "$want" ]; then
+              mv -f "$tmp" "$dst"; echo "[prefetch] $name 校验通过，已放入 dl/"
+            else
+              echo "[warn] $name 预取失败，回退 make download"; rm -f "$tmp"
+            fi
+          }
+          prefetch_big "ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst" "b55bf7204543c7ba87876e84788239b0e47ad62434c5b0d1169526cde36a9daa"
+          prefetch_big "ath11k-firmware-2024.10.14~15f05012.tar.zst" "e7a89d1570f32552ade539376181494724b5eafb31d00451ff2dcf5a2922a0cb"
           for attempt in 1 2 3; do
-            timeout --kill-after=60 20m make download -j"$(nproc)" && exit 0
+            timeout --kill-after=60 20m make download -j4 && exit 0
             echo "[warn] download attempt $attempt failed"
             find dl -maxdepth 1 -name '*.dl' -printf '[warn] unfinished: %f (%s bytes)\n' || true
             sleep 5
           done
-          echo "::error::源码三次都下载不全"
+          echo "::error::源码三次都下载不全（含预取回退）"
           exit 1
 
       # 上游第 7 步：并行 make；失败时 -j1 V=s 增量真重试 + 自曝日志（R60）
