@@ -1,0 +1,47 @@
+# VS010-6.18-R103 · 出厂无线基线（编译期静态烤进 squashfs）
+# 依据用户 2026-12-06 实机 `uci show wireless` 的 radio path：
+#   radio0 = platform/soc@0/c000000.wifi (2g) / radio1 = platform/soc@0/b00a040.wifi (5g)
+# 5.4 老仓能在开机就进正确界面/无线，靠的是 workflow 里 uci commit 静态配置；
+# 6.18 旧版全靠 S24 nwrt-mode 开机生成，动作层不跑 → OpenWrt / disabled=1 / 20dBm。
+# 本文件是【出厂基线】，用户改动由 /etc/nwrt/user.cfg + nwrt-apply-config 覆盖，不冲突。
+
+config wifi-device 'radio0'
+        option type 'mac80211'
+        option path 'platform/soc@0/c000000.wifi'
+        option band '2g'
+        option channel '1'
+        option htmode 'HE40'
+        option country 'CN'
+        option txpower '28'
+        option disabled '1'
+
+config wifi-iface 'default_radio0'
+        option device 'radio0'
+        option network 'lan'
+        option mode 'ap'
+        option ssid 'AP-WIFI'
+        option encryption 'psk2'
+        option key 'AP123456'
+        option wmm '1'
+        option disabled '1'
+
+config wifi-device 'radio1'
+        option type 'mac80211'
+        option path 'platform/soc@0/b00a040.wifi'
+        option band '5g'
+        option channel '149'
+        option htmode 'HE80'
+        option country 'CN'
+        option txpower '28'
+        option disabled '0'
+
+config wifi-iface 'default_radio1'
+        option device 'radio1'
+        option network 'lan'
+        option mode 'ap'
+        option ssid 'WDS-Z'
+        option encryption 'psk2'
+        option key 'WDS123456'
+        option wmm '1'
+        option disabled '0'
+        option wds '1'
