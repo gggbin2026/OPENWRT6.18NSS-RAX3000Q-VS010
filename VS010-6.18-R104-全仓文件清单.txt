@@ -2,11 +2,11 @@
 VS010-6.18-R104 · 全仓文件清单（带大小标识）
 ====================================================================================================
 仓库终态 : 342 个登记文件（含 hotfix2 免责声明）
-原始总大小: 9,520,190 B / 9297.1 KiB / 9.08 MiB
+原始总大小: 9,521,690 B / 9298.5 KiB / 9.08 MiB
 字段      : 字节数  sha256前16位  相对路径
 
 ── 分类小计 ──
-  定制层其它                          45 个  2,998,846 B / 2928.6 KiB / 2.86 MiB
+  定制层其它                          45 个  2,999,596 B / 2929.3 KiB / 2.86 MiB
   U-Boot 资料（只读）                   5 个  2,507,522 B / 2448.8 KiB / 2.39 MiB
   板级 DTS / BDF / 基线              83 个  1,999,752 B / 1952.9 KiB / 1.91 MiB
   BDF / ART 资料（只读）               14 个  809,511 B / 790.5 KiB / 0.77 MiB
@@ -14,20 +14,20 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
   CI / 装配 / 自检脚本                 62 个  344,931 B / 336.8 KiB / 0.33 MiB
   文档与报告                          24 个  203,367 B / 198.6 KiB / 0.19 MiB
   历史归档                            2 个  88,680 B / 86.6 KiB / 0.08 MiB
-  编译链 workflow                    1 个  72,117 B / 70.4 KiB / 0.07 MiB
+  编译链 workflow                    1 个  72,867 B / 71.2 KiB / 0.07 MiB
   仓库根文档                           6 个  68,275 B / 66.7 KiB / 0.07 MiB
   测试夹具                            4 个  63,241 B / 61.8 KiB / 0.06 MiB
   R104 离线资产                       4 个  4,780 B / 4.7 KiB / 0.00 MiB
 
 ── 逐文件 ──
-     72117  c2074779963d780d  .github/workflows/build.yml
+     72867  a294deea217b209c  .github/workflows/build.yml
       1118  ae01ad3aa1948f29  .r87_changed
       8797  a081b397b44114b5  README.md
       3510  a6e01b55bd0fbbb0  README.wds-ap.md
       5029  44ac1fd1dcf1aac8  UPSTREAM-SYNC.md
      26898  54b9e46c18494786  VS010-6.18-R104-全仓文件清单.txt
      22923  778d92d189cb7b2d  VS010-6.18-R104-需求配置界面基准清单.md
-     72117  c2074779963d780d  nwrt/.github/workflows/build.yml
+     72867  a294deea217b209c  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
       8797  a081b397b44114b5  nwrt/README.home.md
       3606  9da3da83d129c6b3  nwrt/README.md
@@ -363,4 +363,4 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
 
-合计 342 个文件 / 9,520,190 B / 9297.1 KiB / 9.08 MiB
+合计 342 个文件 / 9,521,690 B / 9298.5 KiB / 9.08 MiB
