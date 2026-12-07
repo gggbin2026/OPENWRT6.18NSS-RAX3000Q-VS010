@@ -16,7 +16,9 @@ TREE="$WS/openwrt"
 BOARD="$WS/nwrt/board"
 DST="$TREE/target/linux/qualcommax/dts"
 [ -d "$DST" ] || { echo "::error::R103 编译树缺 $DST（Checkout 上游没成功？）"; exit 1; }
-[ -f "$DST/ipq5018.dtsi" ] || { echo "::error::R103 编译树不像 qualcommax/ipq50xx（缺 ipq5018.dtsi）"; exit 1; }
+# 上游 6.18 树的 ipq5018.dtsi 由内核 arch/arm64/boot/dts/qcom 提供，
+# 不在 target/linux/qualcommax/dts/ 下；用同目录必有的 qcn6122 dtsi 做树形校验。
+[ -f "$DST/ipq5018-qcn6122.dtsi" ] || { echo "::error::R103 编译树不像 qualcommax/ipq50xx（缺 $DST/ipq5018-qcn6122.dtsi）"; exit 1; }
 
 for pair in \
   'cucc_vs010|ipq5018-cucc-vs010.dts' \
