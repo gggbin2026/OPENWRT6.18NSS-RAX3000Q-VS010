@@ -157,6 +157,17 @@ f('usr/sbin/nwrt-factory-check'); f('usr/sbin/nwrt-entry-check')
 f('usr/sbin/nwrt-boot-check'); f('etc/nwrt/log.sh'); f('etc/nwrt/log-level')
 f('etc/sysctl.d/99-nwrt-no-ipv6.conf')
 f('etc/banner'); f('etc/config/aurora'); f('etc/shadow') if (root/'etc/shadow').exists() else None
+# ── ⑫ R104-hotfix5 · 默认 admin 密码安全提示（用户点名，三处都要在）──
+f('usr/sbin/nwrt-passwd-notice', '默认密码检测/提示脚本')
+for s in ('DEFHASH=', '--check', 'WARN 当前仍是出厂默认密码', '/etc/nwrt/passwd-notice'):
+    t('usr/sbin/nwrt-passwd-notice', s)
+t('etc/init.d/nwrt-passwd', 'nwrt-passwd-notice', 'S19 开机链路接线')
+t('etc/banner', '请立即修改', 'SSH/TTYD/串口静态兜底')
+t('www/cgi-bin/nwrt-state', 'passwd_default', 'CGI 实时判定')
+t('www/index.html', 'passwd-warn')
+t('www/index.html', '前往「系统 → 管理权」修改密码')
+t('usr/lib/lua/luci/view/admin_nwrt/overview.htm', 'nwrt-passwd-notice')
+t('usr/sbin/nwrt-logs', '请立即修改密码')
 
 if bad:
     for b in bad: print('::error::R104-hotfix2 产物回读 FAIL：'+b)

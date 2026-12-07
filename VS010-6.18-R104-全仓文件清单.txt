@@ -1,8 +1,8 @@
 ====================================================================================================
 VS010-6.18-R104 · 全仓文件清单（带大小标识）
 ====================================================================================================
-仓库终态 : 343 个登记文件（含 hotfix4 离线大包）
-原始总大小: 100,070,609 B / 97725.2 KiB / 95.43 MiB
+仓库终态 : 344 个登记文件（含 hotfix4 离线大包 / hotfix5 密码提示）
+原始总大小: 100,079,860 B / 97734.2 KiB / 95.44 MiB
 字段      : 字节数  sha256前16位  相对路径
 
 ── 分类小计 ──
@@ -10,12 +10,12 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
   U-Boot 资料（只读）                   5 个  2,507,522 B / 2448.8 KiB / 2.39 MiB
   板级 DTS / BDF / 基线              83 个  1,999,752 B / 1952.9 KiB / 1.91 MiB
   BDF / ART 资料（只读）               14 个  809,511 B / 790.5 KiB / 0.77 MiB
-  注入固件 files（三套）                 92 个  359,168 B / 350.8 KiB / 0.34 MiB
-  CI / 装配 / 自检脚本                 62 个  344,931 B / 336.8 KiB / 0.33 MiB
+  注入固件 files（三套）                 93 个  365,183 B / 356.6 KiB / 0.35 MiB
+  CI / 装配 / 自检脚本                 62 个  346,689 B / 338.6 KiB / 0.33 MiB
   文档与报告                          24 个  203,764 B / 199.0 KiB / 0.19 MiB
   历史归档                            2 个  88,680 B / 86.6 KiB / 0.08 MiB
   编译链 workflow                    1 个  72,867 B / 71.2 KiB / 0.07 MiB
-  仓库根文档                           6 个  68,754 B / 67.1 KiB / 0.07 MiB
+  仓库根文档                           6 个  70,232 B / 68.6 KiB / 0.07 MiB
   测试夹具                            4 个  63,241 B / 61.8 KiB / 0.06 MiB
   R104 离线资产                       5 个  90,552,823 B / 88430.5 KiB / 86.36 MiB
 
@@ -25,8 +25,8 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
       8797  a081b397b44114b5  README.md
       3510  a6e01b55bd0fbbb0  README.wds-ap.md
       5029  44ac1fd1dcf1aac8  UPSTREAM-SYNC.md
-     26898  54b9e46c18494786  VS010-6.18-R104-全仓文件清单.txt
-     23402  3c261f15ff67dfb8  VS010-6.18-R104-需求配置界面基准清单.md
+     27103  54b9e46c18494786  VS010-6.18-R104-全仓文件清单.txt
+     24675  0c7aa959520fd3ca  VS010-6.18-R104-需求配置界面基准清单.md
      72867  a294deea217b209c  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
       8797  a081b397b44114b5  nwrt/README.home.md
@@ -178,7 +178,7 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
        921  c1e98c4fdde605e8  nwrt/docs/界面预览说明.md
       4129  e584b02a0234fe31  nwrt/docs/精简口径.md
       1769  6be937cb57603a2f  nwrt/feeds.conf.default
-       619  2badb6202595eeeb  nwrt/files/etc/banner
+       727  fd93aa13f29333e5  nwrt/files/etc/banner
        257  e3f84010084debf6  nwrt/files/etc/config/aurora
        318  fa92a350ef6c3ee4  nwrt/files/etc/config/dhcp
        137  b974d32028b14b83  nwrt/files/etc/config/dropbear
@@ -202,7 +202,7 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
       6355  fb7de715ddce2d2b  nwrt/files/etc/init.d/nwrt-longrun
       2744  6186bc1758b86d77  nwrt/files/etc/init.d/nwrt-mem-tune
       1728  233785cbc0283554  nwrt/files/etc/init.d/nwrt-mode
-      2544  49ec9e63ead88a10  nwrt/files/etc/init.d/nwrt-passwd
+      2900  0cd1a96bc0a5e240  nwrt/files/etc/init.d/nwrt-passwd
       1442  8a3a4d6977c0fef4  nwrt/files/etc/init.d/nwrt-time
       2990  6c60d1aad9ef4ab5  nwrt/files/etc/init.d/nwrt-wifi-bringup
       1288  0a8330192d26540f  nwrt/files/etc/nwrt/DISCLAIMER.txt
@@ -219,7 +219,7 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
        704  21232381a0c4645d  nwrt/files/etc/sysupgrade.conf
       6669  ea76a713f5e6ad43  nwrt/files/etc/uci-defaults/99-nwrt-firstboot
      11547  9a8b0e636c35c540  nwrt/files/usr/lib/lua/luci/controller/admin/nwrt.lua
-      7048  6002d497ac984d70  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/overview.htm
+      8042  7c4607966c15e64b  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/overview.htm
       5026  77b7fe132a301b81  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/status.htm
        851  44b391f4e953f7e2  nwrt/files/usr/sbin/health-fix
       4377  49c69fb684c77c8e  nwrt/files/usr/sbin/nwrt-ap-fallback
@@ -234,12 +234,13 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
       2734  f1f7d3f484a6ebff  nwrt/files/usr/sbin/nwrt-led-check
        495  da9288ac77e88877  nwrt/files/usr/sbin/nwrt-led-set
       4077  0f336af35549fb65  nwrt/files/usr/sbin/nwrt-led-traffic
-       634  b39eb79f076dbe78  nwrt/files/usr/sbin/nwrt-logs
+       958  d23cd2297a5e0304  nwrt/files/usr/sbin/nwrt-logs
       4019  dff1d85350ba966c  nwrt/files/usr/sbin/nwrt-longrun
       3623  7f878f2e314593bb  nwrt/files/usr/sbin/nwrt-luci-check
       2849  410df7cfa1f1ae6a  nwrt/files/usr/sbin/nwrt-mac
       4706  9ea993cf8ab8affc  nwrt/files/usr/sbin/nwrt-mem
       4009  de14a0a56832788c  nwrt/files/usr/sbin/nwrt-nss-check
+      2877  4e71138e7f8ee643  nwrt/files/usr/sbin/nwrt-passwd-notice
       3576  2ae939350b347e97  nwrt/files/usr/sbin/nwrt-rf-check
       2269  3afe9bd53a4f751d  nwrt/files/usr/sbin/nwrt-scan
       4377  cc57c3a10e382a2c  nwrt/files/usr/sbin/nwrt-status-snapshot
@@ -247,8 +248,8 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
       1780  08de66e8bbcd7a16  nwrt/files/usr/sbin/nwrt-wifi-recover
        853  f5cd9f7465b4d151  nwrt/files/usr/sbin/oem-stack-check
       2019  f6073b955ee3821c  nwrt/files/usr/sbin/wifi-fullspeed
-      5950  c588f0bfc7c0fcc8  nwrt/files/www/cgi-bin/nwrt-state
-     26633  10a6997eb0a15f86  nwrt/files/www/index.html
+      6301  a5c88ded853d620e  nwrt/files/www/cgi-bin/nwrt-state
+     27610  33ed5669d862db20  nwrt/files/www/index.html
      17553  c2cd2045b09593a5  nwrt/files/www/luci-static/ubnt/cascade.css
       6164  3d71fc10edb2570e  nwrt/files/www/luci-static/ubnt/login.css
       6164  3d71fc10edb2570e  nwrt/files/www/luci-static/ubnt/main.css
@@ -261,7 +262,7 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
          3  85f29925d1d78773  nwrt/files.ap/etc/nwrt/profile
        971  bd571f9884ff51de  nwrt/files.ap/etc/nwrt/user.cfg
      18418  136f7482750f170a  nwrt/files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm
-      1997  e4d84e3b5814c679  nwrt/files.manifest
+      2025  ae5bcaf15bffbd7b  nwrt/files.manifest
        738  f4271425d38dfe8a  nwrt/files.mr3000d-ci/etc/config/system
        736  facb4825b8abd554  nwrt/files.rax3000q/etc/config/system
        733  8c545bb03975cfc4  nwrt/files.vs010/etc/config/system
@@ -309,8 +310,8 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
      27874  dc8a0387ee9bb37d  nwrt/scripts/ci/inject-rootfs.sh
       1227  2294fd9e63d945e2  nwrt/scripts/ci/make-vendor-dl-manifest.sh
       2780  c5ec66c2f0043c38  nwrt/scripts/ci/stage-vendor-dl.sh
-      8683  4290ffcbe7635893  nwrt/scripts/ci/verify-rootfs.py
-     48790  b1b151807cb7b5f9  nwrt/scripts/ci-gate.sh
+      9427  962716e7372152f5  nwrt/scripts/ci/verify-rootfs.py
+     49804  2ee13c47c66ee279  nwrt/scripts/ci-gate.sh
        253  e8cbd73b5f835f5d  nwrt/scripts/clean-runs.sh
       2850  3a13d468da3a62e4  nwrt/scripts/cleanup-all.sh
       4982  592aeea7343e4464  nwrt/scripts/compact-repo.sh
@@ -363,5 +364,4 @@ VS010-6.18-R104 · 全仓文件清单（带大小标识）
     620348  f916f8655a6191a4  最新UBOOT-RAX3000Q-VS010X64/VS010/ipq5018_cucc_vs010.mbn
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
-
-合计 343 个文件 / 100,070,609 B / 97725.2 KiB / 95.43 MiB
+合计 344 个文件 / 100,079,860 B / 97734.2 KiB / 95.44 MiB

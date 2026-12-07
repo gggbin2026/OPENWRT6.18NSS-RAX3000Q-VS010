@@ -738,6 +738,21 @@ ck('㉟ Release files 含 *.txt（声明自动随固件一起发）', 'release/*
 ck('㉟ 两份 workflow 仍逐字节一致（hotfix2）',
    (REPO/'.github/workflows/build.yml').read_bytes()
    == (ROOT/'.github/workflows/build.yml').read_bytes())
+# ── ㊱ R104-hotfix5 · 默认 admin 密码提示链（日志 / banner / 日志汇总 / 两个界面）──
+_5m = rd('files.manifest')
+_5p = ROOT/'files/usr/sbin/nwrt-passwd-notice'
+ck('㊱ 默认密码提示链齐（日志 / banner / CGI / 主界面 / LuCI / nwrt-logs）',
+   'usr/sbin/nwrt-passwd-notice' in _5m and _5p.is_file()
+   and all(k in _5p.read_text(encoding='utf-8') for k in
+           ('DEFHASH=', '--check', 'WARN 当前仍是出厂默认密码', '/etc/nwrt/passwd-notice'))
+   and 'nwrt-passwd-notice' in rd('files/etc/init.d/nwrt-passwd')
+   and '请立即修改' in rd('files/etc/banner')
+   and 'passwd_default' in rd('files/www/cgi-bin/nwrt-state')
+   and 'passwd-warn' in rd('files/www/index.html')
+   and 'nwrt-passwd-notice' in rd('files/usr/lib/lua/luci/view/admin_nwrt/overview.htm')
+   and 'nwrt-passwd-notice' in rd('files/usr/sbin/nwrt-logs')
+   and "t('etc/init.d/nwrt-passwd', 'nwrt-passwd-notice'" in
+       (ROOT/'scripts/ci/verify-rootfs.py').read_text(encoding='utf-8'))
 if F:
     print('[ci-gate] ❌ %d 项未过：%s'%(len(F),', '.join(F[:6]))); sys.exit(1)
 print('[ci-gate] ✅ %d/%d PASS（%.1fs）— 可安全 push + Run workflow'%(TOT[0]-len(F),TOT[0],time.time()-t0))

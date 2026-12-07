@@ -77,6 +77,11 @@ input:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 2px #2f7bff3
 .msg{margin-top:12px;padding:10px 12px;border-radius:9px;font-size:13px;display:none}
 .msg.ok{display:block;background:rgba(61,220,151,.12);color:var(--ok);border:1px solid #3ddc9755}
 .msg.err{display:block;background:rgba(255,123,123,.12);color:var(--bad);border:1px solid #ff7b7b55}
+.secwarn{display:none;margin:0 0 14px 2px;padding:11px 14px;border-radius:10px;
+  background:rgba(255,123,123,.12);border:1px solid #ff7b7b66;color:var(--bad);
+  font-size:13px;line-height:1.7}
+.secwarn b,.secwarn a,.secwarn code{color:#ffd0d0}
+.secwarn a{text-decoration:underline}
 .hint{color:var(--mut);font-size:12px;line-height:1.7;margin-top:10px}
 pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:10px;
   padding:12px;white-space:pre-wrap;word-break:break-all;font-size:12px;max-height:420px;overflow:auto}
@@ -126,6 +131,10 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
 </aside>
 
 <main class="main">
+<!-- R104-hotfix5 · 默认密码安全提示：仅当前仍是出厂密码时由 CGI 判定显示 -->
+<div class="secwarn" id="passwd-warn">⚠ <b>安全提示：当前仍是出厂默认密码 root / admin</b>，同一网络内任何人都可以用它登录并修改配置。请立即
+  <a href="/cgi-bin/luci/admin/system/admin" target="_blank" rel="noopener">前往「系统 → 管理权」修改密码</a>
+  （或 SSH 执行 <code>passwd</code>）；修改后刷新本页，提示会自动消失。</div>
 <div class="hdr"><h1 id="title">WDS 网桥</h1><span class="sub" id="subtitle">5G 4addr 回程 · 2.4G 关闭</span></div>
 
 <!-- ───────── 概览 ───────── -->
@@ -298,6 +307,8 @@ function parse(t){
   return o
 }
 function render(){
+  // R104-hotfix5 · 默认密码提示：CGI 实时判定，改完密码刷新即消失
+  var _pw=$('passwd-warn'); if(_pw)_pw.style.display=(D.passwd_default==='1'?'block':'none');
   // R103 · 双保险：CGI 的 D.profile 优先；读不到就用编译期烤死的 meta
   var _mp = document.querySelector('meta[name="nwrt-profile"]');
   var _p = D.profile || (_mp && _mp.content) || 'wds';

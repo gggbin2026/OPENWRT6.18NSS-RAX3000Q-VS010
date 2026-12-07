@@ -63,6 +63,10 @@
     { "射频 phy", g("phy", "—") },
     { "国家码", "CN · 免 DFS CAC" },
   }
+  -- R104-hotfix5 · 默认密码安全提示：与 CGI 同源实时判定，改完密码即消失
+  -- 保守口径：只有明确返回 0 才关闭提示；判不出来 / 脚本缺失 / 报错一律提示，绝不漏
+  local pw_chk = tostring(sys.exec("/usr/sbin/nwrt-passwd-notice --check 2>/dev/null")):gsub("%s+", "")
+  local pw_default = (pw_chk == "0") and "0" or "1"
 %>
 <style>
 .nw-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
@@ -93,6 +97,14 @@
 @media(max-width:760px){.nw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.nw-kpis{grid-template-columns:1fr}.nw-rf{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<% if pw_default == "1" then %>
+<div class="nw-sec" style="border-color:#ff7b7b88;background:rgba(255,123,123,.10);color:#ffd0d0">
+  <h3 style="color:#ffd0d0">⚠ 安全提示：当前仍是出厂默认密码 root / admin</h3>
+  <div style="font-size:12.5px;line-height:1.7">同一网络内任何人都可以用它登录并修改配置。请立即
+    <a style="color:#ffd0d0;text-decoration:underline" href="<%=nwdsp.build_url('admin','system','admin')%>">前往「系统 → 管理权」修改密码</a>
+    或 SSH 执行 <code>passwd</code>；修改后刷新本页，提示会自动消失。</div>
+</div>
+<% end %>
 <div class="nw-ping">🔴 <b>ping 不通</b>：本机不发 DHCP，电脑需手动设 <code>172.10.10.x / 255.255.252.0</code>；四个 RJ45 平级，随便插。</div>
 <div class="cbi-map">
   <h2 name="content">概览 · 只读</h2>

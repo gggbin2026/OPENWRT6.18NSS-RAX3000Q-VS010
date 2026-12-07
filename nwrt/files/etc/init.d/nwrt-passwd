@@ -8,7 +8,14 @@ if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
 # 不新增常驻进程，只跑一次；失败如实记日志并返回 1，不假装成功。
 START=19
 USE_PROCD=0
+# R104-hotfix5：原 start() 改名，外层包装在密码落地后统一调用
+#   nwrt-passwd-notice（日志 WARN + banner + 状态文件）。开机链路 / rc.d 链接数量不变。
 start() {
+  _nwrt_passwd_start "$@"; _rc=$?
+  [ -x /usr/sbin/nwrt-passwd-notice ] && /usr/sbin/nwrt-passwd-notice >/dev/null 2>&1 || true
+  return $_rc
+}
+_nwrt_passwd_start() {
   [ -f /etc/shadow ] || { logger -t nwrt-passwd "FAILED 无 /etc/shadow"; return 1; }
   cur=$(awk -F: '$1=="root"{print $2;exit}' /etc/shadow 2>/dev/null)
   # R62：把结果写进只读状态文件，刷完 `cat /etc/nwrt/passwd-status` 或
