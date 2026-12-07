@@ -1,0 +1,45 @@
+#!/bin/bash
+# ==========================================================================
+# VS010-6.18-R104 · 编译前强制注入三机型 DTS
+#
+# 🔴 为什么必须有这个脚本：R86 起编译树是每次 checkout 的上游 FlyFish，
+#    board-fallback.sh 的规则是「上游已有 → 一致跳过 / 不一致只 warning
+#    不覆盖」。所以【只把改好的 DTS 存进 nwrt/board/*/dts/ 永远不会生效】。
+#    本脚本在 Checkout 之后、make 之前【强制覆盖】编译树 DTS，并做值断言。
+#
+# 只覆盖 3 份 .dts，不碰 dtsi / 内核 / 驱动 / NSS / BDF / caldata：
+# 上游对板级其它部分的修复照旧自动进固件。
+# ==========================================================================
+set -eu
+WS=${GITHUB_WORKSPACE:-$(pwd)}
+TREE="$WS/openwrt"
+BOARD="$WS/nwrt/board"
+DST="$TREE/target/linux/qualcommax/dts"
+[ -d "$DST" ] || { echo "::error::R104-hotfix1 编译树缺 $DST（Checkout 上游没成功？）"; exit 1; }
+[ -f "$DST/ipq5018.dtsi" ] || { echo "::error::R104-hotfix1 编译树不像 qualcommax/ipq50xx（缺 ipq5018.dtsi）"; exit 1; }
+
+for pair in \
+  'cucc_vs010|ipq5018-cucc-vs010.dts' \
+  'cmcc_rax3000q|ipq5018-rax3000q.dts' \
+  'cmcc_mr3000d-ci|ipq5018-mr3000d-ci.dts'; do
+  dev=${pair%%|*}; fn=${pair##*|}
+  src="$BOARD/$dev/dts/$fn"; dst="$DST/$fn"
+  [ -s "$src" ] || { echo "::error::R104-hotfix1 本仓缺 DTS 存档 $src"; exit 1; }
+  old=$(sha256sum "$dst" 2>/dev/null | cut -d' ' -f1 || echo 'missing')
+  cp "$src" "$dst"
+  echo "[dts] R104-hotfix1 强制注入 $fn（上游原 sha=${old:0:12}…）"
+done
+
+# 值断言：VS010 的红灯根因必须真被改掉
+V="$DST/ipq5018-cucc-vs010.dts"
+grep -q 'led-running = &led_status' "$V" || { echo "::error::R104-hotfix1 VS010 DTS led-running 未改指绿灯"; exit 1; }
+grep -q 'LED_COLOR_ID_GREEN' "$V"        || { echo "::error::R104-hotfix1 VS010 DTS 缺绿灯 color 标签"; exit 1; }
+grep -q 'LED_COLOR_ID_RED' "$V"          || { echo "::error::R104-hotfix1 VS010 DTS 缺红灯 color 标签"; exit 1; }
+grep -q 'default-state = "on"' "$V"      || { echo "::error::R104-hotfix1 VS010 DTS 绿灯 default-state 缺失"; exit 1; }
+grep -q 'default-state = "off"' "$V"     || { echo "::error::R104-hotfix1 VS010 DTS 红灯 default-state 缺失"; exit 1; }
+for pair in 'cmcc_rax3000q|ipq5018-rax3000q.dts' 'cmcc_mr3000d-ci|ipq5018-mr3000d-ci.dts'; do
+  fn=${pair##*|}
+  grep -q 'led-running = &led_status_green' "$DST/$fn" \
+    || { echo "::error::R104-hotfix1 $fn 的 led-running 不再是绿灯（上游改动需复核）"; exit 1; }
+done
+echo "[dts] R104-hotfix1 PASS：VS010 红灯根因已修 / 另两机型绿灯映射核对通过 / 三份 DTS 已进编译树"

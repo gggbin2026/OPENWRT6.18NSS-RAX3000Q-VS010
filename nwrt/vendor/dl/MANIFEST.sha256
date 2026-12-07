@@ -1,0 +1,3 @@
+# VS010-6.18-R104 · 本仓离线源码包清单（sha256  文件名）
+# 目前为空：按 README.md 填充一次后，编译期即零外网下载
+# 生成：sh nwrt/scripts/ci/make-vendor-dl-manifest.sh
