@@ -23,7 +23,7 @@
 ## 现行口径（R78.14 → R79 未改一行运行时配置）
 
 - **3 机型 × 2 用途 = 6 个分固件包**：VS010/RAX3000Q/MR3000D-CI × WDS/AP，每包 `factory.ubi` + `sysupgrade.bin`
-- **WDS**：只开 5.8G `149 / HE80 / 20dBm / CN / WDS-Z`，4addr 网桥，2.4G 双 disabled + `wifi down`；主 `.241` / 客 `.242`
+- **WDS**：只开 5.8G `149 / HE80 / 28dBm / CN / WDS-Z`，4addr 网桥，2.4G 双 disabled + `wifi down`；主 `.241` / 客 `.242`
 - **AP**：双频 `AP-WIFI`，LAN 自动获取（DHCP 客户端），无 DHCP 回落 `172.10.10.241/22`，设备名 `AP-<IP末段>`；**本机 DHCP 服务端恒关**
 - **界面**：UBNT 深色主题内嵌 LuCI、**无单独登录页**；常用设置 + 运行状态两页；总/↓/↑ 速率 **MB/s**；改动未保存标红、重启前拦截
 - **出厂名兜底**：只修空 / `OpenWrt*` / `ImmortalWrt*` / `IMM*`，用户自定义 SSID/IP/信道/频宽/功率不碰

@@ -109,19 +109,28 @@ echo "[rootfs] R104-hotfix1 PASS：开机默认界面已烤死为 $P（meta + /e
 # R104-hotfix1 · 编译期 LED 事件登记（5.4 老仓 99-vs010-zfinalize 的做法） ──
 #    让 LuCI「系统 → LED 配置」能看到两条事件；实际黄绿交替由 S98 守护负责。
 SYSCFG=openwrt/files/etc/config/system
+# R106-hotfix7 · UCI LED 事件的 sysfs 名按机型分流（原来硬编码 VS010 的
+#   green:status / red:power，在另两台指向不存在的灯，LuCI 里是死配置）。
+#   段名 nwrt_green / nwrt_traffic 保持不变（产物回读硬断言依赖字面串）。
+case "$D" in
+  vs010)        LED_GREEN_SYSFS='green:status'; LED_RED_SYSFS='red:power' ;;
+  rax3000q)     LED_GREEN_SYSFS='green:wan';    LED_RED_SYSFS='red:status' ;;
+  mr3000d-ci)   LED_GREEN_SYSFS='green:status'; LED_RED_SYSFS='red:status' ;;
+  *)            LED_GREEN_SYSFS='green:status'; LED_RED_SYSFS='red:power' ;;
+esac
 if [ -f "$SYSCFG" ] && ! grep -q "config led 'nwrt_green'" "$SYSCFG"; then
-  cat >> "$SYSCFG" <<'EOFLED'
+  cat >> "$SYSCFG" <<EOFLED
 
-# R104-hotfix1 · VS010 指示灯事件（编译期静态登记，不依赖开机 uci-defaults）
+# R106-hotfix7 · 指示灯事件（编译期静态登记，按机型写真实 sysfs 名）
 config led 'nwrt_green'
         option name '系统就绪·绿'
-        option sysfs 'green:status'
+        option sysfs '$LED_GREEN_SYSFS'
         option trigger 'none'
         option default '1'
 
 config led 'nwrt_traffic'
         option name 'WiFi 收发·黄绿交替'
-        option sysfs 'red:power'
+        option sysfs '$LED_RED_SYSFS'
         option trigger 'none'
         option default '0'
 EOFLED

@@ -3,10 +3,18 @@
 /*
  * VS010-6.18-R104 · 板级核对存档（无需改动）
  *
- * 本机型是【独立单色 LED】，与 VS010 的「两路 GPIO 合成三色」不同：
- *   aliases 的 led-running 上游已指向 &led_status_green，
- *   且节点已带 color = <LED_COLOR_ID_GREEN>，开机本就是绿灯。
- * 已逐行核对，不修改任何 GPIO / aliases / default-state，避免引入回归。
+ * 🔴 R106-hotfix7 · 修「开机亮红灯」（上游 DTS 默认红灯）：
+ *   上游 aliases 的 led-boot = &led_status_red（启动阶段红灯），
+ *   且 led_status_green 的 default-state = "off"（绿灯根本不亮），
+ *   文件头旧注释「开机本就是绿灯」与实体自相矛盾，已实锤。
+ *   修法（不动 GPIO 号 / 不动极性 / 不动其它节点）：
+ *     · led-boot / led-upgrade 改指 &led_status_green
+ *     · 绿灯节点补 default-state = "on"（上电即绿）
+ *     · 红 / 蓝灯保持 "off"；failsafe 保留蓝灯便于故障区分
+ *   本机型是 3 颗独立单色 LED（红 GPIO24 / 绿 GPIO19 / 蓝 GPIO17），
+ *   与 VS010 的「红+绿两路 GPIO 合成」不同，但红+绿同亮同样是视觉黄，
+ *   S98 按 sysfs 颜色名自动分流（见 nwrt-led-color），无需 board_name。
+ * 标记：R106-LED-BOOT-GREEN（inject-dts.sh 编译期硬断言，防上游漂移）
  * 存档目的：三机型 DTS 统一由 nwrt/scripts/ci/inject-dts.sh
  * 在 Checkout 上游之后强制写入编译树（board-fallback.sh 的「不覆盖上游」
  * 规则会让只存档不注入的改动完全不生效）。
@@ -43,10 +51,10 @@
 	aliases {
 		label-mac-device = <&gmac1>;
 
-		led-boot = &led_status_red;
-		led-failsafe = &led_status_blue;
+		led-boot = &led_status_green;		/* R106: 开机即绿，不再红 */
+		led-failsafe = &led_status_blue;		/* 故障态保留蓝，便于区分 */
 		led-running = &led_status_green;
-		led-upgrade = &led_status_blue;
+		led-upgrade = &led_status_green;		/* R106: 升级态也不点红 */
 
 		serial0 = &blsp1_uart1;
 	};
@@ -90,7 +98,7 @@
 			gpios = <&tlmm 19 GPIO_ACTIVE_HIGH>;
 			color = <LED_COLOR_ID_GREEN>;
 			function = LED_FUNCTION_WAN;
-			default-state = "off";
+			default-state = "on";		/* R106: 上电即绿 */
 		};
 
 		led_status_blue: led-2 {

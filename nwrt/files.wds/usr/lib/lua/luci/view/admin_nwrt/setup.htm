@@ -154,13 +154,13 @@
         </select></div></div>
       <div class="cbi-value"><label class="cbi-value-title">发射功率</label>
         <div class="cbi-value-field"><select class="cbi-input-select" name="txpower">
-          <%=sel('txpower', {{'auto','自动'},{'20','20 dBm'},{'17','17 dBm'},{'14','14 dBm'}}, c.txpower)%>
+          <%=sel('txpower', {{'28','28 dBm · 出厂'},{'auto','自动'},{'20','20 dBm'},{'17','17 dBm'},{'14','14 dBm'}}, c.txpower)%>
         </select></div></div>
       <div class="cbi-value"><label class="cbi-value-title">2.4G</label>
         <div class="cbi-value-field"><input class="cbi-input-text" value="WDS 回程下关闭，不占用射频" readonly></div></div>
     </div>
-    <p class="nw-note">✅ <b>信号提示（R78.4 出厂即信号优先）</b>：出厂已是
-      <b>信道 149 + HE80 + 20 dBm</b> —— 免 DFS CAC（开机即有 5G、不跳信道）、
+    <p class="nw-note">✅ <b>信号提示（R78.4 出厂即信号优先 · R106 口径统一为 28 dBm）</b>：出厂已是
+      <b>信道 149 + HE80 + 28 dBm</b> —— 免 DFS CAC（开机即有 5G、不跳信道）、
       CN 该段上限 33 dBm，比 ch36/HE160 的 30 dBm 更宽裕。
       要吞吐上限可在上面切回 <b>36 + HE160</b>（代价：开机约 60 秒 CAC、雷达检测会跳信道）。
       实际 Tx-Power = min(板级 BDF 的 CTL 表, CN 法规限值, 这里选的 txpower)；本仓用上游

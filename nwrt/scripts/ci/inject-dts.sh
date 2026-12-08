@@ -42,8 +42,16 @@ grep -q 'LED_COLOR_ID_RED' "$V"          || { echo "::error::R104-hotfix1 VS010 
 grep -q 'default-state = "on"' "$V"      || { echo "::error::R104-hotfix1 VS010 DTS 绿灯 default-state 缺失"; exit 1; }
 grep -q 'default-state = "off"' "$V"     || { echo "::error::R104-hotfix1 VS010 DTS 红灯 default-state 缺失"; exit 1; }
 for pair in 'cmcc_rax3000q|ipq5018-rax3000q.dts' 'cmcc_mr3000d-ci|ipq5018-mr3000d-ci.dts'; do
-  fn=${pair##*|}
-  grep -q 'led-running = &led_status_green' "$DST/$fn" \
+  fn=${pair##*|}; D="$DST/$fn"
+  grep -q 'R106-LED-BOOT-GREEN' "$D" \
+    || { echo "::error::R106-hotfix7 $fn 缺开机绿修复标记（上游 DTS 漂移？）"; exit 1; }
+  grep -q 'led-boot = &led_status_green' "$D" \
+    || { echo "::error::R106-hotfix7 $fn 的 led-boot 仍指红灯（开机红）"; exit 1; }
+  grep -q 'led-running = &led_status_green' "$D" \
     || { echo "::error::R104-hotfix1 $fn 的 led-running 不再是绿灯（上游改动需复核）"; exit 1; }
+  awk '/led_status_green:/,/};/' "$D" | grep -q 'default-state = "on"' \
+    || { echo "::error::R106-hotfix7 $fn 绿灯节点未补 default-state on"; exit 1; }
+  awk '/led_status_red:/,/};/' "$D" | grep -q 'default-state = "off"' \
+    || { echo "::error::R106-hotfix7 $fn 红灯节点未补 default-state off"; exit 1; }
 done
-echo "[dts] R104-hotfix1 PASS：VS010 红灯根因已修 / 另两机型绿灯映射核对通过 / 三份 DTS 已进编译树"
+echo "[dts] R106-hotfix7 PASS：三份 DTS 开机全绿 / VS010 红灯根因已修 / 另两机 led-boot+默认态硬断言通过"

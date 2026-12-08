@@ -22,9 +22,16 @@ G=${NWRT_LED_GREEN:-}
 Y=${NWRT_LED_RED:-}
 PREF=${NWRT_LED_DEV:-br-lan}
 if [ -z "$G" ] || [ -z "$Y" ]; then
+  # R106-hotfix7 · 与 S98 同口径：按颜色标签选，避免 RAX3000Q/MR3000D-CI
+  # 的 red:status 被当成绿路（S98 正常会显式传 NWRT_LED_GREEN/RED，
+  # 这里只兜底「手动直接跑守护」的场景）
   for d in /sys/class/leds/*; do
     [ -d "$d" ] || continue
-    case "${d##*/}" in *status*) G=$d ;; *power*) Y=$d ;; esac
+    case "${d##*/}" in
+      ath11k*|*phy*) continue ;;
+      *green*)       [ -z "$G" ] && G=$d ;;
+      *red*|*power*) [ -z "$Y" ] && Y=$d ;;
+    esac
   done
 fi
 [ -n "$G" ] && [ -n "$Y" ] || exit 0

@@ -1124,16 +1124,40 @@ jobs:
           echo "[disclaimer] 声明已写入 Run 摘要 / Release 正文 / 下载页 / 独立 txt / 固件"
           cat release/免责声明.txt
 
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: fw-6.18NSS-${{ github.run_id }}-split
-          name: WDS / AP 分固件 6.18NSS · ${{ needs.stamp.outputs.build_time }}
-          body_path: release/release-body.md
-          files: |
-            release/*.ubi
-            release/*.bin
-            release/*.html
-            release/*.txt
+      # ★ R106-hotfix6 · 发布段改 gh CLI 原生命令（修连续三次的 404）
+      #   实锤：run 47977292229 / 47949868677 / 47941309947 的 6 个 build job 全绿，
+      #   唯独本步 softprops/action-gh-release@v2 报
+      #     "Not Found - https://docs.github.com/rest/releases/assets#update-a-release-asset"
+      #   → 404，不是 403 权限问题（顶部已有 contents: write / actions: write）。
+      #   v2 在「更新/覆盖同名 Release 资产」路径上拿到 404，Release 根本没建出来。
+      #   改法：先删同名 Release+tag 再重建，upload 带 --clobber 双保险，
+      #   彻底绕开 update-a-release-asset 这条路径。
+      #   上传集合与原 files: 一致：release/*.ubi / release/*.bin / release/*.html / release/*.txt
+      #   （免责声明.txt / 固件下载页.html / 固件构建日志.txt / sha256sums-all.txt 都随固件发）。
+      #   所有 GitHub 表达式插值放 env，run 块保持纯文本（满足 ci-gate ③ 长度红线）。
+      - name: 发布 Release（gh CLI · 绕开 softprops v2 资产 404）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: fw-6.18NSS-${{ github.run_id }}-split
+          RELEASE_NAME: WDS / AP 分固件 6.18NSS · ${{ needs.stamp.outputs.build_time }}
+        run: |
+          set -eu
+          TAG="$RELEASE_TAG"; NAME="$RELEASE_NAME"; BODY="release/release-body.md"
+          [ -s "$BODY" ] || { echo "::error::release-body.md 缺失，拒绝发布"; exit 1; }
+          MAP=/tmp/nwrt-release-files.txt
+          find release -maxdepth 1 -type f \
+            \( -name '*.ubi' -o -name '*.bin' -o -name '*.html' -o -name '*.txt' \) \
+            -print | sort > "$MAP"
+          N=$(awk 'END{print NR}' "$MAP")
+          [ "$N" -ge 2 ] || { echo "::error::release/ 可发布文件只有 $N 个（生成器没产出？）"; exit 1; }
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "$NAME" --notes-file "$BODY" --target "$GITHUB_SHA"
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber
+          done < "$MAP"
+          echo "[release] $TAG 已发布 $N 个资产（gh CLI / --clobber）"
 
   cleanup:
     needs: [build, download-page]

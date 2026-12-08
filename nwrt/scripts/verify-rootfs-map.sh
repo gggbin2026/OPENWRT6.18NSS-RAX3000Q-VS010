@@ -72,7 +72,7 @@ ckg etc/config/network "option delegate '0'"
 ckg etc/config/dhcp "option dhcpv6 'disabled'"
 ckg etc/nwrt/user.cfg 'ch5g=149'
 ckg etc/nwrt/user.cfg 'htmode=HE80'
-ckg etc/nwrt/user.cfg 'txpower=20'
+ckg etc/nwrt/user.cfg 'txpower=28'
 case "$P" in wds) ckg etc/nwrt/user.cfg 'ssid5=WDS-Z' ;; ap) ckg etc/nwrt/user.cfg 'ssid2=AP-WIFI' ;; esac
 for f in usr/lib/lua/luci/controller/admin/nwrt.lua \
          usr/lib/lua/luci/view/admin_nwrt/setup.htm \

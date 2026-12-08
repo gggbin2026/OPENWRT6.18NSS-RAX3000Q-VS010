@@ -62,7 +62,8 @@ REJT=$(cfg rssi_timeout); case "$REJT" in ''|*[!0-9]*) REJT=10 ;; esac
 #   OpenWrt UCI wifi-device.txpower 单位 dBm；auto = 不写 option，交回驱动/BDF 默认。
 # R98：用户点名 28 dBm。白名单改成 1..33 范围（不再写死 20/17/14）；
 #   实际 EIRP = min(board-2.bin CTL, CN regulatory, txpower)，见下方如实边界。
-TX=$(cfg txpower); case "$TX" in auto) ;; *[!0-9]*) TX=20 ;; *) { [ "$TX" -ge 1 ] && [ "$TX" -le 33 ]; } || TX=20 ;; esac
+# R106-hotfix8 · 兜底从 20 抬到 28：读到脏值/越界时不再悄悄把功率降一档
+TX=$(cfg txpower); case "$TX" in auto) ;; *[!0-9]*) TX=28 ;; *) { [ "$TX" -ge 1 ] && [ "$TX" -le 33 ]; } || TX=28 ;; esac
 
 # ① 模式（沿用固定枚举命令，不重复实现；r29 起 apply-mode 同时按 role 下发 STA/4addr）
 # 🔴 r29：role 开关是「用户主动切」，此时才允许同步自动 IP；用户手写覆盖文件优先级最高。

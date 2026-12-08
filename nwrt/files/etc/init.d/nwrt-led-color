@@ -16,6 +16,23 @@
 # ✅ R103 另把 DTS 的 led-running 改指绿灯 + default-state 亮绿（inject-dts.sh），
 #    从源头修掉官方 diag.sh 点亮红灯的问题；S98 只是运行时双保险。
 #    S99 入口守卫开机最后再兜一次，压住后到的 hotplug / diag 抢写。
+#
+# 🔴 R106-hotfix7 · S98 机型分流（修「按 VS010 两路名字找灯」的错位）
+#   旧 find_led(power|status) 按【名字含 power/status】匹配，只适配 VS010：
+#     VS010      red:power / green:status                    ✅ 恰好命中
+#     RAX3000Q   red:status / green:wan / blue:status      ❌ find_led(status) 先命中 red:status（红）
+#     MR3000D-CI red:status / green:status                 ❌ 同上，绿灯被当成红灯
+#   且 find_led(power) 在另两台找不到 → fallback 到 led_list 第 1 个，随机错配。
+#   修法：按 sysfs 的【颜色标签】自适应，天然等于按机型分流，不读 board_name、
+#   不依赖 GPIO 号、上游换板级也不会错位：
+#     红路 = 名字含 red / power 的第一颗；绿路 = 名字含 green 的第一颗
+#     blue / amber 一律不参与（RAX3000Q 的蓝灯由 clear_all() 保持灭）
+#   三台拓扑：
+#     VS010      2 颗  dual  red:power + green:status        红+绿同亮 = 视觉黄
+#     RAX3000Q   3 颗  rgb   red:status + green:wan (+blue)  红+绿同亮 = 视觉黄
+#     MR3000D-CI 2 颗  dual  red:status + green:status       红+绿同亮 = 视觉黄
+#   combo 真值表 led.conf 不变（0,1 绿 / 1,0 红 / 1,1 黄 / 0,0 灭），
+#   只是「第一位=红路 / 第二位=绿路」在三台都成对，不再串色。
 # ==========================================================================
 START=98
 USE_PROCD=0
@@ -35,14 +52,43 @@ led_list(){
     printf '%s\n' "$d"
   done
 }
-find_led(){ # <power|status>  兼容 :power/:status 与 red:power/green:status
+find_led(){ # <power|status>  旧口径保留：兼容无 color 标签的内核 / 认色 scan 命令
   for d in $(led_list); do
     case "${d##*/}" in *"$1"*) printf '%s' "$d"; return 0 ;; esac
   done
   return 1
 }
+# R106-hotfix7 · 颜色标签自适应（三机型分流核心）
+find_red(){   # 红路 = combo 第一位
+  for d in $(led_list); do
+    case "${d##*/}" in *red*|*power*) printf '%s' "$d"; return 0 ;; esac
+  done
+  return 1
+}
+find_green(){ # 绿路 = combo 第二位；blue/amber 一律排除
+  for d in $(led_list); do
+    case "${d##*/}" in *green*) printf '%s' "$d"; return 0 ;; esac
+  done
+  # 退化：内核没拼出 color 标签时，取含 status/wan 但不含 red/blue/amber 的
+  for d in $(led_list); do
+    case "${d##*/}" in
+      *red*|*blue*|*amber*) continue ;;
+      *status*|*wan*) printf '%s' "$d"; return 0 ;;
+    esac
+  done
+  return 1
+}
+led_layout(){ # 仅供 status 自证分流，不参与控制逻辑
+  for d in $(led_list); do
+    case "${d##*/}" in *blue*) printf '%s' 'rgb'; return 0 ;; esac
+  done
+  printf '%s' 'dual'
+}
 pick_leds(){
-  P=$(find_led power); S=$(find_led status)
+  P=$(find_red);   S=$(find_green)
+  # 最后兜底：老口径 + 顺序兜底（无 color 标签 / 只有 :power:status 旧名）
+  [ -n "$P" ] || P=$(find_led power)
+  [ -n "$S" ] || S=$(find_led status)
   [ -n "$P" ] || P=$(led_list | sed -n '1p')
   [ -n "$S" ] || S=$(led_list | sed -n '2p')
   [ -n "$S" ] || S="$P"
@@ -200,6 +246,7 @@ status(){
   echo "  运行状态    : $(cat "$STATE" 2>/dev/null || echo 'S98 从未执行!')"
   echo "  S98 链接    : $(ls /etc/rc.d/S98nwrt-led-color 2>/dev/null || echo '缺失 → 开机不执行!')"
   P=$(pick_leds | sed -n '1p'); S=$(pick_leds | sed -n '2p')
+  echo "  LED 拓扑    : $(led_layout)（R106 按 sysfs 颜色标签自动分流，无 board_name 依赖）"
   echo "  power 路(红): ${P:-<找不到>}"
   echo "  status路(绿): ${S:-<找不到>}"
   for d in $(led_list); do
