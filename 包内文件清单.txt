@@ -1,7 +1,0 @@
-VS010-6.18-R106-最小核验报告.md
-apply.sh
-nwrt/vendor/dl/MANIFEST.sha256
-nwrt/vendor/dl/README.md
-nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst
-verify.sh
-固件包区分清单.txt
