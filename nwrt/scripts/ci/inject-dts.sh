@@ -16,7 +16,11 @@ TREE="$WS/openwrt"
 BOARD="$WS/nwrt/board"
 DST="$TREE/target/linux/qualcommax/dts"
 [ -d "$DST" ] || { echo "::error::R104-hotfix1 编译树缺 $DST（Checkout 上游没成功？）"; exit 1; }
-[ -f "$DST/ipq5018.dtsi" ] || { echo "::error::R104-hotfix1 编译树不像 qualcommax/ipq50xx（缺 ipq5018.dtsi）"; exit 1; }
+# 🔴 上游 qualcommax/ipq50xx 树里【没有】ipq5018.dtsi（那是内核源码树的
+#    arch/arm64/boot/dts/qcom/，不在 OpenWrt target/linux 目录）。实际存在且由
+#    inject-pinned-upstream.sh 强制写回的是 ipq5018-qcn6122.dtsi。
+#    R103 曾修过；R104 全量替换把旧断言带了回来，导致 6 个 job 全在 Step 10 停编。
+[ -f "$DST/ipq5018-qcn6122.dtsi" ] || { echo "::error::R104-hotfix1 编译树不像 qualcommax/ipq50xx（缺 ipq5018-qcn6122.dtsi）"; exit 1; }
 
 for pair in \
   'cucc_vs010|ipq5018-cucc-vs010.dts' \

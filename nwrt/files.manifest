@@ -58,6 +58,7 @@ usr/sbin/nwrt-luci-check
 usr/sbin/nwrt-mac
 usr/sbin/nwrt-mem
 usr/sbin/nwrt-nss-check
+usr/sbin/nwrt-passwd-notice
 usr/sbin/nwrt-rf-check
 usr/sbin/nwrt-scan
 usr/sbin/nwrt-status-snapshot

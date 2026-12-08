@@ -70,6 +70,12 @@ case "${QUERY_STRING:-}" in
 esac
 
 # ── 全量：身份 / 系统 / 配置（首屏一次）──────────────────────────────
+# R104-hotfix5 · 默认密码实时判定：只在首屏全量跑一次，light 轮询不触发；
+#   CGI 读不到脚本时保守返回 1（宁可多提示，绝不漏提示）。
+PW=1
+[ -x /usr/sbin/nwrt-passwd-notice ] && PW=$(/usr/sbin/nwrt-passwd-notice --check 2>/dev/null) || true
+case "$PW" in 0|1) ;; *) PW=1 ;; esac
+o passwd_default "$PW"
 # R103 · profile 来源可诊断（CGI 读不到时界面还有编译期 meta 兜底）
 o profile "$(rd /etc/nwrt/profile)"
 o profile_src "$([ -r /etc/nwrt/profile ] && echo file || echo missing)"

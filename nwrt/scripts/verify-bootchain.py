@@ -122,19 +122,29 @@ def make_env(M, prof, dev, role='master', configured=None, wireless=None, empty_
     for name, body in [('uci',UCI),('wifi',WIFI),('logger',LOGGER),('nwrt-devname',DEVNAME)]:
         q=B/name; q.write_text(body); q.chmod(0o755)
     # 路径重定向后的脚本
+    # Windows 上 pathlib 的 str() 带反斜杠，直接插进 sh 脚本会被当转义符；
+    # 而 C:/... 中的冒号又会被 sh 的 PATH 当分隔符，还会写出
+    # 「C:Users...」垃圾文件并让 mock 命令失效。统一转成 MSYS/POSIX 路径。
+    def shp(p):
+        s=p.as_posix()
+        return re.sub(r'^([A-Za-z]):', lambda m:'/'+m.group(1).lower(), s)
+    BP=shp(B); RP=shp(R)
+    # mock uci 的 shebang 是 env python3；本机回归要把当前 Python 目录也放进
+    # sh 的 PATH，否则 Windows 上 env 找不到 python3，uci 静默变空输出。
+    PYBIN=shp(pathlib.Path(sys.executable).parent)
     src=(ROOT/'files/usr/sbin/nwrt-apply-mode').read_text()
     src=(src.replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
-                     'PATH='+str(B)+':/usr/sbin:/usr/bin:/sbin:/bin; export PATH')
-            .replace('/etc/', str(R)+'/etc/')
-            .replace('/proc/sys/kernel/hostname', str(R/'proc/sys/kernel/hostname'))
-            .replace('/sys/class/ieee80211', str(R/'sys/class/ieee80211'))
-            .replace('/tmp/luci-', str(R/'tmp/luci-'))
-            .replace('/usr/sbin/nwrt-devname', str(B/'nwrt-devname')))
+                     'PATH='+PYBIN+':'+BP+':/usr/sbin:/usr/bin:/sbin:/bin; export PATH')
+            .replace('/etc/', RP+'/etc/')
+            .replace('/proc/sys/kernel/hostname', shp(R/'proc/sys/kernel/hostname'))
+            .replace('/sys/class/ieee80211', shp(R/'sys/class/ieee80211'))
+            .replace('/tmp/luci-', shp(R/'tmp/luci-'))
+            .replace('/usr/sbin/nwrt-devname', shp(B/'nwrt-devname')))
     sc=M/'apply-mode.sh'; sc.write_text(src); sc.chmod(0o755)
     env=os.environ.copy()
     env.update(NWRT_UCI_STATE=str(state), NWRT_CALLS=str(calls),
                NWRT_DEVNAME={'wds':'WDS-Z' if role=='master' else 'WDS-K','ap':'AP-241'}[prof],
-               PATH=str(B)+':'+os.environ.get('PATH','/usr/bin:/bin'))
+               PATH=PYBIN+':'+BP+':'+os.environ.get('PATH','/usr/bin:/bin'))
     return env, state, calls, R, sc
 
 def run_case(name, prof, dev='vs010', role='master', configured=None,
@@ -246,7 +256,7 @@ _bad=[p.name for p in (ROOT/'files/etc/init.d').glob('*')
       if p.is_file() and p.read_text(errors='ignore').splitlines()[0].strip()!='#!/bin/sh /etc/rc.common']
 ok('静态：全部 init.d 首行合法 shebang',not _bad,_bad)
 man=[x.strip() for x in (ROOT/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-act=[str(p.relative_to(ROOT/'files')) for p in (ROOT/'files').rglob('*') if p.is_file()]
+act=[p.relative_to(ROOT/'files').as_posix() for p in (ROOT/'files').rglob('*') if p.is_file()]
 ok('静态：manifest 与 files/ 集合一致（0 漏注入）',set(man)==set(act),sorted(set(man)^set(act))[:6])
 appends=[]
 for p in (ROOT/'files').rglob('*'):

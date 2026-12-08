@@ -499,9 +499,15 @@ jobs:
       #      上容易触发源站连接重置/限流（#6 六个 build 里只有 2 个随机挂，正是抖动特征）。
       #   本版：V=s 全量日志落盘 → grep 真实失败行 → -j4 降并发 → 导出已下好包清单
       #   与 MANIFEST 草稿成 artifact，直接照着填 nwrt/vendor/dl/ 即可根治。
+      # ★ R104-hotfix3 · 只修重试预算与大包时间窗，不动任何清单条目：
+      #   4 轮 ×20m = 80m > 原 75m step 上限 → 第 4 轮必被 Actions 抢杀，
+      #   report / MANIFEST 草稿 / allow_partial_download 分支根本跑不到
+      #   （run 47854549832 实测：诊断 artifact 里只剩原始日志）。
+      #   且 86MB ath11k-legacy-firmware 在 22~40KB/s 下需 40~70min，
+      #   20m 首轮 + 每轮清 .dl 从头拉 → 永远拉不完。
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
-        timeout-minutes: 75
+        timeout-minutes: 160
         run: |
           set -euo pipefail
           cd openwrt
@@ -514,8 +520,11 @@ jobs:
           dl_once(){ # <attempt>
             find dl -maxdepth 1 -type f -name '*.dl' -delete 2>/dev/null || true
             : > "$TMP"
+            # 首轮给 86MB 大包留足时间（实测 22~40KB/s，需 40~70min）；后 3 轮
+            # 只处理瞬时错误，维持 20m。四轮 75+20×3+诊断 < 160m step 上限。
+            case "$1" in 1) DL_T=75m ;; *) DL_T=20m ;; esac
             # V=s 让失败包名 / URL / hash 错误进日志；-j4 降低并发减少连接重置
-            if timeout --kill-after=60 20m make download V=s -j4 > "$TMP" 2>&1; then
+            if timeout --kill-after=60 "$DL_T" make download V=s -j4 > "$TMP" 2>&1; then
               cat "$TMP" >> "$LOG"; tail -12 "$TMP"; return 0
             fi
             cat "$TMP" >> "$LOG"
