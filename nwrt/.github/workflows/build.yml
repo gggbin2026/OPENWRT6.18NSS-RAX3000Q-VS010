@@ -468,7 +468,7 @@ jobs:
             || { echo "::error::R104-hotfix1 编译树 VS010 DTS 红灯根因未修"; exit 1; }
           echo "[R103] PASS：patch-rev / 根入口 / 28dBm / 认色真值 / DTS 全在产物里"
           # R103 · 静态无线 / LED 事件 / rc.d 链接数（用户实机曾只有 8 条链接 → 动作层全断）
-          grep -q "option htmode 'HE80'" "$R/etc/config/wireless" \
+          grep -q "option htmode 'HE160'" "$R/etc/config/wireless" \
             || { echo "::error::R104-hotfix1 产物缺静态无线基线（开机又会是 OpenWrt/disabled=1）"; exit 1; }
           grep -q "config led 'nwrt_green'" "$R/etc/config/system" \
             || { echo "::error::R104-hotfix1 产物缺 LED 事件登记"; exit 1; }
@@ -886,8 +886,8 @@ jobs:
           chkg usr/sbin/nwrt-apply-config 'R78.3 发射功率'
           chkg usr/sbin/nwrt-apply-config 'disassoc_low_ack=0'
           chkg usr/sbin/nwrt-rf-check 'R78.3 射频体检'
-          chkg etc/nwrt/user.cfg 'ch5g=149'
-          chkg etc/nwrt/user.cfg 'htmode=HE80'
+          chkg etc/nwrt/user.cfg 'ch5g=auto'
+          chkg etc/nwrt/user.cfg 'htmode=HE160'
           chkg etc/nwrt/user.cfg 'txpower=28'
           # R78.14：只验「文件里有字串」不够，还要验开机链路真的按 user.cfg 注入
           chk  usr/sbin/nwrt-boot-check

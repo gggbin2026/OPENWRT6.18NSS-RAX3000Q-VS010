@@ -56,12 +56,12 @@
     { "NSS 固件", g("nssfw", "12.2-156 + LOW"), "编译期硬锁，绝不升 12.5" },
   }
   local rf = {
-    { "5G 信道", uc.ch5g or "149" },
-    { "5G 频宽", uc.htmode or "HE80" },
+    { "5G 信道", uc.ch5g or "auto" },
+    { "5G 频宽", uc.htmode or "HE160" },
     { "发射功率", (uc.txpower or "28") .. " dBm" },
     { "出厂 SSID", ssid },
     { "射频 phy", g("phy", "—") },
-    { "国家码", "CN · 免 DFS CAC" },
+    { "国家码", "CN · 自动信道" },
   }
   -- R104-hotfix5 · 默认密码安全提示：与 CGI 同源实时判定，改完密码即消失
   -- 保守口径：只有明确返回 0 才关闭提示；判不出来 / 脚本缺失 / 报错一律提示，绝不漏
@@ -127,7 +127,7 @@
       <div><%=e(r[1])%></div><div><%=e(r[2])%></div>
       <% end %>
     </div>
-    <p class="nw-ovnote">5G 149 / HE80 / &#x529F;&#x7387;&#x6309; user.cfg 免 DFS CAC；WDS 固件的 2.4G 出厂彻底关，AP 固件双频共用一个 SSID。参数以 <code>/etc/nwrt/user.cfg</code> 为准，开机由 <code>cfg-rev=4</code> 一次性下发。</p>
+    <p class="nw-ovnote">5G 自动信道 / HE160（160MHz）、2.4G 自动信道 / HE40（40MHz）按 user.cfg；WDS 固件的 2.4G 出厂彻底关，AP 固件双频共用一个 SSID。参数以 <code>/etc/nwrt/user.cfg</code> 为准，开机由 <code>cfg-rev=4</code> 一次性下发。</p>
   </div>
 
   <div class="nw-sec">

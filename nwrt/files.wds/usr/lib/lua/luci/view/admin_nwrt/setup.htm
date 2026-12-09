@@ -150,7 +150,7 @@
         </select></div></div>
       <div class="cbi-value"><label class="cbi-value-title">5G 频宽</label>
         <div class="cbi-value-field"><select class="cbi-input-select" name="htmode">
-          <%=sel('htmode', {{'HE160','HE160 · 160MHz'},{'HE80','HE80 · 80MHz'},{'HE40','HE40 · 40MHz'}}, c.htmode)%>
+          <%=sel('htmode', {{'HE160','HE160 · 160MHz'},{'HE80','HE80 · 80MHz'},{'HE40','HE40 · 40MHz'},{'HE20','HE20 · 20MHz'}}, c.htmode)%>
         </select></div></div>
       <div class="cbi-value"><label class="cbi-value-title">发射功率</label>
         <div class="cbi-value-field"><select class="cbi-input-select" name="txpower">
@@ -159,15 +159,20 @@
       <div class="cbi-value"><label class="cbi-value-title">2.4G</label>
         <div class="cbi-value-field"><input class="cbi-input-text" value="WDS 回程下关闭，不占用射频" readonly></div></div>
     </div>
-    <p class="nw-note">✅ <b>信号提示（R78.4 出厂即信号优先 · R106 口径统一为 28 dBm）</b>：出厂已是
-      <b>信道 149 + HE80 + 28 dBm</b> —— 免 DFS CAC（开机即有 5G、不跳信道）、
-      CN 该段上限 33 dBm，比 ch36/HE160 的 30 dBm 更宽裕。
-      要吞吐上限可在上面切回 <b>36 + HE160</b>（代价：开机约 60 秒 CAC、雷达检测会跳信道）。
+    <p class="nw-note">✅ <b>信号提示（R109 对齐 5.4 老仓口径 · 28 dBm）</b>：出厂 <b>5G 自动信道 + HE160（160MHz）</b>、
+       <b>2.4G 自动信道 + HE40（40MHz）</b>；WDS 2.4G 出厂彻底关，不参与回程。
+       ⚠ CN + 自动信道 + HE160 可能落在 DFS 段：开机约 60 秒 CAC 期间 5G 不可见、AP 的 2.4G 先起；
+       雷达检测会跳信道。这是用户点名要的 5.4 口径，不是故障。
       实际 Tx-Power = min(板级 BDF 的 CTL 表, CN 法规限值, 这里选的 txpower)；本仓用上游
       <code>ipq-wifi-*</code> 通用板级 BDF、未装本机 ART 校准，可能低于 5.4 QSDK 实机 24/25 dBm。
       逐项实测跑 <code>nwrt-rf-check</code>（只读）。</p>
 
-    <div class="nw-sec">④ 桥接 SSID 与密码</div>
+    <div class="nw-sec">④ 桥接 SSID 与密码 · 搜索主端</div>
+    <div class="nw-row" style="margin-bottom:10px">
+      <button class="nw-btn ghost" type="button" id="nwScanBtn" style="flex:0 0 auto;min-width:220px">🔎 搜索周边 WDS 主端</button>
+      <span id="nwScanTip" class="nw-note" style="align-self:center"></span>
+    </div>
+    <div id="nwScanOut" class="nw-out" style="display:none;max-height:210px"></div>
     <p class="nw-note">主端用 <code>ssid5/key5</code>；客户端用上级主端的
       <code>peer_ssid/peer_key</code>。BSSID 可留空自动关联。</p>
     <div class="nw-grid">
@@ -273,6 +278,61 @@
   Array.prototype.forEach.call(document.querySelectorAll('a[href]'),function(a){
     a.addEventListener('click',function(ev){ if(!guard()) ev.preventDefault(); });
   });
+/* ── R110 · 搜索主端 → 选用 → 自动带 peer_ssid / peer_bssid / ch5g / htmode ──
+   与自研主界面同口径：扫描只读、密码手填、保存才落盘；当前是主端则自动切客户端。 */
+(function(){
+  var SCAN="<%=dsp.build_url('admin','nwrt','scan')%>";
+  var form=document.getElementById('nwForm');
+  var btn=document.getElementById('nwScanBtn');
+  var tip=document.getElementById('nwScanTip');
+  var out=document.getElementById('nwScanOut');
+  if(!btn||!form) return;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function setVal(id,v){
+    var e=form.querySelector('[name="'+id+'"]'); if(!e) return;
+    if(e.tagName==='SELECT'){
+      var found=false; for(var i=0;i<e.options.length;i++) if(e.options[i].value===v) found=true;
+      if(!found){var o=document.createElement('option');o.value=v;o.textContent=v;e.add(o)}
+    }
+    e.value=v; e.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function pick(a){
+    setVal('peer_ssid',a.ssid||'');
+    setVal('peer_bssid',a.bssid||'');
+    var ch=String(a.channel||'auto'); setVal('ch5g',ch);
+    if(a.htmode) setVal('htmode',a.htmode);
+    /* 主端 → 自动切客户端：只在选用时动态插 hidden，不破坏 ① 的独立角色表单 */
+    if(!form.querySelector('input[name="role"]')){
+      var h=document.createElement('input'); h.type='hidden'; h.name='role'; h.value='client';
+      form.appendChild(h);
+      tip.textContent='已自动切为 WDS 客户端并跟随主端信道 '+ch+'；请填对端密码再点「保存并应用」';
+    } else tip.textContent='已跟随主端信道 '+ch+'；请填对端密码再点「保存并应用」';
+    var k=form.querySelector('[name="peer_key"]'); if(k) k.focus();
+  }
+  btn.addEventListener('click',function(){
+    tip.textContent='扫描中（约 2–5 秒，桥接可能短暂抖动）…'; out.style.display='none'; out.innerHTML='';
+    fetch(SCAN,{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.text()}).then(function(t){
+        var o; try{o=JSON.parse(t)}catch(e){o={ok:0,msg:'扫描返回格式异常'}}
+        if(!o.ok||!o.aps||!o.aps.length){tip.textContent=o.msg||'未搜到主端';return}
+        var h='<table style="width:100%;font-size:12px;border-collapse:collapse">'
+          +'<tr><th>SSID</th><th>信道</th><th>频宽</th><th>信号</th><th></th></tr>';
+        for(var i=0;i<o.aps.length;i++){
+          var a=o.aps[i];
+          h+='<tr><td>'+esc(a.ssid)+'</td><td>'+esc(a.channel)+'</td><td>'
+            +esc(a.htmode||a.width||'—')+'</td><td>'+esc(a.signal)+'</td>'
+            +'<td><button type="button" class="nw-btn ghost" data-i="'+i+'" style="min-width:60px;padding:4px 8px">选用</button></td></tr>';
+        }
+        out.innerHTML=h+'</table>'; out.style.display='block';
+        tip.textContent='点「选用」自动带出对端 SSID / BSSID / 信道；密码需手填后保存';
+        Array.prototype.forEach.call(out.querySelectorAll('button[data-i]'),function(b){
+          b.addEventListener('click',function(){pick(o.aps[+b.dataset.i])});
+        });
+      }).catch(function(e){tip.textContent='扫描失败：'+e});
+  });
+})();
+
   form.addEventListener('submit',function(ev){
     ev.preventDefault();
     fetch(SAVE,{method:'POST',body:new FormData(form),credentials:'same-origin'})

@@ -15,7 +15,7 @@
 | 一次编译 | `device=both / profile=both` → **3 机型 × 2 用途 = 6 个包**，12 个直链、6 份日志合并 |
 | 内核 | 6.18（随上游同步）+ **NSS 12.2-156 + LOW**（256MB 不死机红线，绝不升 12.5） |
 | 界面 | **概览 / 常用设置 / 运行状态** 三页统一导航条互访 + LuCI 系统后台，全站一套 UBNT 深色主题；WDS 包只带网桥设置页，AP 包只带 AP 设置页 |
-| 出厂无线 | 5G `WDS-Z` / `AP-WIFI`，`CN · 149 · HE80 · 28dBm`（802.11ax / Wi-Fi 6）；WDS 2.4G 彻底关 |
+| 出厂无线 | `CN · 28dBm`（802.11ax）；5G `WDS-Z` / `AP-WIFI` **自动信道 + HE160（160MHz）**；2.4G **自动信道 + HE40（40MHz）**；WDS 2.4G 彻底关（不启动） |
 | 管理地址 | `http://172.10.10.241/cgi-bin/luci/`，`root / admin` |
 
 定制层全部收在 **`nwrt/`**（约 280 个文件），与上游源码树零路径冲突；根目录除 `README.md`、`README.wds-ap.md`、`UPSTREAM-SYNC.md`、`CHECKSUMS.sha256` 外都是上游源码。
@@ -127,7 +127,7 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 - 导航条样式只在 `cascade.css` 写一处，三页共用；手机竖屏横向 pill 滚动不隐藏。
 - **WDS 固件仍只带网桥设置页、AP 固件仍只带 AP 设置页**（`switch.htm` 模式切换页继续不生成）；
   概览 / 运行状态 / 控制器 / 主题放在公共层，两固件共用。
-- 6 包产物、16 步编译链、`cfg-rev=4` 首启注入、149/HE80/20、NSS 12.2-156+LOW 一字未动；
+- 6 包产物、16 步编译链、`cfg-rev=4` 首启注入、auto/HE160/HE40、NSS 12.2-156+LOW 一字未动；
   `build.yml` 只加 7 行镜像回读断言。`ci-gate` 26/26 → **27/27**。
 - 刷完跑 `nwrt-factory-check`，[5] 会报「概览视图 / 三页导航条 3/3」；
   本地 `sh nwrt/scripts/verify-rootfs-map.sh wds vs010` 打印 69 文件 + 12 链接全树。

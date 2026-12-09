@@ -18,11 +18,11 @@ bad=0
 PROFILE=$(cat /etc/nwrt/profile 2>/dev/null || echo wds)
 case "$PROFILE" in ap) MODE=ap ;; *) MODE=wds; PROFILE=wds ;; esac
 ROLE=$(cfg role); case "$ROLE" in master|client) ;; *) ROLE=master ;; esac
-# R78.14：默认值与三份 user.cfg / nwrt-apply-mode 完全同源（149 / HE80），
-#   user.cfg 缺失或非法时也落在同一口径，绝不再出现「文件里 149、实机 36」两套配置。
-CH5=$(cfg ch5g); case "$CH5" in auto|36|40|44|48|52|56|60|64|100|104|108|112|116|120|124|128|132|136|140|144|149|153|157|161|165) ;; *) CH5=149 ;; esac
-HT5=$(cfg htmode); RAW5=$HT5; case "$HT5" in HE160|HE80|HE40) ;; *) HT5=HE80; note "非法 5G 频宽 '$RAW5' 回落 HE80" ;; esac
-CH2=$(cfg ch24g); case "$CH2" in auto|1|2|3|4|5|6|7|8|9|10|11|12|13) ;; *) CH2=1 ;; esac
+# R109：默认值与三份 user.cfg / nwrt-apply-mode 完全同源（auto / HE160 / HE40），
+#   user.cfg 缺失或非法时也落在同一口径。
+CH5=$(cfg ch5g); case "$CH5" in auto|36|40|44|48|52|56|60|64|100|104|108|112|116|120|124|128|132|136|140|144|149|153|157|161|165) ;; *) CH5=auto ;; esac
+HT5=$(cfg htmode); RAW5=$HT5; case "$HT5" in HE160|HE80|HE40|HE20) ;; *) HT5=HE160; note "非法 5G 频宽 '$RAW5' 回落 HE160" ;; esac
+CH2=$(cfg ch24g); case "$CH2" in auto|1|2|3|4|5|6|7|8|9|10|11|12|13) ;; *) CH2=auto ;; esac
 HT2=$(cfg ht24); RAW2=$HT2; case "$HT2" in HE40|HE20) ;; *) HT2=HE40; note "非法 2.4G 频宽 '$RAW2' 回落 HE40" ;; esac
 IP_CFG=$(cfg ip); case "$IP_CFG" in ''|*[!0-9.]*) IP_CFG=172.10.10.241 ;; esac
 MASK_CFG=$(cfg mask); case "$MASK_CFG" in ''|*[!0-9.]*) MASK_CFG=255.255.252.0 ;; esac

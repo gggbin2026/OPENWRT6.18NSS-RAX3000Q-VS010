@@ -168,8 +168,8 @@ def e_first(d,g,calls,R):
     v=dict(re.findall(r'^([a-z0-9_]+)=(.*)$',cfg,re.M))
     calls_txt=calls.read_text()
     return [
-      ('5G 信道 = user.cfg ch5g',g('wireless.radio1','channel')==v.get('ch5g','149'),g('wireless.radio1','channel')),
-      ('5G 频宽 = user.cfg htmode',g('wireless.radio1','htmode')==v.get('htmode','HE80'),g('wireless.radio1','htmode')),
+      ('5G 信道 = user.cfg ch5g',g('wireless.radio1','channel')==v.get('ch5g','auto'),g('wireless.radio1','channel')),
+      ('5G 频宽 = user.cfg htmode',g('wireless.radio1','htmode')==v.get('htmode','HE160'),g('wireless.radio1','htmode')),
       ('5G 功率 = user.cfg txpower',g('wireless.radio1','txpower')==v.get('txpower','20'),g('wireless.radio1','txpower')),
       ('5G country=CN',g('wireless.radio1','country')=='CN',g('wireless.radio1','country')),
       ('5G disabled=0',g('wireless.radio1','disabled')=='0',g('wireless.radio1','disabled')),
@@ -220,7 +220,7 @@ def e_late(d,g,calls,R):
 # ── 场景 5：AP 首启（双频开 / AP-WIFI / 弱信号真下发） ────────────────
 def e_ap(d,g,calls,R):
     return [
-      ('5G channel=149 / HE80 / 28dBm',(g('wireless.radio1','channel'),g('wireless.radio1','htmode'),g('wireless.radio1','txpower'))==('149','HE80','28'),
+      ('5G channel=auto / HE160 / 28dBm',(g('wireless.radio1','channel'),g('wireless.radio1','htmode'),g('wireless.radio1','txpower'))==('auto','HE160','28'),
        (g('wireless.radio1','channel'),g('wireless.radio1','htmode'),g('wireless.radio1','txpower'))),
       ('2.4G disabled=0（AP 双频）',g('wireless.radio0','disabled')=='0',g('wireless.radio0','disabled')),
       ('双频 SSID=AP-WIFI',g('wireless.default_radio0','ssid')=='AP-WIFI' and g('wireless.default_radio1','ssid')=='AP-WIFI',''),
@@ -250,7 +250,7 @@ run_case('[WDS 客户端] STA+4addr', 'wds', role='client', expect=e_client)
 # ── 静态红线（同类根因防复发） ───────────────────────────────────────
 am=(ROOT/'files/usr/sbin/nwrt-apply-mode').read_text()
 ok('静态：.configured 全仓唯一写入点',am.count('> /etc/nwrt/.configured')==1,am.count('> /etc/nwrt/.configured'))
-ok('静态：射频参数读 user.cfg（不再硬编码 36/HE160）','cfg ch5g' in am and 'CH5=149' in am and 'HT5=HE80' in am)
+ok('静态：射频参数读 user.cfg（R109 默认 auto/HE160）','cfg ch5g' in am and 'CH5=auto' in am and 'HT5=HE160' in am)
 ok('静态：出厂名兜底体检在 KEEP=0/1 都跑','出厂名兜底' in am and am.find('KEEP=0/1')>0)
 _bad=[p.name for p in (ROOT/'files/etc/init.d').glob('*')
       if p.is_file() and p.read_text(errors='ignore').splitlines()[0].strip()!='#!/bin/sh /etc/rc.common']
@@ -271,8 +271,8 @@ ok('静态：cfg-rev=4 四处一致',
    and 'cfg-rev' in wf and "chkg etc/nwrt/cfg-rev '4'" in wf
    and "CFG_REV=4" in am and "printf '4\\n'" in inj)
 cfgs=[(ROOT/f).read_text() for f in ['files/etc/nwrt/user.cfg','files.wds/etc/nwrt/user.cfg','files.ap/etc/nwrt/user.cfg']]
-ok('静态：三份 user.cfg 出厂 149/HE80/28 一致',
-   all('ch5g=149' in c and 'htmode=HE80' in c and 'txpower=28' in c for c in cfgs))
+ok('静态：三份 user.cfg 出厂 auto/HE160/28 一致',
+   all('ch5g=auto' in c and 'htmode=HE160' in c and 'txpower=28' in c for c in cfgs))
 ok('静态：R99 IP 直达 index_page=index.html',
    "option index_page\t'index.html'" in (ROOT/'files/etc/config/uhttpd').read_text())
 ok('静态：R99 自研界面左侧竖排菜单 + 24h',

@@ -162,10 +162,10 @@
           <%=sel('txpower', {{'28','28 dBm · 出厂'},{'auto','自动'},{'20','20 dBm'},{'17','17 dBm'},{'14','14 dBm'}}, c.txpower)%>
         </select></div></div>
     </div>
-    <p class="nw-note">✅ <b>信号提示（R78.4 出厂即信号优先 · R106 口径统一为 28 dBm）</b>：出厂已是
-      <b>信道 149 + HE80 + 28 dBm</b> —— 免 DFS CAC（开机即有 5G、不跳信道）、
-      CN 该段上限 33 dBm，比 ch36/HE160 的 30 dBm 更宽裕。
-      要吞吐上限可在上面切回 <b>36 + HE160</b>（代价：开机约 60 秒 CAC、雷达检测会跳信道）。
+    <p class="nw-note">✅ <b>信号提示（R109 对齐 5.4 老仓口径 · 28 dBm）</b>：出厂 <b>5G 自动信道 + HE160（160MHz）</b>、
+       <b>2.4G 自动信道 + HE40（40MHz）</b>；WDS 2.4G 出厂彻底关，不参与回程。
+       ⚠ CN + 自动信道 + HE160 可能落在 DFS 段：开机约 60 秒 CAC 期间 5G 不可见、AP 的 2.4G 先起；
+       雷达检测会跳信道。这是用户点名要的 5.4 口径，不是故障。
       实际 Tx-Power = min(板级 BDF 的 CTL 表, CN 法规限值, 这里选的 txpower)；本仓用上游
       <code>ipq-wifi-*</code> 通用板级 BDF、未装本机 ART 校准，可能低于 5.4 QSDK 实机 24/25 dBm。
       逐项实测跑 <code>nwrt-rf-check</code>（只读）。</p>

@@ -34,16 +34,21 @@ rm -f /tmp/luci-indexcache.*.json /tmp/luci-indexcache* 2>/dev/null || true
 # R98：删掉「一次开机只重放一次」STAMP。两个 phy 分先后 add，
 #   第一个写死 STAMP 后第二个直接跳过 → apply-mode 只按 1 个 radio 写
 #   .configured=4 → KEEP=1 → 5G 留在上游 OpenWrt/ch36/disabled=1。
-#   改成按【5G 是否已达出厂值】判定，不是就重放（接受 20 或 28 dBm）。
+# R110：改成按【5G 是否已达 user.cfg 期望值】判定。主端手动改固定信道、
+#   客户端扫码跟随主端信道后，user.cfg 与 UCI 一致就不再重放 —— 用户改动才真正「保存住」。
+WANT_C=$(sed -n 's/^ch5g=//p' /etc/nwrt/user.cfg 2>/dev/null | head -n 1)
+WANT_H=$(sed -n 's/^htmode=//p' /etc/nwrt/user.cfg 2>/dev/null | head -n 1)
+[ -n "$WANT_C" ] || WANT_C=auto
+[ -n "$WANT_H" ] || WANT_H=HE160
 C=$(uci -q get wireless.radio1.channel 2>/dev/null)
 H=$(uci -q get wireless.radio1.htmode 2>/dev/null)
 T=$(uci -q get wireless.radio1.txpower 2>/dev/null)
 D=$(uci -q get wireless.radio1.disabled 2>/dev/null)
-if [ "$C" = 149 ] && [ "$H" = HE80 ] && [ "$D" = 0 ] \
+if [ "$C" = "$WANT_C" ] && [ "$H" = "$WANT_H" ] && [ "$D" = 0 ] \
    && { [ "$T" = 20 ] || [ "$T" = 28 ]; }; then
-  :   # 已是出厂值，不动
+  :   # 已与 user.cfg 一致（含用户手改的固定信道 / 扫码跟随值），不重放
 elif [ -x /usr/sbin/nwrt-apply-mode ]; then
-  nwrt_qlog nss-wifi "phy $DEVICENAME add：5G 非出厂值，重放本仓 WDS/AP 无线配置"
+  nwrt_qlog nss-wifi "phy $DEVICENAME add：5G 与 user.cfg 不一致（$C/$H → $WANT_C/$WANT_H），重放"
   rm -f /etc/nwrt/.configured /etc/nwrt/.wifi-hotplug-done 2>/dev/null || true
   /usr/sbin/nwrt-apply-mode >/dev/null 2>&1 || true
 fi

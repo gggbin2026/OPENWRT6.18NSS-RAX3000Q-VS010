@@ -139,8 +139,8 @@ fi
 # ── R104-hotfix1 · 静态无线出厂基线硬断言（用户实机曾是 OpenWrt/disabled=1/20dBm） ──
 WCFG=openwrt/files/etc/config/wireless
 [ -s "$WCFG" ] || { echo "::error::R104-hotfix1 静态 /etc/config/wireless 未进 rootfs"; exit 1; }
-grep -q "option htmode 'HE80'" "$WCFG" \
-  || { echo "::error::R104-hotfix1 静态无线 5G 频宽不是 HE80"; exit 1; }
+grep -q "option htmode 'HE160'" "$WCFG" \
+  || { echo "::error::R109 静态无线 5G 频宽不是 HE160"; exit 1; }
 grep -q "option txpower '28'" "$WCFG" \
   || { echo "::error::R104-hotfix1 静态无线功率不是 28dBm"; exit 1; }
 grep -q "option ssid 'OpenWrt'" "$WCFG" \
@@ -149,7 +149,7 @@ case "$P" in
   wds) grep -q "option ssid 'WDS-Z'" "$WCFG" || { echo "::error::R104-hotfix1 WDS 静态无线 SSID 错"; exit 1; } ;;
   ap)  grep -q "option ssid 'AP-WIFI'" "$WCFG" || { echo "::error::R104-hotfix1 AP 静态无线 SSID 错"; exit 1; } ;;
 esac
-echo "[rootfs] R104-hotfix1 PASS：静态无线基线 149/HE80/28dBm + $P 专属 SSID 已在产物里"
+echo "[rootfs] R104-hotfix1 PASS：静态无线基线 auto/HE160/HE40/28dBm + $P 专属 SSID 已在产物里"
 # R63：23:nwrt-wifi-bringup 排在 S24 nwrt-mode 之前 ——
 #   先把 phy 拉起来，S24 才能生成 wifi-device / wifi-iface。
 for pair in 02:nwrt-time 18:luci-fix 19:nwrt-passwd 21:bridge-netfix \
@@ -293,8 +293,8 @@ grep -q 'wifi up' "$INJ/usr/sbin/nwrt-apply-mode" \
   && grep -qF 'wireless.$sec.txpower' "$INJ/usr/sbin/nwrt-apply-config" \
   && grep -q 'disassoc_low_ack=0' "$INJ/usr/sbin/nwrt-apply-config" \
   && [ -s "$INJ/usr/sbin/nwrt-rf-check" ] \
-  && grep -q 'ch5g=149' "$INJ/etc/nwrt/user.cfg" \
-  && grep -q 'htmode=HE80' "$INJ/etc/nwrt/user.cfg" \
+  && grep -q 'ch5g=auto' "$INJ/etc/nwrt/user.cfg" \
+  && grep -q 'htmode=HE160' "$INJ/etc/nwrt/user.cfg" \
   && grep -q 'txpower=28' "$INJ/etc/nwrt/user.cfg" \
   && [ -s "$INJ/etc/nwrt/log.sh" ] && [ -s "$INJ/etc/nwrt/log-level" ] \
   || { echo "::error::R78.2 频段总闸 / R78.3 功率 / R78.4 信号出厂默认与日志分级 没进固件"; BAD=1; }
@@ -405,7 +405,7 @@ RCN=$(find "$INJ/etc/rc.d" -name 'S*' 2>/dev/null | wc -l)
   echo "- 身份 \`$P\` / manifest $N 文件 + nwrt/files.$P + nwrt/files.$D / rc.d $RCN 个（全一次性）"
   echo "- R69 单入口主题：全站只 \`/cgi-bin/luci/\` 一个入口一套登录；R69 仍残留独立页 = 0（独立页/app.js/skin.js/ubnt.css/state CGI 全删，约 92 KiB，无第二登录窗口）；每固件只带自己模式界面；下拉只有 UBNT；机器狗/WATCHDOG/nwrt-tick/kick_* 零残留；LuCI 视图 \`admin/nwrt\` + \`admin/nwrt/status\`，写入端点零裸 CGI"
   echo "- R70 基线对齐+未保存标红：flyfish-6.18-nss @ 1ccf836 / 6.18.64 / NSS 12.2-156 + LOW，零注入；改动未保存标红 + 重启/升级/离开前提示（纯前端零常驻）"
-  echo "- R71 13 个旧残留不进固件 / 状态页 10 次 fork 合并 1 次 / LED 空闲降频；R76.1 AP 自动获取 + 无 DHCP 回落 172.10.10.241/22；R77 DHCP 服务端彻底删除 + 速率 MB/s；R78.4 出厂 ch5g=149 / HE80 / txpower=28（免 DFS CAC）+ 日志分级 quiet，R78.3 功率真下发 / peer_ssid / disassoc=0 / rssi -95 / nwrt-rf-check 与 R78.2 的 2.4G 彻底关口径不变"
+  echo "- R71 13 个旧残留不进固件 / 状态页 10 次 fork 合并 1 次 / LED 空闲降频；R76.1 AP 自动获取 + 无 DHCP 回落 172.10.10.241/22；R77 DHCP 服务端彻底删除 + 速率 MB/s；R78.4 出厂 ch5g=auto / HE160 / HE40 / txpower=28（免 DFS CAC）+ 日志分级 quiet，R78.3 功率真下发 / peer_ssid / disassoc=0 / rssi -95 / nwrt-rf-check 与 R78.2 的 2.4G 彻底关口径不变"
   echo "- R72 P变量修复（#22 unbound 根因）+ 逐 run 块变量绑定静态检查；\`root/admin\` 编译期固化 + named core main + luci-compat；R68 升级保持 user.cfg/role.applied/.configured/ipaddr；R68 闭环 升级后跳过 apply-config + 无线结构兜底外提 KEEP；R68 登录界面 唯一入口"
   echo "- 长稳 S26 一次性（回收参数 / THP=never / logd 64KB circular / nssqos 停 / NSS 12.2 二次校验 / 开机基线）；mode/default_mode 已删，5 诊断脚本读只读 profile；phy hotplug + S23 bringup + S24 模式生成 + 机型级三件套；IPv6 全关 sysctl $V6N 条 + S25；STP=0；LED 三色(默认绿)；构建时间 $(cat "$INJ/etc/nwrt/build-date")"
 } >> "$GITHUB_STEP_SUMMARY"

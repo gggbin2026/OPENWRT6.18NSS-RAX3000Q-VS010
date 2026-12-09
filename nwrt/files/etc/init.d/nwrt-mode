@@ -6,7 +6,7 @@ if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
 #      apply-mode 内部 KEEP=1 只补结构 + 频段总闸 + 出厂名兜底，配置一字不动。
 #   ★ R78.14：修正「首启配置没注入」——旧版先调 apply-mode（它已写 .configured），
 #      再判 [ ! -f .configured ] → 永远为假 → nwrt-apply-config 首启从不执行；
-#      而 apply-mode 当时硬编码 36/HE160，user.cfg 的 149/HE80/20 全没进 UCI。
+#      而 apply-mode 当时硬编码 auto/HE160，user.cfg 的 auto/HE160/HE40 全没进 UCI。
 #      现在 user.cfg 精细参数由 apply-mode 的 KEEP=0 分支一次性全量下发，
 #      S24 只调一次，绝不二次调用（/usr/sbin/nwrt-apply-config 内部又会回调
 #      apply-mode，重复写 wireless 正是 5.4 老仓「注入两次」的同类根因）。

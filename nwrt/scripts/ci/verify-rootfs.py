@@ -63,7 +63,7 @@ t('etc/init.d/luci-fix', '/rom/www/luci-static/ubnt')
 f('etc/init.d/nwrt-entry-guard')
 # ── ④ 静态无线出厂基线（不再靠开机动作层生成）──
 f('etc/config/wireless')
-for s in ("option htmode 'HE80'", "option txpower '28'", "option channel '149'",
+for s in ("option htmode 'HE160'", "option txpower '28'", "option channel 'auto'",
           "option band '5g'", "option band '2g'", "option country 'CN'"):
     t('etc/config/wireless', s)
 no('etc/config/wireless', "option ssid 'OpenWrt'")
@@ -77,7 +77,7 @@ else:
     # WDS 的 2.4G iface 保留 AP-WIFI 作占位但 disabled=1，不能按 SSID 字面禁
     t('etc/config/wireless', "option disabled '1'")
 # ── ⑤ user.cfg 出厂值 ──
-for s in ('txpower=28','ch5g=149','htmode=HE80','ht24=HE40','ch24g=1','wmm=1'):
+for s in ('txpower=28','ch5g=auto','htmode=HE160','ht24=HE40','ch24g=auto','wmm=1'):
     t('etc/nwrt/user.cfg', s)
 if P=='ap':
     t('etc/nwrt/user.cfg','lan_proto=dhcp'); t('etc/nwrt/user.cfg','ssid5=AP-WIFI')

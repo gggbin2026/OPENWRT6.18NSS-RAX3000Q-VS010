@@ -39,6 +39,8 @@ feed_css(){
            /www/luci-static/ubnt/login.css \
            /www/luci-static/bootstrap/cascade.css \
            /www/luci-static/bootstrap/main.css \
+           /www/luci-static/bootstrap-light/cascade.css \
+           /www/luci-static/bootstrap-dark/cascade.css \
            /www/luci-static/aurora/main.css \
            /www/luci-static/aurora/login.css ; do
     [ -f "$c" ] || continue
@@ -47,15 +49,60 @@ feed_css(){
   done
 }
 
+# R109 · UBNT 主题修复（对齐 5.4 老仓 OPNWRT5.4-WDS-AP-RAX3000Q-VS010）
+#   5.4 能进后台、UBNT 皮不丢的原因（实拉老仓逐文件核对）：
+#     · 编译期把整套 view/themes/vs010-ubnt/ + /luci-static/vs010-ubnt/ 复制好，
+#       主题【自带 header.htm】，mediaurlbase 一指就命中，不遍历别的主题。
+#     · vs010-luci-fix 只做 uci 设置 / 清缓存 / 关 HTTPS 重定向，绝不 sed 改任何模板。
+#     · sysauth.htm 是纯 HTML 零模板标签，避开模板变量缺失导致的 500。
+#   6.18 是 ucode LuCI，主题模板是受保护的 *.ut。旧逻辑用 sed 往
+#     /usr/share/ucode/luci/template/themes/*/header.ut 注入 <link>/<script>
+#     → 模板结构损坏 → "Unable to render any theme header template"。
+#   现在：① 从 /rom 原样恢复被旧固件改坏的模板（overlay 遮蔽也修）
+#         ② 原样复制整套到 themes/ubnt/（UBNT 主题自带 header）
+#         ③ *.ut 一律不注入，只对 Lua *.htm 生效
+#         ④ 缺证书关 HTTPS 重定向 + resourcebase 兜底（5.4 同款）
+#         ⑤ 清 ucode 模板编译缓存
+restore_ucode_templates_99(){
+  TD=/usr/share/ucode/luci/template/themes
+  [ -d "/rom$TD" ] || return 0
+  for d in "/rom$TD"/*; do
+    [ -d "$d" ] || continue
+    t=${d##*/}
+    for f in "$d"/*.ut; do
+      [ -f "$f" ] || continue
+      b=${f##*/}
+      mkdir -p "$TD/$t" 2>/dev/null || true
+      cp -f "$f" "$TD/$t/$b" 2>/dev/null || true
+    done
+  done
+}
+ensure_ubnt_theme_99(){
+  TD=/usr/share/ucode/luci/template/themes
+  [ -f "$TD/ubnt/header.ut" ] && return 0
+  for d in "/rom$TD"/* "$TD"/*; do
+    [ -f "$d/header.ut" ] || continue
+    mkdir -p "$TD/ubnt" 2>/dev/null || true
+    cp -a "$d"/. "$TD/ubnt/" 2>/dev/null || true
+    nwrt_qlog entry-guard "R109 UBNT 主题自带 header（源 ${d##*/}，模板原样复制不改内容）"
+    return 0
+  done
+  return 0
+}
+
 feed_24h(){
+  # R109 · NO_UCODE_TEMPLATE_INJECT：排除 *.ut（ucode 主题模板），只注入 Lua *.htm
   grep -rl '</head>' /usr/lib/lua /usr/share/ucode /usr/lib/ucode \
-      2>/dev/null | grep -Ei 'sysauth|header|footer' | while IFS= read -r t; do
+      2>/dev/null | grep -Ei 'sysauth|header|footer' | grep -v '\.ut$' | while IFS= read -r t; do
     grep -q 'r97-24h' "$t" && continue
     sed -i 's|</head>|<script>/* r97-24h */(function(){function c(t){return t.replace(/(\d{1,2}):(\d{2}):(\d{2})\s*([AaPp])\.?[Mm]\.?/g,function(m,h,mi,s,a){h=+h;if(/p/i.test(a)\&\&h<12)h+=12;if(/a/i.test(a)\&\&h===12)h=0;return (h<10?"0":"")+h+":"+mi+":"+s;});}function w(n){if(n.nodeType===3){var v=n.nodeValue,r=c(v);if(r!==v)n.nodeValue=r;return;}if(n.childNodes)for(var i=0;i<n.childNodes.length;i++)w(n.childNodes[i]);}function go(){w(document.body);}if(document.readyState!=="loading")go();else document.addEventListener("DOMContentLoaded",go);if(window.MutationObserver)new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true,characterData:true});})();</script></head>|' "$t" 2>/dev/null || true
   done
 }
 
 start(){
+  # R109 · S99 最后兜底：恢复被改坏的 ucode 模板 + UBNT 主题自带 header
+  restore_ucode_templates_99
+  ensure_ubnt_theme_99
   # ① IP 直达 —— 三层里最后一层，硬写
   restore /rom/www/index.html /www/index.html
   restore "$ROM_DARK" "$DARK"

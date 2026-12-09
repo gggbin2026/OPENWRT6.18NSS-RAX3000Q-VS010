@@ -17,7 +17,7 @@ local WHITELIST = {
 }
 local LIMITS = {
     role=function(v) return v=="master" or v=="client" end,
-    htmode=function(v) return v=="HE160" or v=="HE80" or v=="HE40" end,   -- 6.18 主线，拒绝 5.4 QSDK HT*
+    htmode=function(v) return v=="HE160" or v=="HE80" or v=="HE40" or v=="HE20" end,  -- R110 放宽 HE20（扫码跟随）
     ht24=function(v) return v=="HE40" or v=="HE20" end,
     ch5g=function(v) return v=="auto" or (tonumber(v) and tonumber(v)>=36 and tonumber(v)<=165) end,
     ch24g=function(v) return v=="auto" or (tonumber(v) and tonumber(v)>=1 and tonumber(v)<=13) end,

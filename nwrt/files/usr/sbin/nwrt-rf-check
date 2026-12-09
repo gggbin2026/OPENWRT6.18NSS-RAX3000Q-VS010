@@ -59,8 +59,8 @@ dmesg 2>/dev/null | grep -iE 'caldata|Caldata|board-2|BDF|qmi.*board' | tail -10
 echo
 
 echo "--- ⑥ 判读要点 ---"
-echo '  · Tx-Power 明显 < 20 dBm → BDF 的 CTL 表 / regulatory 限值压住了，换信道 149 或换板级 BDF 才动得了'
-echo '  · 5G 开机 60s 才出现 / 中途跳信道 → CN + ch36/HE160 的 DFS CAC，改 149 + HE80 可免'
+echo '  · Tx-Power 明显 < 20 dBm → BDF 的 CTL 表 / CN 法规限值压住了（HE160 段上限低于 149 段）'
+echo '  · 5G 开机 60s 才出现 / 中途跳信道 → CN + 自动信道 + HE160 落在 DFS 段做 CAC，属 R109 出厂口径'
 echo '  · 客户端 RSSI < -85 且反复掉线 → 看 rssi_reject_assoc_rssi / disassoc_low_ack（R78.3 已放宽/关踢）'
 echo '  · WDS 客户端无关联 → 核对 peer_ssid 是否等于主端 ssid5（R78.3 出厂已统一 WDS-Z）'
 echo '  · NSS 卸载流量不进 Linux 计数器，别拿 ip -s link / 端口流量判断信号好坏'

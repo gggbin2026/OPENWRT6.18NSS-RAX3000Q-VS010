@@ -40,8 +40,8 @@ ck "$([ "$(uci -q get luci.main.mediaurlbase 2>/dev/null)" = /luci-static/ubnt ]
 C5=$(uci -q get wireless.radio1.channel 2>/dev/null); H5=$(uci -q get wireless.radio1.htmode 2>/dev/null)
 T5=$(uci -q get wireless.radio1.txpower 2>/dev/null); D5=$(uci -q get wireless.radio1.disabled 2>/dev/null)
 S5=$(uci -q get wireless.default_radio1.ssid 2>/dev/null)
-ck "$([ "$C5" = 149 ] && [ "$H5" = HE80 ] && [ "$T5" = 28 ] && [ "$D5" = 0 ] && echo 1 || echo 0)" \
-   "5G=$C5/$H5/${T5}dBm disabled=$D5 ssid=$S5（应 149/HE80/28/0/WDS-Z|AP-WIFI）"
+ck "$([ "$C5" = auto ] && [ "$H5" = HE160 ] && [ "$T5" = 28 ] && [ "$D5" = 0 ] && echo 1 || echo 0)" \
+   "5G=$C5/$H5/${T5}dBm disabled=$D5 ssid=$S5（应 auto/HE160/28/0/WDS-Z|AP-WIFI）"
 D2=$(uci -q get wireless.radio0.disabled 2>/dev/null)
 case "$P" in wds) WANT=1 ;; *) WANT=0 ;; esac
 ck "$([ "$D2" = "$WANT" ] && echo 1 || echo 0)" "2.4G disabled=$D2（WDS 应 1 / AP 应 0）"
@@ -63,7 +63,7 @@ ck "$([ "$(uci -q get network.lan.delegate 2>/dev/null)" = 0 ] && [ "$(uci -q ge
 # [5.5] R103 · 静态无线基线（编译期烤进 squashfs，不靠开机动作层）
 WCFG=/etc/config/wireless
 ck "$([ -s "$WCFG" ] && echo 1 || echo 0)" "静态 /etc/config/wireless 在（编译期固化）"
-ck "$(grep -q "option htmode 'HE80'" $WCFG 2>/dev/null && grep -q "option txpower '28'" $WCFG 2>/dev/null && echo 1 || echo 0)" "出厂无线 149/HE80/28dBm 静态固化"
+ck "$(grep -q "option htmode 'HE160'" $WCFG 2>/dev/null && grep -q "option channel 'auto'" $WCFG 2>/dev/null && grep -q "option txpower '28'" $WCFG 2>/dev/null && echo 1 || echo 0)" "出厂无线 自动信道/HE160/HE40/28dBm 静态固化"
 ck "$(grep -q "option ssid 'OpenWrt'" $WCFG 2>/dev/null && echo 0 || echo 1)" "出厂 SSID 不再是 OpenWrt"
 LNK=$(ls -1 /etc/rc.d/S* 2>/dev/null | wc -l)
 ck "$([ "$LNK" -ge 14 ] && echo 1 || echo 0)" "rc.d 链接 $LNK 条（>=14 动作层才完整；R99 实机只有 8）"

@@ -100,8 +100,8 @@ seed618=rd('config/flyfish-6.18-nss.seed')
 ck('⑧ NSS 12.2-156 + LOW 红线（防长跑 OOM 杀 hostapd）',
    'CONFIG_NSS_FIRMWARE_VERSION_12_2=y' in seed618 and 'CONFIG_NSS_MEM_PROFILE_LOW=y' in seed618
    and 'CONFIG_NSS_FIRMWARE_VERSION_12_2=y' in src)
-ck('⑨ 出厂信号优先 149 / HE80 / 28（三份 user.cfg 一致）',
-   all(rd(f).count('ch5g=149')==1 and rd(f).count('htmode=HE80')==1 and rd(f).count('txpower=28')==1
+ck('⑨ 出厂 R109 自动信道 / HE160 / HE40 / 28（三份 user.cfg 一致）',
+   all(rd(f).count('ch5g=auto')==1 and rd(f).count('htmode=HE160')==1 and rd(f).count('ch24g=auto')==1 and rd(f).count('ht24=HE40')==1 and rd(f).count('txpower=28')==1
        for f in ['files/etc/nwrt/user.cfg','files.wds/etc/nwrt/user.cfg','files.ap/etc/nwrt/user.cfg']))
 inits=' '.join(p.read_text(errors='ignore') for p in (ROOT/'files/etc/init.d').glob('*') if p.is_file())
 ck('⑩ 零 procd 常驻（12 个 init.d 全一次性）',
@@ -136,7 +136,7 @@ ck('⑭ 注入唯一性回归 49 checks（防多个 br-lan / 漏注入）',
    _r.returncode==0, (_r.stdout+_r.stderr)[-300:])
 # ★ R78.14：配置注入链路【真跑】——mock uci/wifi + 真实 /bin/sh 跑 nwrt-apply-mode，
 #   8 场景（4 组合首启 / 升级保持 / 旧 overlay 污染名 / phy 晚到 / WDS 客户端）
-#   逐项回读 UCI 最终值，证明 user.cfg 的 149/HE80/20/WDS-Z 真的进了无线配置，
+#   逐项回读 UCI 最终值，证明 user.cfg 的 auto/HE160/HE40/WDS-Z 真的进了无线配置，
 #   且 .configured 只写一次。静态 grep 抓不到「首启根本没调 apply-config」这类时序 bug。
 _r2 = subprocess.run([sys.executable, str(ROOT/'scripts/verify-bootchain.py')],
                      capture_output=True, text=True)
@@ -337,8 +337,8 @@ for _p in ('wds', 'ap'):
            'usr/lib/lua/luci/view/admin_nwrt/setup.htm',
            'etc/nwrt/user.cfg', 'etc/nwrt/profile', 'etc/nwrt/product')))
     _u = (_d/'etc/nwrt/user.cfg').read_text(encoding='utf-8')
-    ck(f'㉖ files.{_p}/user.cfg 出厂 149/HE80/20 + 本模式 SSID',
-       all(k in _u for k in ('ch5g=149', 'htmode=HE80', 'txpower=28',
+    ck(f'㉖ files.{_p}/user.cfg 出厂 auto/HE160/HE40/28 + 本模式 SSID',
+       all(k in _u for k in ('ch5g=auto', 'htmode=HE160', 'ht24=HE40', 'txpower=28',
                              'WDS-Z' if _p == 'wds' else 'AP-WIFI')))
 for _d in ('vs010', 'rax3000q', 'mr3000d-ci'):
     ck(f'㉖ files.{_d} 有机型级 etc/config/system',
@@ -540,7 +540,11 @@ ck('㉙ S98 先清残留 + 找灯兜底 + 认色轮播 + combo 固定',
 ck('㉙ 首启 LED 接管提前到等 phy 之前（不再等 120s）',
    _fb.find('LED 接管') < _fb.find('等待双 phy') and 'LED 接管' in _fb)
 ck('㉙ S99 开机最后兜底 LED',
-   'nwrt-led-color start' in _s99 and 'LED最后兜底' in _s99)
+   'nwrt-led-color start' in _s99 and 'LED最后兜底' in _s99
+   and 'NO_UCODE_TEMPLATE_INJECT' in _s99
+   and 'NO_UCODE_TEMPLATE_INJECT' in rd('files/etc/init.d/luci-fix')
+   and "grep -v '\\.ut$'" in _s99
+   and "grep -v '\\.ut$'" in rd('files/etc/init.d/luci-fix'))
 ck('㉙ 验收命令带版本识别 + LED 实况 + cycle 指引',
    '固件版本识别' in _ec and 'LED 实况' in _ec and 'nwrt-led-set cycle' in _ec)
 
@@ -548,15 +552,18 @@ print()
 # ── ㉛ VS010-6.18-R104 · 静态无线 / 2.4G 频宽 / 黄绿交替 / 链接断言 ──
 _html = (ROOT/'files/www/index.html').read_text(encoding='utf-8')
 ck('㉛ 界面分 5G / 2.4G / 管理三组',
-   all(x in _html for x in ('grp-5g','grp-2g','grp-mgmt')))
+   all(x in _html for x in ('grp-5g','grp-2g','grp-mgmt'))
+   and 'btn-scan' in _html and 'pickWds' in _html and 'peer_bssid' in _html
+   and 'WANT_C' in rd('files/etc/hotplug.d/ieee80211/20-nss-wifi-netifd')
+   and 'nwScanBtn' in rd('files.wds/usr/lib/lua/luci/view/admin_nwrt/setup.htm'))
 ck('㉛ AP 界面有 2.4G 频宽 HE20/HE40',
    'id="f-ht24"' in _html and 'HE20' in _html and 'HE40' in _html)
 ck('㉛ 2.4G 标签乱码已修（无 倚频 / &#x5032;）',
    '倚频' not in _html and '&#x5032;' not in _html)
 _wap = (ROOT/'files.ap/etc/config/wireless').read_text(encoding='utf-8')
 _wwds = (ROOT/'files.wds/etc/config/wireless').read_text(encoding='utf-8')
-ck('㉛ 静态无线 AP 版 149/HE80/28 且 2.4G 开',
-   "option htmode 'HE80'" in _wap and "option txpower '28'" in _wap
+ck('㉛ 静态无线 AP 版 auto/HE160/HE40/28 且 2.4G 开',
+   "option htmode 'HE160'" in _wap and "option channel 'auto'" in _wap and "option txpower '28'" in _wap
    and "option htmode 'HE40'" in _wap and "option disabled '0'" in _wap)
 ck('㉛ 静态无线 WDS 版 2.4G 彻底关 + WDS-Z',
    "option ssid 'WDS-Z'" in _wwds and "option disabled '1'" in _wwds)

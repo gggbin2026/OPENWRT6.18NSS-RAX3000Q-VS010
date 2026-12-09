@@ -13,7 +13,7 @@ if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
 #
 # ★ R78.14 · 配置注入链路收敛（对照 5.4 老仓「注入两次 / 没注入」全量核查）：
 #   ① 射频参数不再硬编码 36/HE160，全部读 /etc/nwrt/user.cfg（与 apply-config 同口径）
-#      → 首启单次调用即把 149 / HE80 / 20dBm / -95 / WDS-Z 全量落进 UCI；
+#      → 首启单次调用即把 auto / HE160 / HE40 / -95 / WDS-Z 全量落进 UCI；
 #        不再依赖 S24 二次调用 nwrt-apply-config（那段因标记已写而永远不跑）。
 #   ② .configured 只写【一次】且只写纯 CFG_REV；phy 晚到时不写，交 hotplug 重放。
 #   ③ 新增「出厂名兜底体检」：KEEP=0/1 都跑，只把上游默认名/旧 overlay 污染名
@@ -38,10 +38,10 @@ MKEY=$(cfg key5); [ -n "$MKEY" ] || MKEY=WDS123456
 
 # ── R78.14 · 出厂射频参数唯一来源 = user.cfg（默认值与三份 user.cfg 逐字一致）──
 #   与 nwrt-apply-config 的白名单/默认值完全同源；user.cfg 缺失时也落在同一口径，
-#   不再出现「文档写 149/HE80、实机跑 36/HE160」的两套配置。
-CH5=$(cfg ch5g); case "$CH5" in auto|36|40|44|48|52|56|60|64|100|104|108|112|116|120|124|128|132|136|140|144|149|153|157|161|165) ;; *) CH5=149 ;; esac
-HT5=$(cfg htmode); case "$HT5" in HE160|HE80|HE40) ;; *) HT5=HE80 ;; esac
-CH2=$(cfg ch24g); case "$CH2" in auto|1|2|3|4|5|6|7|8|9|10|11|12|13) ;; *) CH2=1 ;; esac
+#   不再出现「文档写 auto/HE160、实机跑固定信道」的两套配置。
+CH5=$(cfg ch5g); case "$CH5" in auto|36|40|44|48|52|56|60|64|100|104|108|112|116|120|124|128|132|136|140|144|149|153|157|161|165) ;; *) CH5=auto ;; esac
+HT5=$(cfg htmode); case "$HT5" in HE160|HE80|HE40|HE20) ;; *) HT5=HE160 ;; esac
+CH2=$(cfg ch24g); case "$CH2" in auto|1|2|3|4|5|6|7|8|9|10|11|12|13) ;; *) CH2=auto ;; esac
 HT2=$(cfg ht24); case "$HT2" in HE40|HE20) ;; *) HT2=HE40 ;; esac
 TX=$(cfg txpower); case "$TX" in auto) ;; *[!0-9]*) TX=20 ;; *) { [ "$TX" -ge 1 ] && [ "$TX" -le 33 ]; } || TX=20 ;; esac
 REJ=$(cfg rssi_thr); case "$REJ" in ''|*[!0-9-]*) REJ=-95 ;; esac

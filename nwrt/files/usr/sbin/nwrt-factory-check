@@ -56,8 +56,8 @@ RN=$(uci -q show wireless 2>/dev/null | grep -c '^wireless\.radio[01]=' || true)
 C=$(uci -q get wireless.radio1.channel 2>/dev/null)
 H=$(uci -q get wireless.radio1.htmode 2>/dev/null)
 T=$(uci -q get wireless.radio1.txpower 2>/dev/null)
-{ [ "$T" = 20 ] || [ "$T" = 28 ]; } && [ "$C" = 149 ] && [ "$H" = HE80 ] && ok "5G=149 / HE80 / ${T}dBm（免 DFS CAC）" \
-  || bad "5G 实际 ch=$C htmode=$H txpower=$T（应 149/HE80/20 或 28）"
+{ [ "$T" = 20 ] || [ "$T" = 28 ]; } && [ "$C" = auto ] && [ "$H" = HE160 ] && ok "5G=自动信道 / HE160 / ${T}dBm" \
+  || bad "5G 实际 ch=$C htmode=$H txpower=$T（应 auto/HE160/20 或 28）"
 [ "$(uci -q get wireless.radio1.disabled 2>/dev/null)" = 0 ] && ok "5G 未被禁用" || bad "5G 仍 disabled=1"
 [ -f /etc/nwrt/boot-report ] && ok "boot-report 在" || bad "boot-report 不在（S24 没跑）"
 # R98：AP 是 lan_proto=dhcp，UCI 里 ipaddr 永远空 → 必须验运行态地址

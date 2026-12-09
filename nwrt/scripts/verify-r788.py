@@ -33,7 +33,7 @@ def make_rootfs(base, prof):
             p.write_text('4\n')
         elif rel == 'etc/nwrt/user.cfg':
             # wds 与 ap 的出厂 SSID 都要在（两分支都会抓到）
-            p.write_text('\n'.join(['ch5g=149','htmode=HE80','txpower=20',
+            p.write_text('\n'.join(['ch5g=auto','htmode=HE160','txpower=20',
                                     'ssid5=WDS-Z','ssid2=AP-WIFI']))
         else:
             p.write_text('\n'.join(needles) if needles else 'ok')
