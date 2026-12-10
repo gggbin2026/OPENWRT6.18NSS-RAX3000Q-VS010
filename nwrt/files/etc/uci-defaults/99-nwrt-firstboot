@@ -96,34 +96,29 @@ if [ -x /etc/init.d/luci-fix ]; then
 fi
 echo "主题: mediaurlbase=$(uci -q get luci.main.mediaurlbase 2>/dev/null)" >> "$REPORT"
 
-# ④ R98：等 NSS 把双 phy 拉起来（AP 实机 89.2s），再补无线配置。
-#   原版首启只等 30s、且 radio 数 <2 就下发，恰好踩中晚到竞态。
-i=0
-while [ "$i" -lt 120 ]; do
-  NP=$(ls -1 /sys/class/ieee80211 2>/dev/null | wc -l)
-  [ "$NP" -ge 2 ] && break
-  sleep 1; i=$((i+1))
-done
-echo "等待双 phy: ${i}s / 数量 $(ls -1 /sys/class/ieee80211 2>/dev/null | wc -l)" >> "$REPORT"
-# R100：led disable + S98 接管已在【等 phy 之前】执行过（见上），此处不再重复。
+# ④ R113 · 首启彻底不等 phy（拆掉「刷完像死机」的 120 秒阻塞）
+#   本文件是 /etc/uci-defaults/，由 S10 boot 同步执行；而 ath11k 由
+#   S19 nss / S23 nwrt-wifi-bringup 加载，两者都排在 S10 之后。
+#   旧版这里有个 120 秒的硬等（等「双 phy」才放行）→ 必然白等满
+#   120s，串口停在 "kmodloader: done" 两分钟无输出，被误判「进不了系统」。
+#   干净首刷（overlay 全新、无 .firstboot-r89）才走完整分支，所以旧固件
+#   偶发、#17 必现；勾「保留配置」时走秒退分支反而没事，造成「越修越坏」错觉。
+#   R113：等待双 phy 整体移交 S23 nwrt-wifi-bringup（补加载 ath11k）
+#   + /etc/hotplug.d/ieee80211/20-nss-wifi-netifd（phy 晚到自动补配置）。
+#   本脚本只写一句报告立即放行 boot，绝不 sleep、绝不在这里调用
+#   nwrt-apply-mode boot（它内部也有等待，交给 S24 nwrt-mode 顺序执行）。
+echo "等待双 phy: R113 已移交 S23 nwrt-wifi-bringup + ieee80211 hotplug（uci-defaults 不阻塞 boot）" >> "$REPORT"
+# R100：led disable + S98 接管已在上面执行过，此处不重复。
 #   S97 nwrt-led 委托 S98，两者写同一组状态不冲突。
-# ④ 无线：先补 phy（幂等，已有 phy 立即返回），再看 wireless 是否为空
-if [ -x /etc/init.d/nwrt-wifi-bringup ]; then
-  /etc/init.d/nwrt-wifi-bringup start >/dev/null 2>&1 || true
-fi
 PHY=$(ls -1 /sys/class/ieee80211 2>/dev/null | wc -l)
-echo "phy 数: $PHY" >> "$REPORT"
-echo "ath11k 模块: $(find /lib/modules -type f \( -name 'ath11k.ko*' -o -name 'ath11k_ahb.ko*' \) 2>/dev/null | head -2 | tr '\n' ' ')" >> "$REPORT"
+echo "phy 数(此刻快照，允许为 0，后续由 S23 补): $PHY" >> "$REPORT"
 
 RN=$(uci -q show wireless 2>/dev/null | grep -c '^wireless\.radio[01]=' || true)
-if [ "$RN" -lt 2 ] && [ -x /usr/sbin/nwrt-apply-mode ]; then
-  # 只在结构确实缺失时下发一次；apply-mode 内部 .configured 会再挡一层
-  /usr/sbin/nwrt-apply-mode boot >/dev/null 2>&1 || true
-  echo "出厂配置: wireless 结构缺失($RN)，已由 apply-mode 一次性下发" >> "$REPORT"
+if [ "$RN" -lt 2 ]; then
+  echo "出厂配置: wireless 结构缺失($RN)，由 S24 nwrt-mode 的 nwrt-apply-mode boot 兜底" >> "$REPORT"
 else
   echo "出厂配置: wireless 已有 $RN 个 radio，跳过下发（升级保持）" >> "$REPORT"
 fi
-wifi up >/dev/null 2>&1 || true
 echo "5G 信道=$(uci -q get wireless.radio1.channel 2>/dev/null) 频宽=$(uci -q get wireless.radio1.htmode 2>/dev/null) 功率=$(uci -q get wireless.radio1.txpower 2>/dev/null)" >> "$REPORT"
 
 # ⑤ 开机自检回执（quiet 也可见）

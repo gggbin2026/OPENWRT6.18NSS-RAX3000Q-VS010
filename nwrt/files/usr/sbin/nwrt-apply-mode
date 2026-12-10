@@ -79,14 +79,13 @@ KEEP=0
 if [ "$KEEP" = 0 ]; then set_devname; fi
 nwrt_qlog nwrt-mode "R78 profile=$PROFILE cfg-rev=$CFG_REV applied='${APPLIED}' keep=$KEEP"
 
-# ★ R57/R63：上游 `nss` 服务（nss-dwmac-up）在 NSS core 起来后才加载 ath11k，
-#   S24 跑到这里时 /sys/class/ieee80211 可能还是空的 → wifi config 生成不了
-#   radio → 下面两个循环全空（上游 README 明确写过这个坑）。
-#   R98：AP 实机 NSS core 89.2s 才 booted，30s 窗口必然漏 phy。
-#   提到 120s 覆盖；一次性等待、跑完即退出，零常驻。
+# ★ R113：S23 nwrt-wifi-bringup 排在 S24 之前，ath11k 通常已被补加载，
+#   phy 此刻已在 → 循环立即 break，实际 0 秒。上限从 120s 收到 15s，
+#   只作极端晚到的防御；真正晚到由 ieee80211 hotplug 自动补配置，
+#   绝不让 S24 把开机再拖两分钟。一次性等待、跑完即退出，零常驻。
 if [ "$ACT" = boot ]; then
   i=0
-  while [ "$i" -lt 120 ]; do
+  while [ "$i" -lt 15 ]; do
     [ -n "$(ls -1 /sys/class/ieee80211 2>/dev/null)" ] && break
     sleep 1; i=$((i+1))
   done

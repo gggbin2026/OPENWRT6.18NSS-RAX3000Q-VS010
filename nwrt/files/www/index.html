@@ -142,7 +142,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
   <div class="grid">
     <div class="kpi"><div class="k">设备名</div><div class="v" id="k-host">—</div></div>
     <div class="kpi"><div class="k">运行时长</div><div class="v" id="k-up">—</div></div>
-    <div class="kpi"><div class="k">可用内存</div><div class="v" id="k-mem">—</div></div>
+    <div class="kpi"><div class="k">可用内存</div><div class="v" id="k-mem">—</div><small id="k-mem-note" style="display:block;margin-top:6px;opacity:.75;font-size:11px">—</small></div>
     <div class="kpi"><div class="k">NSS 固件</div><div class="v" id="k-nss">—</div></div>
     <div class="kpi"><div class="k">管理地址（br-lan）</div><div class="v" id="k-ip" style="font-size:16px">—</div></div>
     <div class="kpi"><div class="k">当前时间（24h）</div><div class="v" id="r97-clock" style="font-size:16px">--</div></div>
@@ -369,10 +369,9 @@ function render(){
     _kip.innerHTML=esc(D.lan_ip||'—')+' <small>'+esc(_src)+'</small>';
   }
   set('k-mem',D.memavail?human(num(D.memavail)*1024):'—');
-  $('k-mem').insertAdjacentHTML('afterend',
-    '<small style="display:block;margin-top:6px;opacity:.75;font-size:11px">'
-    +esc(D.mem_total||'256 MB')+' 总量 · 缓存 '+esc(D.mem_cached||'—')
-    +' · NSS/Q6 预留约 87MB</small>');
+  // R114：改成固定容器覆盖写，不再每次 6s tick 累加一行（治「日志自动增加」）
+  set('k-mem-note',(D.mem_total||'256 MB')+' 总量 · 缓存 '+(D.mem_cached||'—')
+    +' · NSS/Q6 预留约 87MB');
   set('k-nss',D.nssfw);
 
   // ── R111 · RF LINK / WDS 链路卡（复用现有 4s tick，零新增定时器）──
@@ -412,8 +411,13 @@ function render(){
   var ps='';
   if(D.ports){var arr=D.ports.split(';');
     for(var i=0;i<arr.length;i++){var kv=arr[i].split('=');if(kv.length<2)continue;
-      var c=kv[1]==='1';ps+='<div class="port"><b>'+esc(kv[0])+'</b>'+
-        (c?'<span class="tag t-ok">已连接</span>':'<span class="tag t-info">未连接</span>')+'</div>'}}
+      // R114：值格式 name=carrier:speed:duplex，已连接口补一行真实速率
+      var f=kv[1].split(':'), c=f[0]==='1', rate='';
+      if(c && f[1]){rate=(f[1]>=1000?(f[1]/1000)+'G':f[1]+'M')
+        +(f[2]==='full'?' / 全双工':f[2]==='half'?' / 半双工':'');}
+      ps+='<div class="port"><b>'+esc(kv[0])+'</b>'+
+        (c?'<span class="tag t-ok">已连接</span>':'<span class="tag t-info">未连接</span>')+
+        (rate?'<small style="display:block;margin-top:5px;opacity:.8">'+esc(rate)+'</small>':'')+'</div>'}}
   $('ports').innerHTML=ps||'—';
   $('ipmask').textContent=D.lan_mask||'255.255.252.0';
   $('topo').innerHTML = wds
@@ -497,8 +501,17 @@ function pickWds(a){
 }
 $('btn-scan').onclick=async function(){
   var tip=$('scan-tip'), out=$('scan-out');
-  tip.textContent='扫描中（约 2–5 秒，桥接可能短暂抖动）…'; out.innerHTML='';
+  tip.textContent='检查会话…'; out.innerHTML='';
   try{
+    // R114：/admin/* 受 LuCI sysauth 保护，未登录会被 302 到登录页 →
+    // JSON.parse 抛异常，旧版只显示「扫描失败」看着像按钮没反应。先 probe 给明确指引。
+    var pr=await fetch('/cgi-bin/luci/admin/nwrt/probe',{credentials:'same-origin',cache:'no-store'});
+    var pt=await pr.text();
+    if(pt.indexOf('"ok":1')<0){
+      tip.textContent='🔑 未登录 LuCI 会话：先点「🔑 登录 LuCI 会话」或右上角「高级设置」登录一次，再回来点搜索';
+      return;
+    }
+    tip.textContent='扫描中（约 2–5 秒，桥接可能短暂抖动）…';
     var r=await fetch('/cgi-bin/luci/admin/nwrt/scan',{credentials:'same-origin',cache:'no-store'});
     var o=JSON.parse(await r.text());
     if(!o.ok||!o.aps||!o.aps.length){tip.textContent=o.msg||'未搜到主端';return}

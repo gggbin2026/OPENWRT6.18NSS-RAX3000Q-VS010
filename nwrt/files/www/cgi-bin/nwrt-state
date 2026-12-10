@@ -47,7 +47,15 @@ for d in /sys/class/net/*; do
   case "$n" in lo|ifb*|gre*|sit*|dummy*|bond*|veth*|tunl*) continue ;; esac
   c=0; [ -r "$d/carrier" ] && read -r c < "$d/carrier" 2>/dev/null
   case "$c" in ''|*[!0-9]*) c=0 ;; esac
-  ports="$ports$n=$c;"
+  # R114 · 已连接口补真实速率/双工（br-lan / wan / 无线 VAP 无 speed，留空不伪造）
+  sp=''; du=''
+  if [ "$c" = 1 ]; then
+    [ -r "$d/speed" ]  && read -r sp < "$d/speed"  2>/dev/null
+    [ -r "$d/duplex" ] && read -r du < "$d/duplex" 2>/dev/null
+    case "$sp" in ''|*[!0-9]*|'-1') sp='' ;; esac
+    case "$du" in full|half) ;; *) du='' ;; esac
+  fi
+  ports="$ports$n=$c:$sp:$du;"
 done
 o ports "${ports%;}"
 
