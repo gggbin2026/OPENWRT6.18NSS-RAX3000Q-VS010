@@ -1,0 +1,83 @@
+#!/bin/sh
+# R111 · WDS / AP 无线链路只读采样（对齐 5.4 老仓 vs010-linkcard.js 字段）
+#   6.18 主线是 mac80211：iw station dump 直接给出 signal / signal avg /
+#   tx·rx bitrate / MCS / 频宽 / 重传 / inactive，比 5.4 QSDK 闭源栈更准。
+#   输出 key<TAB>value，供 /cgi-bin/nwrt-state 与概览页渲染。
+#   🔴 纯只读、零写入、零常驻；读不到一律留空，不伪造 RSSI / 速率 / 距离。
+#   🔴 估算距离只作相对参考（RSSI + 路径损耗模型），界面必须原样标注「非实测」。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+o(){ printf '%s\t%s\n' "$1" "$2"; }
+
+# ① 找 5G 接口：客户端 STA 口优先，其次 AP 口，再退 wlan1
+IF=''
+for i in /sys/class/net/phy1-sta0 /sys/class/net/phy1-ap0 /sys/class/net/wlan1 \
+         /sys/class/net/phy0-ap0 /sys/class/net/wlan0; do
+  [ -e "$i" ] && { IF=${i##*/}; break; }
+done
+o link_iface "$IF"
+[ -n "$IF" ] || { o link_assoc '0'; o link_note '无无线接口（phy 未起来）'; exit 0; }
+
+# ② station dump（一次 iw 调用，awk 一次解析，零临时文件）
+RAW=$(iw dev "$IF" station dump 2>/dev/null)
+if [ -z "$RAW" ]; then
+  RAW=$(iwinfo "$IF" assoclist 2>/dev/null)
+fi
+[ -n "$RAW" ] || { o link_assoc '0'; o link_note '未关联 / station dump 无输出'; exit 0; }
+
+printf '%s\n' "$RAW" | awk '
+function emit(){
+  if(mac=="") return
+  rssi+=0; avg+=0; noise+=0; txp+=0; retr+=0; fail+=0
+  snr = (noise!=0 && rssi!=0) ? rssi-noise : ""
+  rp  = (txp>0) ? sprintf("%.1f", 100*retr/txp) : ""
+  printf "link_assoc\t1\n"
+  printf "link_mac\t%s\n", mac
+  printf "link_rssi\t%s\n", (rssi!=0?rssi:"")
+  printf "link_avg\t%s\n", (avg!=0?avg:"")
+  printf "link_noise\t%s\n", (noise!=0?noise:"")
+  printf "link_snr\t%s\n", snr
+  printf "link_tx\t%s\n", txmbps
+  printf "link_rx\t%s\n", rxmbps
+  printf "link_tx_bitrate\t%s\n", txb
+  printf "link_rx_bitrate\t%s\n", rxb
+  printf "link_mcs\t%s\n", mcs
+  printf "link_width\t%s\n", width
+  printf "link_retry_pct\t%s\n", rp
+  printf "link_retries\t%s\n", (retr!=0?retr:"0")
+  printf "link_failed\t%s\n", (fail!=0?fail:"0")
+  printf "link_inactive\t%s\n", inactive
+}
+/^Station /{ emit(); mac=$2; rssi=0;avg=0;noise=0;txp=0;retr=0;fail=0;
+             txmbps="";rxmbps="";txb="";rxb="";mcs="";width="";inactive=""; next }
+/^[[:space:]]*signal avg:/{ avg=$3; next }
+/^[[:space:]]*signal:/{ rssi=$2; next }
+/^[[:space:]]*noise:/{ noise=$2; next }
+/^[[:space:]]*tx bitrate:/{
+  txb=""; for(i=3;i<=NF;i++) txb=txb (i>3?" ":"") $i
+  txmbps=$3+0; if(txb ~ /HE-MCS/) mcs="HE-MCS "$0; if(txb ~ /[0-9]+MHz/) { w=txb; sub(/.*[ ]/,"",w) }
+  next }
+/^[[:space:]]*rx bitrate:/{
+  rxb=""; for(i=3;i<=NF;i++) rxb=rxb (i>3?" ":"") $i
+  rxmbps=$3+0; next }
+/^[[:space:]]*tx packets:/{ txp=$3+0; next }
+/^[[:space:]]*tx retries:/{ retr=$3+0; next }
+/^[[:space:]]*tx failed:/{ fail=$3+0; next }
+/^[[:space:]]*inactive time:/{ inactive=$3; next }
+# iwinfo assoclist 兜底格式（-52 dBm / 2402 MBit/s）
+/SRVMAC|dBm|MBit\/s|Mbit\/s/{
+  if($0 ~ /^[[:xdigit:]:]+[[:space:]]+-?[0-9]+[[:space:]]+dBm/){
+    emit(); mac=$1; rssi=$2; next }
+}
+END{ emit() }
+' | while IFS="$(printf '\t')" read -r k v; do [ -n "$k" ] && o "$k" "$v"; done
+
+# ③ 对端 IP：从 br-lan 邻居表按 MAC 查（只读，零守护）
+MAC=$(printf '%s\n' "$RAW" | awk '/^Station /{print $2; exit}')
+if [ -n "$MAC" ]; then
+  PIP=$(ip neigh show dev br-lan 2>/dev/null | grep -i "$MAC" | awk '{print $1; exit}')
+  o link_peer_ip "$PIP"
+else
+  o link_peer_ip ''
+fi
+o link_role "$(cat /etc/nwrt/profile 2>/dev/null || echo '?')"
+o link_note 'RSSI/SNR/速率来自 iw station dump 实测；估算距离非实测，仅供相对比较'

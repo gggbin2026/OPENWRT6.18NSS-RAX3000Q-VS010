@@ -153,5 +153,35 @@
     <p class="nw-ovnote">判速看 <code>eth0/eth1</code> 与 NSS debugfs，不看 <code>br-lan</code>（卸载流量不进 Linux 网桥）。构建时间 <b><%=e(g("build"))%></b>。</p>
   </div>
 </div>
+<!-- R111 · 5.4 老仓同款 WDS 桥接信号值（免登录只读端点，复用本页无定时器） -->
+<div class="nw-panel" id="nwRf" style="margin-top:14px">
+  <h3>📡 无线链路 · RF LINK <span id="rfPill" class="nw-tag">读取中</span></h3>
+  <div class="nw-grid" id="rfGrid" style="font-size:12.5px;line-height:1.9;color:#c8d8ee">读取中…</div>
+  <p class="nw-note" id="rfNote">—</p>
+</div>
+<script>
+(function(){
+  function es(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function row(k,v){return '<div><span style="color:#8fa3bd">'+es(k)+'</span> · <b>'+es(v||'—')+'</b></div>';}
+  fetch('/cgi-bin/nwrt-state?light=1',{cache:'no-store'}).then(function(r){return r.text()})
+    .then(function(t){
+      var D={}; t.split(/\r?\n/).forEach(function(l){
+        var p=l.split('\t'); if(p.length>=2) D[p[0]]=p.slice(1).join('\t'); });
+      var as=D.link_assoc==='1';
+      var pill=document.getElementById('rfPill');
+      pill.textContent=as?'已关联 · 有信号':'未关联';
+      document.getElementById('rfGrid').innerHTML=
+        row('信号 RSSI / 均值',(D.link_rssi?D.link_rssi+' dBm':'—')+' / '+(D.link_avg?D.link_avg+' dBm':'—'))+
+        row('SNR / 噪声',(D.link_snr?D.link_snr+' dB':'—')+' / '+(D.link_noise?D.link_noise+' dBm':'—'))+
+        row('TX / RX 协商速率',(D.link_tx?D.link_tx+' Mbps':'—')+' / '+(D.link_rx?D.link_rx+' Mbps':'—'))+
+        row('频宽 / MCS',(D.link_width||'—')+' / '+(D.link_tx_bitrate||D.link_mcs||'—'))+
+        row('重传率 / 失败',(D.link_retry_pct?D.link_retry_pct+'%':'—')+' / '+(D.link_failed||'—'))+
+        row('对端 MAC / IP',(D.link_mac||'—')+' / '+(D.link_peer_ip||'—'))+
+        row('内存 可用 / 总量 / 缓存',(D.mem_avail_mb||'—')+' / '+(D.mem_total||'—')+' / '+(D.mem_cached||'—'));
+      document.getElementById('rfNote').textContent=D.link_note||'—';
+    }).catch(function(e){document.getElementById('rfGrid').textContent='读取失败：'+e;});
+})();
+</script>
 <script src="/luci-static/ubnt/nwrt-traffic.js"></script>
 <%+footer%>

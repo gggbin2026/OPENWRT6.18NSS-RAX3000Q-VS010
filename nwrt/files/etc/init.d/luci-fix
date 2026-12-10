@@ -28,6 +28,10 @@ USE_PROCD=0
 restore_ucode_templates(){
   TD=/usr/share/ucode/luci/template/themes
   [ -d "/rom$TD" ] || return 0
+  # R111：旧 overlay 里被改坏的 ubnt/ 也要删掉，随后由 ensure_* 从 /rom 重建
+  if [ -d "$TD/ubnt" ] && grep -rq 'r96-dark.css\|nwrt-24h' "$TD/ubnt" 2>/dev/null; then
+    rm -rf "$TD/ubnt" 2>/dev/null || true
+  fi
   for d in "/rom$TD"/*; do
     [ -d "$d" ] || continue
     t=${d##*/}
@@ -41,7 +45,13 @@ restore_ucode_templates(){
 }
 ensure_ubnt_theme(){
   TD=/usr/share/ucode/luci/template/themes
-  [ -f "$TD/ubnt/header.ut" ] && return 0
+  # R111：不能只看 header.ut 存在 —— 旧 overlay 里被 sed 注入过的 ubnt/header.ut
+  #   会短路返回，模板仍坏、后台仍报 Invalid count。必须校验「干净」再放行。
+  UH="$TD/ubnt/header.ut"
+  if [ -f "$UH" ] && ! grep -q 'r96-dark.css\|nwrt-24h\|</head><link' "$UH" 2>/dev/null; then
+    return 0
+  fi
+  [ -f "$UH" ] && rm -rf "$TD/ubnt" 2>/dev/null || true
   for d in "/rom$TD"/* "$TD"/*; do
     [ -f "$d/header.ut" ] || continue
     mkdir -p "$TD/ubnt" 2>/dev/null || true
@@ -73,11 +83,13 @@ start() {
   theme=ubnt
   # R78 · overlay 遮蔽兜底：旧配置分区里若把 UBNT 皮肤 whiteout 掉，
   #   squashfs 本体（/rom）仍在 → 拷回来，登录页就不会回落到原生 OpenWrt 白底。
-  if [ ! -f /www/luci-static/ubnt/cascade.css ] && [ -f /rom/www/luci-static/ubnt/cascade.css ]; then
+  # R112 · overlay 遮蔽兜底：恢复本仓全部 UBNT 自定义静态资源
+  if [ -d /rom/www/luci-static/ubnt ]; then
     mkdir -p /www/luci-static/ubnt 2>/dev/null || true
-    cp /rom/www/luci-static/ubnt/cascade.css /www/luci-static/ubnt/cascade.css 2>/dev/null || true
-    [ -f /rom/www/luci-static/ubnt/nwrt-traffic.js ] && cp /rom/www/luci-static/ubnt/nwrt-traffic.js /www/luci-static/ubnt/ 2>/dev/null || true
-    nwrt_qlog luci-fix "R78 从 /rom 恢复 UBNT 主题资源（overlay 遮蔽修复）"
+    for f in cascade.css main.css login.css nwrt-traffic.js r96-dark.css ubnt-dark.css; do
+      [ -s "/www/luci-static/ubnt/$f" ] || cp -f "/rom/www/luci-static/ubnt/$f" "/www/luci-static/ubnt/$f" 2>/dev/null || true
+    done
+    nwrt_qlog luci-fix "R112 从 /rom 恢复 UBNT 主题资源（overlay 遮蔽修复）"
   fi
   if [ ! -f /www/luci-static/ubnt/cascade.css ]; then
     theme=bootstrap
@@ -111,6 +123,10 @@ start() {
   # R109 · NO_UCODE_TEMPLATE_INJECT：先恢复模板、建 UBNT 独立主题，再只向 Lua *.htm 注入
   restore_ucode_templates
   ensure_ubnt_theme
+  # R112 · 把 /luci-static/ubnt 补成「完整静态底资源 + 干净 ucode 模板 + UBNT 深色皮」
+  #   旧版只有 6 个覆盖层文件，缺 mobile.css / logo.svg / logo_48.png → 能进后台但错乱。
+  #   靠 .r112-base 标记短路，一次性 cp，零常驻、零轮询、不增内存。
+  [ -x /usr/sbin/nwrt-theme-fix ] && /usr/sbin/nwrt-theme-fix >/dev/null 2>&1 || true
   if [ -f /www/luci-static/ubnt/r96-dark.css ]; then
     for t in $(grep -rl '</head>' /usr/lib/lua /usr/share/ucode \
                /usr/lib/ucode 2>/dev/null | grep -Ei 'sysauth|header' | grep -v '\.ut$'); do

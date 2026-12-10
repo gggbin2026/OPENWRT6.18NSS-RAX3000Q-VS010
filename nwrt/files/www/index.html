@@ -158,6 +158,25 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
         <div class="row"><span class="l">加密</span><span class="r" id="r1-enc">—</span></div>
         <div class="row"><span class="l">状态</span><span class="r" id="r1-st">—</span></div>
       </div>
+      <!-- R111 · 5.4 老仓 vs010-linkcard.js 同款 RF LINK 卡 -->
+      <div class="card" id="card-rf">
+        <h2>📡 无线链路 · RF LINK <span class="tag t-info" id="rf-pill">读取中</span></h2>
+        <div class="row"><span class="l">信号 RSSI / 均值</span><span class="r" id="rf-rssi">—</span></div>
+        <div class="row"><span class="l">SNR / 噪声</span><span class="r" id="rf-snr">—</span></div>
+        <div class="row"><span class="l">TX / RX 协商速率</span><span class="r" id="rf-rate">—</span></div>
+        <div class="row"><span class="l">频宽 / MCS</span><span class="r" id="rf-mcs">—</span></div>
+        <div class="row"><span class="l">重传率 / 失败</span><span class="r" id="rf-retry">—</span></div>
+        <div class="row"><span class="l">对端 MAC / 空闲</span><span class="r" id="rf-peer">—</span></div>
+        <div class="hint" id="rf-note">—</div>
+      </div>
+      <div class="card" id="card-wds">
+        <h2>🔗 5G WDS 链路 <span class="tag t-info" id="wds-pill">读取中</span></h2>
+        <div class="row"><span class="l">关联状态 / 角色</span><span class="r" id="wds-assoc">—</span></div>
+        <div class="row"><span class="l">对端 MAC</span><span class="r" id="wds-mac">—</span></div>
+        <div class="row"><span class="l">对端 IP（邻居表）</span><span class="r" id="wds-ip">—</span></div>
+        <div class="row"><span class="l">采样接口</span><span class="r" id="wds-if">—</span></div>
+        <div class="hint">4addr 是否真正建立，以 <b>iw dev</b> / <b>logread | grep wds</b> 实机为准；本卡只呈现实测链路值，不伪造。</div>
+      </div>
       <div class="card">
         <h2>📶 2.4G 射频</h2>
         <div class="row"><span class="l">SSID</span><span class="r" id="r0-ssid">—</span></div>
@@ -349,7 +368,31 @@ function render(){
     var _src=D.lan_ip_src==='fallback'?'回落':(D.lan_proto==='dhcp'?'DHCP':'静态');
     _kip.innerHTML=esc(D.lan_ip||'—')+' <small>'+esc(_src)+'</small>';
   }
-  set('k-mem',D.memavail?human(num(D.memavail)*1024):'—'); set('k-nss',D.nssfw);
+  set('k-mem',D.memavail?human(num(D.memavail)*1024):'—');
+  $('k-mem').insertAdjacentHTML('afterend',
+    '<small style="display:block;margin-top:6px;opacity:.75;font-size:11px">'
+    +esc(D.mem_total||'256 MB')+' 总量 · 缓存 '+esc(D.mem_cached||'—')
+    +' · NSS/Q6 预留约 87MB</small>');
+  set('k-nss',D.nssfw);
+
+  // ── R111 · RF LINK / WDS 链路卡（复用现有 4s tick，零新增定时器）──
+  var as=D.link_assoc==='1';
+  $('rf-pill').className='tag '+(as?'t-ok':'t-info');
+  $('rf-pill').textContent=as?'已关联 · 有信号':'未关联';
+  set('rf-rssi',(D.link_rssi?D.link_rssi+' dBm':'—')+' / '+(D.link_avg?D.link_avg+' dBm':'—'));
+  set('rf-snr',(D.link_snr?D.link_snr+' dB':'—')+' / '+(D.link_noise?D.link_noise+' dBm':'—'));
+  set('rf-rate',(D.link_tx?D.link_tx+' Mbps':'—')+' / '+(D.link_rx?D.link_rx+' Mbps':'—'));
+  set('rf-mcs',(D.link_width||'—')+' / '+(D.link_tx_bitrate||D.link_mcs||'—'));
+  set('rf-retry',(D.link_retry_pct?D.link_retry_pct+'%':'—')+' / '+(D.link_failed||'—'));
+  set('rf-peer',(D.link_mac||'—')+' / '+(D.link_inactive?D.link_inactive+' ms':'—'));
+  $('rf-note').textContent=D.link_note||'—';
+  $('wds-pill').className='tag '+(as?'t-ok':'t-info');
+  $('wds-pill').textContent=as?'已关联':'未关联';
+  $('wds-assoc').innerHTML=(as?'<span class="tag t-ok">已关联</span>':'<span class="tag t-info">未关联</span>')
+    +' / '+esc(D.link_role||'—');
+  set('wds-mac',D.link_mac); set('wds-ip',D.link_peer_ip||'—（邻居表未解析到）');
+  set('wds-if',D.link_iface);
+  $('card-wds').style.display=wds?'':'none';
 
   set('r1-ssid',D.r1_ssid); set('r1-mode',(D.r1_mode||'—')+(D.r1_wds==='1'?' + 4addr WDS':''));
   set('r1-ch',(D.r1_ch||'—')+' / '+(D.r1_ht||'—'));

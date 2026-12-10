@@ -37,6 +37,7 @@ feed_css(){
   for c in /www/luci-static/ubnt/cascade.css \
            /www/luci-static/ubnt/main.css \
            /www/luci-static/ubnt/login.css \
+           /www/luci-static/ubnt/mobile.css \
            /www/luci-static/bootstrap/cascade.css \
            /www/luci-static/bootstrap/main.css \
            /www/luci-static/bootstrap-light/cascade.css \
@@ -66,6 +67,10 @@ feed_css(){
 restore_ucode_templates_99(){
   TD=/usr/share/ucode/luci/template/themes
   [ -d "/rom$TD" ] || return 0
+  # R111：旧 overlay 里被改坏的 ubnt/ 也要删掉，随后由 ensure_* 从 /rom 重建
+  if [ -d "$TD/ubnt" ] && grep -rq 'r96-dark.css\|nwrt-24h' "$TD/ubnt" 2>/dev/null; then
+    rm -rf "$TD/ubnt" 2>/dev/null || true
+  fi
   for d in "/rom$TD"/*; do
     [ -d "$d" ] || continue
     t=${d##*/}
@@ -79,7 +84,13 @@ restore_ucode_templates_99(){
 }
 ensure_ubnt_theme_99(){
   TD=/usr/share/ucode/luci/template/themes
-  [ -f "$TD/ubnt/header.ut" ] && return 0
+  # R111：不能只看 header.ut 存在 —— 旧 overlay 里被 sed 注入过的 ubnt/header.ut
+  #   会短路返回，模板仍坏、后台仍报 Invalid count。必须校验「干净」再放行。
+  UH="$TD/ubnt/header.ut"
+  if [ -f "$UH" ] && ! grep -q 'r96-dark.css\|nwrt-24h\|</head><link' "$UH" 2>/dev/null; then
+    return 0
+  fi
+  [ -f "$UH" ] && rm -rf "$TD/ubnt" 2>/dev/null || true
   for d in "/rom$TD"/* "$TD"/*; do
     [ -f "$d/header.ut" ] || continue
     mkdir -p "$TD/ubnt" 2>/dev/null || true
@@ -103,9 +114,14 @@ start(){
   # R109 · S99 最后兜底：恢复被改坏的 ucode 模板 + UBNT 主题自带 header
   restore_ucode_templates_99
   ensure_ubnt_theme_99
+  # R112 · S99 最后再兜一次完整静态底资源（同 S18，防旧 overlay 覆盖）
+  [ -x /usr/sbin/nwrt-theme-fix ] && /usr/sbin/nwrt-theme-fix >/dev/null 2>&1 || true
   # ① IP 直达 —— 三层里最后一层，硬写
   restore /rom/www/index.html /www/index.html
   restore "$ROM_DARK" "$DARK"
+  for f in nwrt-traffic.js r96-dark.css main.css login.css; do
+    restore "/rom/www/luci-static/ubnt/$f" "/www/luci-static/ubnt/$f"
+  done
   restore /rom/www/cgi-bin/nwrt-state /www/cgi-bin/nwrt-state
   uci -q set uhttpd.main.index_page='index.html'
   uci -q commit uhttpd

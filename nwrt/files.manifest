@@ -11,6 +11,7 @@ etc/hotplug.d/ieee80211/20-nss-wifi-netifd
 etc/hotplug.d/iface/89-nwrt-ap-fallback
 etc/hotplug.d/iface/90-nwrt-devname
 etc/init.d/bridge-netfix
+etc/profile.d/10-nwrt-ip.sh
 etc/init.d/l2-guard
 etc/init.d/luci-fix
 etc/init.d/no-firewall
@@ -52,6 +53,8 @@ usr/sbin/nwrt-led-apply
 usr/sbin/nwrt-led-check
 usr/sbin/nwrt-led-set
 usr/sbin/nwrt-led-traffic
+usr/sbin/nwrt-link
+usr/sbin/nwrt-theme-fix
 usr/sbin/nwrt-logs
 usr/sbin/nwrt-longrun
 usr/sbin/nwrt-luci-check

@@ -20,7 +20,23 @@ mkdir -p /etc/nwrt 2>/dev/null || true
   echo "时间: $(date -u '+%Y-%m-%d %H:%M:%S UTC' 2>/dev/null)"
 } > "$REPORT"
 
-[ -f "$MARK" ] && { echo "已执行过，跳过" >> "$REPORT"; exit 0; }
+# R111 · 标记只挡「配置下发」，不挡「主题/自启链修复」：
+#   刷机勾了「保留配置」时旧 overlay 带着 .firstboot-r89 回来，旧版在这里秒退，
+#   结果 rc.d 链接没重建、被 sed 污染的 ucode 模板没恢复 → 高级后台报
+#   "Unable to render any theme header template / Invalid count"。
+#   模板修复与 enable 都是幂等纯动作，每次开机都跑一遍，零写入配置。
+if [ -f "$MARK" ]; then
+  echo "已执行过：仅重建自启链接 + 恢复 ucode 模板，跳过配置下发" >> "$REPORT"
+  for s in luci-fix nwrt-entry-guard bridge-netfix nwrt-wifi-bringup nwrt-mode nwrt-led-color; do
+    [ -x "/etc/init.d/$s" ] && /etc/init.d/$s enable >/dev/null 2>&1 || true
+  done
+  [ -x /usr/sbin/nwrt-theme-fix ] && /usr/sbin/nwrt-theme-fix >/dev/null 2>&1 || true
+  [ -x /etc/init.d/luci-fix ] && /etc/init.d/luci-fix start >/dev/null 2>&1 || true
+  [ -x /etc/init.d/nwrt-entry-guard ] && /etc/init.d/nwrt-entry-guard start >/dev/null 2>&1 || true
+  rm -rf /tmp/luci-templatecache* /tmp/luci-indexcache* 2>/dev/null || true
+  echo "R111 模板修复: ubnt/header.ut=$([ -f /usr/share/ucode/luci/template/themes/ubnt/header.ut ] && echo present || echo MISSING)" >> "$REPORT"
+  exit 0
+fi
 
 # ① 重建全部自启链接（/etc/init.d/xxx enable 由 rc.common 写到 overlay，实体可靠）
 ENABLED=0

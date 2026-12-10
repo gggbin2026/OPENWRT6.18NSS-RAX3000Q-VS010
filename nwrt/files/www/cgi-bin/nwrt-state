@@ -112,6 +112,31 @@ o delegate "$(g network.lan.delegate)"
 o mediaurlbase "$(g luci.main.mediaurlbase)"
 o index_page "$(g uhttpd.main.index_page)"
 
+# ── R111 · 内存明细（256MB 机型 · NSS/Q6 预留约 87MB，54MB 可用是正常水位）──
+while IFS=: read -r k v; do
+  case "$k" in
+    MemTotal)      MT=${v%% *} ;;
+    MemAvailable)  MA=${v%% *} ;;
+    MemFree)       MF=${v%% *} ;;
+    Cached)        MC=${v%% *} ;;
+    SReclaimable)  MS=${v%% *} ;;
+    Slab)          MSL=${v%% *} ;;
+  esac
+done < /proc/meminfo
+o mem_total "$(( ${MT:-0}/1024 )) MB"
+o mem_avail_mb "$(( ${MA:-0}/1024 )) MB"
+o mem_free "$(( ${MF:-0}/1024 )) MB"
+o mem_cached "$(( ${MC:-0}/1024 )) MB"
+o mem_slab "$(( ${MSL:-0}/1024 )) MB"
+o mem_note '256MB 机型 · NSS/Q6 硬件预留约 87MB · 页缓存可回收'
+
+# ── R111 · WDS/AP 无线链路（一次 nwrt-link 调用，纯只读）──────────────
+if [ -x /usr/sbin/nwrt-link ]; then
+  /usr/sbin/nwrt-link 2>/dev/null | while IFS="$(printf '\t')" read -r k v; do
+    [ -n "$k" ] && o "$k" "$v"
+  done
+fi
+
 phy=''; for d in /sys/class/ieee80211/*; do [ -e "$d" ] && phy="$phy ${d##*/}"; done
 o phy "${phy# }"
 net=''; for d in /sys/class/net/*; do [ -e "$d" ] && net="$net ${d##*/}"; done
