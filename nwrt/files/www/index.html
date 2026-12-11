@@ -111,6 +111,60 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
   .side .side-foot{display:none}
   .main{padding:12px 10px 30px}.hdr h1{font-size:17px}
 }
+
+/* ── R116 · 参考简洁仪表盘的「排版布局」，颜色仍全部沿用上面 UBNT 深色变量 ──
+   只重排概览 tab：状态条 → 4 张 KPI → 左右两列卡片 → 底部全宽物理接口。
+   设置页 / 运行状态页 / 全部脚本一字未改，所有原 id 原样保留。 */
+.statusbar{display:flex;flex-wrap:wrap;align-items:center;gap:9px 14px;
+  background:linear-gradient(90deg,rgba(61,220,151,.10),rgba(47,123,255,.05));
+  border:1px solid #3ddc9744;border-radius:12px;padding:11px 16px;margin:0 0 14px 2px;font-size:13px}
+.sb-dot{width:9px;height:9px;border-radius:50%;background:var(--ok);
+  box-shadow:0 0 0 4px rgba(61,220,151,.16);flex:0 0 auto}
+.statusbar b{color:var(--tx);font-weight:600}
+.statusbar .mut,.statusbar .sb-tail{color:var(--mut)}
+.statusbar .sb-tail{margin-left:auto;font-size:12px}
+.sb-sep{width:1px;height:14px;background:var(--line);flex:0 0 auto}
+.kpi.ip{border-color:#2f7bff66;background:linear-gradient(180deg,#162b4a,#132033)}
+.kpi.ip .v{color:#9dc0ff}
+.kpi .k-note{color:var(--mut);font-size:11px;line-height:1.6;margin-top:7px}
+.ov-cols{display:grid;grid-template-columns:1.32fr 1fr;gap:14px;align-items:start}
+.ov-col{min-width:0}
+.card h2 .h2note{font-weight:400;color:var(--mut);font-size:11px;margin-left:8px;letter-spacing:0}
+.flow2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.flowcell{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px}
+.flowcell span{display:block;color:var(--mut);font-size:12px;margin-bottom:8px}
+.flowcell strong{font-size:19px;font-weight:650;color:var(--tx);line-height:1.5;word-break:break-all}
+.flowcell strong.flow-note{font-size:13px;font-weight:500;color:var(--mut)}
+.band{background:var(--soft);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px 6px;margin-bottom:12px}
+.band:last-child{margin-bottom:0}
+.band-hd{display:flex;flex-wrap:wrap;align-items:center;gap:9px 12px;
+  font-size:14px;margin-bottom:6px;padding-bottom:9px;border-bottom:1px dashed #ffffff12}
+.band-hd .b5{color:var(--ok);font-weight:700}
+.band-hd .b2{color:#9dc0ff;font-weight:700}
+.band-hd .ssid{font-weight:650;word-break:break-all}
+.band-hd .enc{color:var(--mut);font-size:12px}
+.band .row{padding:5px 0}
+.band .hint{margin:6px 0 8px}
+.ip-explain{font-size:12.5px;line-height:1.9;color:var(--mut)}
+.ip-explain b{color:var(--tx)}
+.sub-sec{font-size:12px;font-weight:650;color:#cfe0ff;margin:14px 0 8px}
+.card.wide{margin-bottom:14px}
+.wide-hd{display:flex;justify-content:space-between;align-items:baseline;
+  flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line);
+  padding-bottom:10px;margin-bottom:12px}
+.wide-hd h2{border:0;margin:0;padding:0}
+.wide-hd .cnt{color:var(--mut);font-size:11px}
+@media(max-width:760px){
+  .ov-cols{grid-template-columns:1fr}
+  .flow2{grid-template-columns:1fr}
+  .statusbar .sb-tail{margin-left:0;width:100%}
+}
+
+/* ── R117 最终版 · 状态条按真实 carrier 变色（不写死「网络正常」） ── */
+.statusbar.warn{background:linear-gradient(90deg,rgba(255,196,107,.10),rgba(47,123,255,.04));
+  border-color:#ffc46b44}
+.sb-dot.warn{background:var(--warn);box-shadow:0 0 0 4px rgba(255,196,107,.16)}
 </style>
 <!-- R103-24H: 自研界面所有时间统一 24 小时制 -->
 </head>
@@ -138,70 +192,161 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
 <div class="hdr"><h1 id="title">WDS 网桥</h1><span class="sub" id="subtitle">5G 4addr 回程 · 2.4G 关闭</span></div>
 
 <!-- ───────── 概览 ───────── -->
+<!-- ───────── 概览 · R116 简洁仪表盘排版（颜色仍为 UBNT 深色） ───────── -->
 <div class="tab on" id="tab-ov">
-  <div class="grid">
-    <div class="kpi"><div class="k">设备名</div><div class="v" id="k-host">—</div></div>
-    <div class="kpi"><div class="k">运行时长</div><div class="v" id="k-up">—</div></div>
-    <div class="kpi"><div class="k">可用内存</div><div class="v" id="k-mem">—</div><small id="k-mem-note" style="display:block;margin-top:6px;opacity:.75;font-size:11px">—</small></div>
-    <div class="kpi"><div class="k">NSS 固件</div><div class="v" id="k-nss">—</div></div>
-    <div class="kpi"><div class="k">管理地址（br-lan）</div><div class="v" id="k-ip" style="font-size:16px">—</div></div>
-    <div class="kpi"><div class="k">当前时间（24h）</div><div class="v" id="r97-clock" style="font-size:16px">--</div></div>
+  <!-- 顶部状态条：只列咱真有的；截图里的「在线客户端数 / NAT 类型」本机没有，不凑 -->
+  <div class="statusbar" id="statusbar">
+    <span class="sb-dot" id="sb-dot"></span><b id="sb-state">读取中</b>
+    <span class="sb-sep"></span><span class="mut">设备</span><b id="k-host">—</b>
+    <span class="sb-sep"></span><span class="mut">已运行</span><b id="k-up">—</b>
+    <span class="sb-sep"></span><span class="mut">当前时间（24h）</span><b id="r97-clock">--</b>
+    <span class="sb-tail">纯二层 · 本机不发 DHCP 服务端</span>
   </div>
-  <div class="cols">
-    <div>
+
+  <!-- 第一排 4 张卡：把「本机自己的内网 IP」放最显眼的位置 -->
+  <div class="grid">
+    <div class="kpi ip">
+      <div class="k">本机内网 IP（br-lan）· 实时回读</div>
+      <div class="v" id="k-ip" style="font-size:18px">—</div>
+      <div class="k-note">AP = 上级 DHCP 租约 / 无 DHCP 回落 .241；WDS = 静态 .241/22</div>
+    </div>
+    <div class="kpi"><div class="k">可用内存</div><div class="v" id="k-mem">—</div>
+      <small id="k-mem-note" style="display:block;margin-top:6px;opacity:.75;font-size:11px">—</small></div>
+    <div class="kpi"><div class="k">NSS 固件</div><div class="v" id="k-nss">—</div>
+      <div class="k-note">12.2-156 · LOW 档硬锁（256MB 红线）</div></div>
+    <div class="kpi"><div class="k">累计流量 RX / TX</div><div class="v" id="total" style="font-size:17px">—</div>
+      <div class="k-note">NSS 卸载报文不进 Linux 计数器</div></div>
+  </div>
+
+  <div class="ov-cols">
+    <!-- 左列：流量 + 双频无线 -->
+    <div class="ov-col">
       <div class="card">
-        <h2>📡 5G 射频（回程 / 主 SSID）</h2>
-        <div class="row"><span class="l">SSID</span><span class="r" id="r1-ssid">—</span></div>
-        <div class="row"><span class="l">模式</span><span class="r" id="r1-mode">—</span></div>
-        <div class="row"><span class="l">信道 / 频宽</span><span class="r" id="r1-ch">—</span></div>
-        <div class="row"><span class="l">发射功率 / 国家码</span><span class="r" id="r1-tx">—</span></div>
-        <div class="row"><span class="l">加密</span><span class="r" id="r1-enc">—</span></div>
-        <div class="row"><span class="l">状态</span><span class="r" id="r1-st">—</span></div>
+        <h2>📈 实时流量 <span class="h2note">每 6 秒只读采样 · 不画历史曲线（不伪造数据）</span></h2>
+        <div class="flow2">
+          <div class="flowcell"><span>↓ 下行 / ↑ 上行</span><strong id="rate">—</strong></div>
+          <div class="flowcell"><span>口径</span><strong class="flow-note">MB/s · 读数偏低属正常</strong></div>
+        </div>
+        <div class="hint">NSS 硬件卸载的报文不进 Linux 计数器，判速以 eth0/eth1 + NSS debugfs 为准。截图那种 15 分钟折线图需要历史采样常驻，咱不新增常驻进程，也不拿假数据画图。</div>
       </div>
-      <!-- R111 · 5.4 老仓 vs010-linkcard.js 同款 RF LINK 卡 -->
-      <div class="card" id="card-rf">
-        <h2>📡 无线链路 · RF LINK <span class="tag t-info" id="rf-pill">读取中</span></h2>
-        <div class="row"><span class="l">信号 RSSI / 均值</span><span class="r" id="rf-rssi">—</span></div>
-        <div class="row"><span class="l">SNR / 噪声</span><span class="r" id="rf-snr">—</span></div>
-        <div class="row"><span class="l">TX / RX 协商速率</span><span class="r" id="rf-rate">—</span></div>
-        <div class="row"><span class="l">频宽 / MCS</span><span class="r" id="rf-mcs">—</span></div>
-        <div class="row"><span class="l">重传率 / 失败</span><span class="r" id="rf-retry">—</span></div>
-        <div class="row"><span class="l">对端 MAC / 空闲</span><span class="r" id="rf-peer">—</span></div>
-        <div class="hint" id="rf-note">—</div>
-      </div>
-      <div class="card" id="card-wds">
-        <h2>🔗 5G WDS 链路 <span class="tag t-info" id="wds-pill">读取中</span></h2>
-        <div class="row"><span class="l">关联状态 / 角色</span><span class="r" id="wds-assoc">—</span></div>
-        <div class="row"><span class="l">对端 MAC</span><span class="r" id="wds-mac">—</span></div>
-        <div class="row"><span class="l">对端 IP（邻居表）</span><span class="r" id="wds-ip">—</span></div>
-        <div class="row"><span class="l">采样接口</span><span class="r" id="wds-if">—</span></div>
-        <div class="hint">4addr 是否真正建立，以 <b>iw dev</b> / <b>logread | grep wds</b> 实机为准；本卡只呈现实测链路值，不伪造。</div>
-      </div>
+
       <div class="card">
-        <h2>📶 2.4G 射频</h2>
-        <div class="row"><span class="l">SSID</span><span class="r" id="r0-ssid">—</span></div>
-        <div class="row"><span class="l">信道 / 频宽</span><span class="r" id="r0-ch">—</span></div>
-        <div class="row"><span class="l">发射功率</span><span class="r" id="r0-tx">—</span></div>
-        <div class="row"><span class="l">状态</span><span class="r" id="r0-st">—</span></div>
-        <div class="hint" id="r0-note">—</div>
+        <h2>📶 无线网络 <span class="h2note">双频一眼看完</span></h2>
+        <div class="band">
+          <div class="band-hd"><span class="b5">5G</span><span class="ssid" id="r1-ssid">—</span>
+            <span class="enc" id="r1-enc">—</span><span id="r1-st">—</span></div>
+          <div class="row"><span class="l">模式</span><span class="r" id="r1-mode">—</span></div>
+          <div class="row"><span class="l">信道 / 频宽</span><span class="r" id="r1-ch">—</span></div>
+          <div class="row"><span class="l">发射功率 / 国家码</span><span class="r" id="r1-tx">—</span></div>
+        </div>
+        <div class="band">
+          <div class="band-hd"><span class="b2">2.4G</span><span class="ssid" id="r0-ssid">—</span>
+            <span id="r0-st">—</span></div>
+          <div class="row"><span class="l">信道 / 频宽</span><span class="r" id="r0-ch">—</span></div>
+          <div class="row"><span class="l">发射功率</span><span class="r" id="r0-tx">—</span></div>
+          <div class="hint" id="r0-note">—</div>
+        </div>
       </div>
     </div>
-    <div>
-      <div class="card">
-        <h2>🔌 网口状态</h2>
-        <div class="ports" id="ports">—</div>
-        <div class="hint">纯二层桥：WAN 与 LAN1~4 平级，随便插；本机不发 DHCP，电脑需手动设 <b id="ipmask">172.10.10.x / 255.255.252.0</b>。</div>
-      </div>
-      <div class="card">
-        <h2>🧭 上行拓扑</h2>
+
+    <!-- 右列：本机网络（只显示内网 IP 口径）+ RF LINK + WDS 链路 -->
+    <div class="ov-col">
+      <div class="card ipcard">
+        <h2>🌐 本机网络 <span class="h2note">只显示咱有的</span></h2>
+        <div class="ip-explain">上方高亮的「本机内网 IP」就是 <b>br-lan 的实时内网地址</b>，由 CGI 每 6 秒回读：AP 拿到上级 DHCP 租约就显示租约地址（如 192.168.18.97），上级没 DHCP 就显示回落 172.10.10.241；WDS 显示静态 172.10.10.241/22。<br>
+        🔴 本机是纯二层网桥 / AP，<b>没有 WAN 公网 IP、默认网关、DNS、NAT 类型</b>——这些一律不显示，不伪造。</div>
+        <div class="sub-sec">🧭 上行拓扑</div>
         <div class="topo" id="topo">—</div>
       </div>
-      <div class="card">
-        <h2>📈 实时流量（NSS 卸载，读数偏低属正常）</h2>
-        <div class="row"><span class="l">下行 / 上行</span><span class="r" id="rate">—</span></div>
-        <div class="row"><span class="l">累计 RX / TX</span><span class="r" id="total">—</span></div>
+
+      <!-- R118 · WDS 桥接链路大卡（合并原 RF LINK + 5G WDS 链路，按已确认布局图） -->
+      <div class="card linkcard" id="card-rf">
+        <div class="lc-hd">
+          <h2><span id="rf-title">WDS 桥接链路</span>
+            <span class="tag t-info" id="rf-pill">读取中</span>
+            <span class="tag t-info" id="wds-pill">读取中</span></h2>
+          <span class="lc-meta">6 秒只读 CGI · 零新增常驻 / 定时器</span>
+        </div>
+        <div class="lc-grid">
+
+          <section class="lc-sec">
+            <div class="lc-t">① 链路身份</div>
+            <div class="row"><span class="l">4addr 状态 / 角色</span><span class="r" id="wds-assoc">—</span></div>
+            <div class="row"><span class="l">判定双证据</span><span class="r" id="lc-4addr">—</span></div>
+            <div class="row"><span class="l">角色</span><span class="r" id="lc-role">—</span></div>
+            <div class="row"><span class="l">本机 MAC / IP</span><span class="r" id="lc-local">—</span></div>
+            <div class="row"><span class="l" id="rf-peer-l">对端 MAC / 空闲</span><span class="r" id="rf-peer">—</span></div>
+            <div class="row"><span class="l">对端 IP（邻居表）</span><span class="r" id="wds-ip">—</span></div>
+            <div class="row"><span class="l">对端 MAC</span><span class="r" id="wds-mac">—</span></div>
+            <div class="row"><span class="l">采样接口 / 桥</span><span class="r" id="lc-br">—</span></div>
+            <div class="row"><span class="l">采样接口</span><span class="r" id="wds-if">—</span></div>
+          </section>
+
+          <section class="lc-sec">
+            <div class="lc-t">② 信号质量</div>
+            <div class="row"><span class="l">信号 RSSI / 均值</span><span class="r" id="rf-rssi">—</span></div>
+            <div class="row"><span class="l">SNR <span class="lc-tag warn" id="lc-snr-src">—</span></span><span class="r" id="rf-snr">—</span></div>
+            <div class="row"><span class="l">噪声</span><span class="r" id="lc-noise">—</span></div>
+            <div class="row"><span class="l">重传率 / 失败</span><span class="r" id="rf-retry">—</span></div>
+            <div class="row"><span class="l">inactive / 关联时长</span><span class="r" id="lc-time">—</span></div>
+            <div class="lc-dist" id="lc-dist-box">
+              <div class="lc-dist-t">距离 · RSSI 模型 <span class="lc-tag warn">估算</span></div>
+              <div class="lc-dist-v" id="lc-dist">—</div>
+              <div class="lc-dist-r" id="lc-dist-range">未关联，不估算</div>
+              <div class="lc-dist-n">受遮挡 / 反射影响，仅供参考 · EIRP 按 CN 法定上限取值</div>
+            </div>
+          </section>
+
+          <section class="lc-sec">
+            <div class="lc-t">③ 速率 · 双向协商 + 吞吐</div>
+            <div class="row"><span class="l">TX / RX 协商速率</span><span class="r" id="rf-rate">—</span></div>
+            <div class="row"><span class="l">MCS · NSS · GI</span><span class="r" id="rf-mcs">—</span></div>
+            <div class="row"><span class="l">协商速率明细</span><span class="r" id="lc-bitrate">—</span></div>
+            <div class="row"><span class="l">实际吞吐（真实）</span><span class="r" id="lc-tp-real">— 不可测</span></div>
+            <div class="row"><span class="l">主机路径观测 <span class="lc-tag bad">非真实吞吐</span></span><span class="r" id="lc-host-bps">—</span></div>
+            <div class="lc-warn" id="lc-tp-note">NSS 卸载报文不进 Linux 计数器，iperf 需常驻且会打断回程；协商速率绝不当吞吐显示。</div>
+          </section>
+
+          <section class="lc-sec">
+            <div class="lc-t">④ 频宽 / 信道 / 中心频率</div>
+            <div class="row"><span class="l">频宽（iw info 实测）</span><span class="r" id="lc-width">—</span></div>
+            <div class="row"><span class="l">信道（auto 实际落点）</span><span class="r" id="lc-ch">—</span></div>
+            <div class="row"><span class="l">中心频率 <span class="lc-tag info" id="lc-ctr-tag">—</span></span><span class="r" id="lc-center">—</span></div>
+            <div class="row"><span class="l">5G 功率 / EIRP</span><span class="r" id="lc-txp">—</span></div>
+            <div class="row"><span class="l">2.4G</span><span class="r" id="lc-24g">—</span></div>
+            <div class="lc-cac" id="lc-cac"></div>
+          </section>
+        </div>
+
+        <!-- ⑤ 多客户端逐个列出（旧 card-wds 复用为表格容器） -->
+        <section class="lc-sta" id="card-wds">
+          <div class="lc-t">⑤ 已关联客户端 · 逐个列出 <span class="lc-tag info" id="lc-sta-count">0</span></div>
+          <div class="lc-tbl-wrap">
+            <table class="lc-tbl"><thead><tr>
+              <th>#</th><th>MAC</th><th>IP</th><th>RSSI/SNR</th><th>TX/RX Mbps</th>
+              <th>MCS·NSS</th><th>重传</th><th>距离(估算)</th><th>时长</th>
+            </tr></thead><tbody id="lc-sta-body"></tbody></table>
+          </div>
+          <div class="lc-empty" id="lc-sta-empty">未建立 · 无已关联客户端；客户端那台点「搜索周边 WDS 主端」→ 选用 → 自动跟信道 → 保存</div>
+        </section>
+
+        <div class="lc-legend">
+          <span class="lc-tag ok">实测 iw</span><span class="lc-tag info">配置 / 推导</span>
+          <span class="lc-tag warn">估算</span><span class="lc-tag gray">不可得 —</span>
+          <span class="lc-tag bad">禁止冒充</span>
+          <span class="lc-legend-n">短命只读 CGI · 峰值 RSS 低（研究估算 ≤4 MiB）· 零新增常驻 / 定时器</span>
+        </div>
+        <div class="hint" id="rf-note">—</div>
       </div>
     </div>
+  </div>
+
+  <!-- 底部全宽：物理接口（R114 已补真实速率 / 双工） -->
+  <div class="card wide">
+    <div class="wide-hd"><h2>🔌 物理接口</h2>
+      <span class="cnt">已连接口显示真实速率 / 双工；桥、DSA master、无线 VAP 无 speed，留空不伪造</span></div>
+    <div class="ports" id="ports">—</div>
+    <div class="hint" id="ports-hint">纯二层桥：WAN 与 LAN1~4 平级，随便插；本机不发 DHCP，电脑需手动设 <b id="ipmask">172.10.10.x / 255.255.252.0</b>。</div>
   </div>
 </div>
 
@@ -361,6 +506,11 @@ function render(){
   $('f-bssid-row').style.display=wds?'grid':'none';
   $('f-scan-row').style.display=wds?'grid':'none';
 
+  // R117① · 状态条按 br-lan carrier 动态：1 绿 / 0 黄，不再写死「网络正常」
+  var _lc=D.lan_carrier==='1', _sb=$('statusbar'), _dot=$('sb-dot'), _stx=$('sb-state');
+  if(_sb) _sb.classList.toggle('warn',!_lc);
+  if(_dot) _dot.classList.toggle('warn',!_lc);
+  if(_stx) _stx.textContent=_lc?'网络正常':'链路未连接';
   set('k-host',D.hostname); set('k-up',uptime(D.uptime_s));
   // R103 · AP 是 DHCP 客户端，UCI 里没有 ipaddr → 显示运行态实测 / 回落 .241
   var _kip=$('k-ip');
@@ -391,6 +541,55 @@ function render(){
     +' / '+esc(D.link_role||'—');
   set('wds-mac',D.link_mac); set('wds-ip',D.link_peer_ip||'—（邻居表未解析到）');
   set('wds-if',D.link_iface);
+  // R117② · AP 没有「对端」，RF LINK 卡改用终端口径（WDS 原文不变）
+  var _rt=$('rf-title'), _rl=$('rf-peer-l');
+  if(_rt) _rt.textContent=wds?'无线链路 · RF LINK':'已关联终端 · 射频信号';
+  if(_rl) _rl.textContent=wds?'对端 MAC / 空闲':'终端 MAC / 空闲';
+
+  // ── R118 · WDS 桥接链路大卡（复用现有 6s tick，零新增定时器）────────
+  var _a4=D.link_4addr==='1', _sc=num(D.link_sta_count)||0;
+  if(_rt) _rt.textContent=wds?'WDS 桥接链路':'已关联终端 · 射频信号';
+  $('wds-pill').className='tag '+(_a4?'t-ok':'t-info');
+  $('wds-pill').textContent=_a4?'4addr 已建立':'未建立';
+  $('wds-pill').textContent+= _sc?( ' · '+_sc+' 个'+(wds?'客户端':'终端') ):'';
+  set('lc-4addr',D.link_4addr_src||'未建立');
+  set('lc-role',D.link_role||'—');
+  set('lc-local',(D.link_local_mac||'—')+' / '+(D.link_local_ip||'—'));
+  set('lc-br',(D.link_iface||'—')+' / '+(D.link_bridge||'—'));
+  set('lc-noise','—');  // 6.18 station dump 协议层无 noise，恒不伪造
+  set('lc-snr-src',D.link_snr_src||'—');
+  set('lc-time',(D.link_inactive?D.link_inactive+' ms':'—')+' / '+(D.link_connected?D.link_connected+' s':'—'));
+  set('lc-dist',D.link_dist||'—');
+  set('lc-dist-range',D.link_dist_range?(D.link_dist_range+' · 估算'):'未关联，不估算');
+  set('lc-bitrate',(D.link_tx_bitrate||'—')+'  ↑↓  '+(D.link_rx_bitrate||'—'));
+  set('lc-tp-real','— 不可测');
+  set('lc-host-bps',D.link_host_bps?D.link_host_bps+' MB/s':'—');
+  set('lc-width',D.link_width_mhz?D.link_width_mhz+' MHz（'+(D.r1_ht||'HE160')+'）':'—');
+  set('lc-ch',D.link_channel||'—');
+  set('lc-center',D.link_center||'—');
+  set('lc-ctr-tag',D.link_center_derived==='1'?'推导 center1±40':'iw info');
+  set('lc-txp',(D.link_txpower_dbm?D.link_txpower_dbm+' dBm':'—')+' / EIRP ≤'+(D.link_eirp||'23')+' dBm');
+  set('lc-24g',D.link_24g||'WDS 已关闭');
+  set('lc-cac',D.link_cac||'');
+  set('lc-sta-count',String(_sc));
+  // 多客户端逐个列出：link_sta_N_* 编号键，根治旧版同名 key 覆盖
+  var _tb=$('lc-sta-body'), _rows='';
+  if(_sc>0){
+    for(var _i=0;_i<_sc;_i++){
+      var _p='link_sta_'+_i+'_';
+      _rows+='<tr><td>#'+(_i+1)+'</td>'
+        +'<td>'+esc(D[_p+'mac']||'—')+'</td>'
+        +'<td>'+esc(D[_p+'ip']||'—')+'</td>'
+        +'<td>'+esc(D[_p+'rssi']?D[_p+'rssi']+' / '+D[_p+'snr']+' dB':'—')+'</td>'
+        +'<td>'+esc(D[_p+'tx']||'—')+' / '+esc(D[_p+'rx']||'—')+'</td>'
+        +'<td>'+esc((D[_p+'mcs']||'—')+' · '+(D[_p+'nss']||'—'))+'</td>'
+        +'<td>'+esc(D[_p+'retry_pct']?D[_p+'retry_pct']+'%':'—')+'</td>'
+        +'<td>'+esc(D[_p+'dist']||'—')+'</td>'
+        +'<td>'+esc(D[_p+'connected']?D[_p+'connected']+' s':'—')+'</td></tr>';
+    }
+  }
+  if(_tb) _tb.innerHTML=_rows;
+  var _em=$('lc-sta-empty'); if(_em) _em.style.display=_sc?'none':'';
   $('card-wds').style.display=wds?'':'none';
 
   set('r1-ssid',D.r1_ssid); set('r1-mode',(D.r1_mode||'—')+(D.r1_wds==='1'?' + 4addr WDS':''));
@@ -420,6 +619,17 @@ function render(){
         (rate?'<small style="display:block;margin-top:5px;opacity:.8">'+esc(rate)+'</small>':'')+'</div>'}}
   $('ports').innerHTML=ps||'—';
   $('ipmask').textContent=D.lan_mask||'255.255.252.0';
+  // R117③ · AP 拿到上级 DHCP 租约时不再自相矛盾地叫用户手动设 IP
+  var _ph=$('ports-hint');
+  if(_ph){
+    if(!wds && D.lan_proto==='dhcp' && D.lan_ip_src==='runtime'){
+      _ph.innerHTML='上级 DHCP 已分配 <b>'+esc(D.lan_ip||'—')
+        +'</b>：电脑「自动获取 IP」即可同网段访问；本机是纯二层 AP，不发 DHCP 服务端、不做 NAT。';
+    }else{
+      _ph.innerHTML='纯二层桥：WAN 与 LAN1~4 平级，随便插；本机不发 DHCP，'
+        +'电脑需手动设同网段地址 <b id="ipmask">'+esc(D.lan_mask||'255.255.252.0')+'</b>。';
+    }
+  }
   $('topo').innerHTML = wds
     ? '<b>上级主端</b> ← 5G 4addr → <b>本机 WDS-Z</b> → br-lan → <b>WAN / LAN1~4 / 5G</b><br>纯二层，无 NAT、无 DHCP 服务端、无 IPv6 委派'
     : '<b>上级网络</b> → br-lan → <b>本机 AP</b> ⇢ 2.4G / 5G 终端<br>纯二层，LAN 自动获取地址，无 DHCP 服务端';
@@ -501,34 +711,39 @@ function pickWds(a){
 }
 $('btn-scan').onclick=async function(){
   var tip=$('scan-tip'), out=$('scan-out');
-  tip.textContent='检查会话…'; out.innerHTML='';
+  tip.textContent='扫描中（约 2–10 秒，桥接可能短暂抖动）…'; out.innerHTML='';
+  /* R115 · 走 uhttpd 原生只读 CGI，不再经 admin 树（已登录也可能 302/500） */
+  var URLSCAN='/cgi-bin/nwrt-scan';
+  function renderErr(o,e){
+    var d=(o&&o.diag)||'';
+    out.innerHTML='<div style="padding:10px;border:1px solid #ff5c5c;border-radius:8px;background:rgba(255,92,92,.08);font-size:12px;line-height:1.6">'
+      +'<b style="color:#ff8b8b">⚠ '+esc((o&&o.msg)||('扫描失败：'+e))+'</b>'
+      +(o&&o.hint?'<div style="margin-top:6px;color:#ffd479">'+esc(o.hint)+'</div>':'')
+      +(d?'<details style="margin-top:8px;opacity:.85"><summary>查看尝试过的命令与原始报错</summary><pre style="white-space:pre-wrap;margin:6px 0 0">'+esc(d)+'</pre></details>':'')
+      +'<button class="btn ghost" type="button" id="btn-scan-retry" style="margin-top:8px">重新搜索</button></div>';
+    var rb=$('btn-scan-retry'); if(rb) rb.onclick=function(){$('btn-scan').click()};
+    tip.textContent='已给出诊断，点「重新搜索」可重试';
+  }
   try{
-    // R114：/admin/* 受 LuCI sysauth 保护，未登录会被 302 到登录页 →
-    // JSON.parse 抛异常，旧版只显示「扫描失败」看着像按钮没反应。先 probe 给明确指引。
-    var pr=await fetch('/cgi-bin/luci/admin/nwrt/probe',{credentials:'same-origin',cache:'no-store'});
-    var pt=await pr.text();
-    if(pt.indexOf('"ok":1')<0){
-      tip.textContent='🔑 未登录 LuCI 会话：先点「🔑 登录 LuCI 会话」或右上角「高级设置」登录一次，再回来点搜索';
-      return;
-    }
-    tip.textContent='扫描中（约 2–5 秒，桥接可能短暂抖动）…';
-    var r=await fetch('/cgi-bin/luci/admin/nwrt/scan',{credentials:'same-origin',cache:'no-store'});
-    var o=JSON.parse(await r.text());
-    if(!o.ok||!o.aps||!o.aps.length){tip.textContent=o.msg||'未搜到主端';return}
+    var r=await fetch(URLSCAN,{credentials:'same-origin',cache:'no-store'});
+    var raw=await r.text();
+    var o; try{ o=JSON.parse(raw) }catch(e){
+      renderErr(null,'返回不是 JSON（HTTP '+r.status+'）：'+raw.slice(0,160)); return }
+    if(!o.ok||!o.aps||!o.aps.length){ renderErr(o,''); return }
     var h='<table style="width:100%;font-size:12px;border-collapse:collapse">'
-      +'<tr><th>SSID</th><th>信道</th><th>频宽</th><th>信号</th><th></th></tr>';
+      +'<tr><th>SSID</th><th>频段</th><th>信道</th><th>频宽</th><th>信号</th><th></th></tr>';
     for(var i=0;i<o.aps.length;i++){
       var a=o.aps[i];
-      h+='<tr><td>'+esc(a.ssid)+'</td><td>'+esc(a.channel)+'</td><td>'
+      h+='<tr><td>'+esc(a.ssid)+'</td><td>'+esc(a.band||'—')+'</td><td>'+esc(a.channel)+'</td><td>'
         +esc(a.htmode||a.width||'—')+'</td><td>'+esc(a.signal)+'</td>'
         +'<td><button class="btn ghost" type="button" data-i="'+i+'">选用</button></td></tr>';
     }
     out.innerHTML=h+'</table>';
-    tip.textContent='点「选用」自动带出对端 SSID / BSSID / 信道；密码需手填后保存';
+    tip.textContent='共 '+(o.count||o.aps.length)+' 个周边信号 · 点「选用」自动带出对端 SSID / BSSID / 信道；密码需手填后保存';
     Array.prototype.forEach.call(out.querySelectorAll('button[data-i]'),function(b){
       b.onclick=function(){pickWds(o.aps[+b.dataset.i])};
     });
-  }catch(e){tip.textContent='扫描失败：'+e}
+  }catch(e){ renderErr(null,e) }
 };
 
 $('form').addEventListener('submit',async function(ev){

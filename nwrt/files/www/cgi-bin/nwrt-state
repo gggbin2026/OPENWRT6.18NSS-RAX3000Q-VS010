@@ -138,7 +138,37 @@ o mem_cached "$(( ${MC:-0}/1024 )) MB"
 o mem_slab "$(( ${MSL:-0}/1024 )) MB"
 o mem_note '256MB 机型 · NSS/Q6 硬件预留约 87MB · 页缓存可回收'
 
-# ── R111 · WDS/AP 无线链路（一次 nwrt-link 调用，纯只读）──────────────
+# ── R118 · 主机路径字节差分（唯一允许的吞吐替代，显著标注「非真实吞吐」）──
+#   NSS 卸载报文不进 Linux 计数器，此值仅为主机可见路径，绝不冒充真实吞吐。
+#   跨 tick 只留 1 个几十字节 tmp 文件；读写发生在被浏览器触发的 CGI 进程内，
+#   零新增常驻进程、零新增定时器。
+BN=''
+for cand in br-lan phy1-ap0 phy1-sta0 eth1; do
+  [ -r "/sys/class/net/$cand/statistics/rx_bytes" ] && { BN=$cand; break; }
+done
+HOSTBPS=''; HOSTNOTE='不含 NSS 卸载流量，非真实吞吐'
+if [ -n "$BN" ]; then
+  RB=0; TB=0
+  read -r RB < "/sys/class/net/$BN/statistics/rx_bytes" 2>/dev/null || RB=0
+  read -r TB < "/sys/class/net/$BN/statistics/tx_bytes" 2>/dev/null || TB=0
+  case "$RB" in ''|*[!0-9]*) RB=0 ;; esac
+  case "$TB" in ''|*[!0-9]*) TB=0 ;; esac
+  NOW=$((RB+TB))
+  PREV=/tmp/nwrt-link-bps.prev
+  if [ -r "$PREV" ]; then
+    read -r OLD OTS < "$PREV" 2>/dev/null
+    DT=$(awk -v a="$ts" -v b="${OTS:-0}" 'BEGIN{d=a-b; printf "%.3f", (d>0?d:1)}')
+    HOSTBPS=$(awk -v n="$NOW" -v o="${OLD:-0}" -v t="$DT" 'BEGIN{v=(n-o)/t/1048576; printf "%.1f", (v>=0?v:0)}')
+    [ "$HOSTBPS" = '0.0' ] && HOSTBPS=''
+  fi
+  printf '%s %s\n' "$NOW" "$ts" > "$PREV" 2>/dev/null || true
+fi
+o link_host_bps "$HOSTBPS"
+o link_host_iface "$BN"
+o link_host_note "$HOSTNOTE"
+o link_tp_real ''
+
+# ── R111/R118 · WDS/AP 无线链路（一次 nwrt-link 调用，纯只读）──────────
 if [ -x /usr/sbin/nwrt-link ]; then
   /usr/sbin/nwrt-link 2>/dev/null | while IFS="$(printf '\t')" read -r k v; do
     [ -n "$k" ] && o "$k" "$v"

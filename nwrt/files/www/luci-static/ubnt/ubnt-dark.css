@@ -114,3 +114,78 @@ body div[id*="login"],body .login,.login-card{
 #header img,.header img,.navbar-brand img{max-height:34px !important;width:auto !important}
 #maincontent,.main,.main-right,#view,.container,.content{
   margin-top:0 !important;padding-top:8px !important}
+
+/* ── R117 最终版 · 高级后台 nw-nav 胶囊复原 + 导航降一级 ──────────────
+   上面裸 `nav a { … !important }` 会把 .nw-nav-a 胶囊染成方块按钮，连
+   .nw-nav-a.active 的蓝底也一起盖掉。本段同为 !important 且写在文件末尾，
+   后写赢；S99 把本文件 append 到 cascade/main/login/mobile.css 末尾，
+   四个入口都生效。只动导航条外观，左侧竖排主菜单（UBNT 皮）保持原样。 */
+.nw-nav{height:34px !important;min-height:34px !important;max-height:34px !important;
+  padding:0 8px !important;margin:0 0 10px !important;border-radius:999px !important;
+  overflow-x:auto !important;overflow-y:hidden !important;
+  background:#0b1422 !important;border:1px solid #22334b !important}
+.nw-nav::-webkit-scrollbar{display:none !important}
+.nw-nav-brand{font-size:11px !important;color:#8fa3bd !important;line-height:32px !important}
+.nw-nav-tip{font-size:10px !important;line-height:32px !important}
+.nw-nav-a,.nw-nav a,.nav .nw-nav-a{
+  display:inline-flex !important;align-items:center !important;
+  flex:0 0 auto !important;width:auto !important;
+  margin:0 3px !important;padding:4px 12px !important;
+  border:1px solid #22334b !important;border-radius:999px !important;
+  background:#132033 !important;color:#cfe0f5 !important;
+  font-size:11.5px !important;font-weight:600 !important;
+  line-height:1.2 !important;white-space:nowrap !important;
+  text-decoration:none !important}
+.nw-nav-a:hover,.nw-nav a:hover{background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
+.nw-nav-a.active,.nw-nav a.active{background:#2f7bff !important;color:#fff !important;border-color:#4b8dff !important}
+@media(max-width:700px){
+  .nw-nav{height:32px !important;min-height:32px !important;max-height:32px !important}
+  .nw-nav-brand,.nw-nav-tip{display:none !important}
+}
+
+/* ── R118 · WDS 桥接链路大卡（追加层，不改任何旧变量 / R114 / R117 规则）──
+   按已确认布局示意：状态条→4KPI→一张全宽五分区大卡→底部物理接口。 */
+.linkcard{grid-column:1/-1 !important;width:100% !important;margin:0 0 12px !important}
+.lc-hd{display:flex !important;align-items:center !important;justify-content:space-between !important;
+  gap:10px !important;flex-wrap:wrap !important;margin-bottom:10px !important}
+.lc-hd h2{margin:0 !important;font-size:17px !important;border:0 !important;padding:0 !important}
+.lc-meta{font-size:10.5px;color:var(--mut,#8fa3bd)}
+.lc-grid{display:grid !important;grid-template-columns:1fr 1fr !important;gap:12px !important}
+.lc-sec{background:var(--soft,#17273c) !important;border:1px solid var(--line,#22334b) !important;
+  border-radius:10px !important;padding:8px 12px 10px !important}
+.lc-t{font-size:12.5px !important;font-weight:700 !important;color:var(--light,#9dc0ff) !important;
+  border-bottom:1px solid var(--line,#22334b) !important;padding-bottom:5px !important;margin-bottom:4px !important}
+.lc-sec .row{font-size:11.5px !important;padding:3px 0 !important}
+.lc-sec .row .l{color:var(--mut,#8fa3bd) !important;min-width:132px !important;display:inline-block !important}
+.lc-sec .row .r{color:var(--tx,#e8eef7) !important;font-weight:600 !important}
+.lc-tag{display:inline-block !important;font-size:9px !important;font-weight:700 !important;
+  padding:1px 7px !important;border-radius:999px !important;border:1px solid !important;
+  line-height:1.5 !important;vertical-align:middle !important;margin-left:4px !important}
+.lc-tag.ok{color:#3ddc97 !important;border-color:#3ddc97 !important;background:#12281f !important}
+.lc-tag.info{color:#9dc0ff !important;border-color:#2f7bff !important;background:#13233c !important}
+.lc-tag.warn{color:#ffc46b !important;border-color:#ffc46b !important;background:#2e2414 !important}
+.lc-tag.bad{color:#ff7b7b !important;border-color:#ff7b7b !important;background:#341414 !important}
+.lc-tag.gray{color:#8fa3bd !important;border-color:#3a4d68 !important;background:#131f30 !important}
+.lc-dist{background:#2e2414 !important;border:1px solid #ffc46b !important;
+  border-radius:10px !important;padding:8px 12px !important;margin-top:8px !important}
+.lc-dist-t{font-size:11px !important;color:#ffc46b !important;font-weight:700 !important}
+.lc-dist-v{font-size:21px !important;font-weight:800 !important;color:#ffdc9f !important;line-height:1.3 !important}
+.lc-dist-r{font-size:11px !important;color:#ffc46b !important}
+.lc-dist-n,.lc-warn,.lc-cac{font-size:10px !important;color:var(--mut,#8fa3bd) !important;margin-top:4px !important}
+.lc-warn{color:#ff9d9d !important}
+.lc-cac{color:#ffc46b !important}
+.lc-sta{margin-top:12px !important;border-top:1px solid var(--line,#22334b) !important;padding-top:10px !important}
+.lc-tbl-wrap{overflow-x:auto !important;margin-top:6px !important}
+.lc-tbl{width:100% !important;border-collapse:collapse !important;font-size:10.5px !important}
+.lc-tbl th{text-align:left !important;color:var(--mut,#8fa3bd) !important;font-weight:600 !important;
+  background:#0b1422 !important;padding:5px 7px !important;white-space:nowrap !important}
+.lc-tbl td{padding:5px 7px !important;border-top:1px solid var(--line,#22334b) !important;
+  color:var(--tx,#e8eef7) !important;white-space:nowrap !important}
+.lc-tbl tbody tr:nth-child(even){background:#0b1422 !important}
+.lc-empty{background:#0b1422 !important;border:1px dashed var(--line,#22334b) !important;
+  border-radius:8px !important;padding:10px !important;font-size:11px !important;color:var(--mut,#8fa3bd) !important;margin-top:6px !important}
+.lc-legend{display:flex !important;align-items:center !important;flex-wrap:wrap !important;gap:6px !important;
+  margin-top:10px !important;font-size:10px !important}
+.lc-legend .lc-tag{margin:0 !important}
+.lc-legend-n{color:var(--mut,#8fa3bd) !important;margin-left:8px !important}
+@media(max-width:900px){.lc-grid{grid-template-columns:1fr !important}}
