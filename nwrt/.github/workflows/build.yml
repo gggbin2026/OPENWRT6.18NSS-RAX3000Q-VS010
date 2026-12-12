@@ -76,47 +76,86 @@ jobs:
   stamp:
     runs-on: ubuntu-26.04
     steps:
-      # R78.9 · Actions 首页「运行条目」只留最近 5 次（成功/失败一视同仁）。
-      # 放在最前端、无 needs → 每次 Run workflow 都执行，哪怕后面 Build 失败；
-      # continue-on-error → 权限/网络/限流任一异常都不影响编译；
-      # 跳过当前 run 与所有进行中的 run；删除 404 一律忽略（幂等）。
-      - name: 自动清理历史运行条目（只保留最近 5 次）
+      # ★ R129 · 参考 5.4 老仓 r29.65a / r30「每次编译都执行」的清理工作方式：
+      #   放第一个 job（stamp，无 needs）+ continue-on-error → 哪怕后面 build /
+      #   download-page / publish 失败也照删。5.4 注释原话：「放 meta 而不是 cleanup：
+      #   publish 失败时 cleanup 会被 skipped，不可靠；meta 总在第一个跑」。
+      #   · 范围限定本 workflow（actions/workflows/$WF_ID/runs），不再用全仓
+      #     actions/runs 污染计数，更不会误删别的 workflow 的 run；
+      #   · KEEP 是「页面共留 5 条（含当前 run）」→ 历史 completed 只留 KEEP-1 条，
+      #     避免编译完成后页面又变成 6 条（5.4 r30 口径）；
+      #   · 只处理 status=completed 且非当前 run；删除 404 / 限流一律忽略；
+      #   · 保留 R78.10 的 ACTIONS_CLEANUP_TOKEN（PAT / Actions: write）兜底，
+      #     与「0 条被删」的权限诊断提示。
+      #   🔴 表达式全放 env，run 块纯文本（门禁 ③ 长度红线）；清理永不阻断编译。
+      - name: 自动清理历史运行条目（每次编译都执行 · 页面共留 5 条）
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTIONS_CLEANUP_TOKEN: ${{ secrets.ACTIONS_CLEANUP_TOKEN }}
-          KEEP_RUNS: 5
+          KEEP: ${{ env.KEEP_RUNS }}
         run: |
-          R="$GITHUB_REPOSITORY"; CUR="$GITHUB_RUN_ID"; K="$KEEP_RUNS"; L=/tmp/prune-runs.tsv
-          # R78.10：GITHUB_TOKEN 在默认只读仓库里拿不到 actions: write → DELETE 403。
-          # 可选 PAT secret（fine-grained / Actions: write）优先；没有就用内置 token。
+          set -u
+          R="$GITHUB_REPOSITORY"
           TOKEN="${GH_TOKEN:-}"
           if [ -n "${ACTIONS_CLEANUP_TOKEN:-}" ]; then TOKEN="$ACTIONS_CLEANUP_TOKEN"; fi
           export GH_TOKEN="$TOKEN"
-          if ! gh api "repos/$R/actions/runs?per_page=100" --paginate \
-               --jq '.workflow_runs[] | [.databaseId,.run_number,(.conclusion // "")] | @tsv' \
-               > "$L" 2>/tmp/prune-list.err; then
-            echo "[prune] 拉取列表失败（不影响编译）：$(tail -1 /tmp/prune-list.err)"; exit 0; fi
-          sort -t $'\t' -k2,2nr "$L" -o "$L"
-          n=0; d=0; shown=0
-          while IFS=$'\t' read -r id num concl; do
-            if [ -z "$id" ]; then continue; fi
-            n=$((n+1))
-            if [ "$n" -le "$K" ] || [ "$id" = "$CUR" ]; then continue; fi
-            case "$concl" in ''|null) continue ;; esac
-            if gh api -X DELETE "repos/$R/actions/runs/$id" >/dev/null 2>/tmp/prune-del.err; then
+          WF_ID=$(gh api "repos/$R/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id') || exit 0
+          gh api "repos/$R/actions/workflows/$WF_ID/runs?per_page=100" > /tmp/prune-runs.json 2>/tmp/prune-list.err \
+            || { echo "[prune] 拉取列表失败（不影响编译）：$(tail -1 /tmp/prune-list.err)"; exit 0; }
+          python3 - <<'PY'
+          import json, os, subprocess
+          KEEP = int(os.environ.get('KEEP', '5'))
+          cur = int(os.environ['GITHUB_RUN_ID'])
+          R = os.environ['GITHUB_REPOSITORY']
+          d = json.load(open('/tmp/prune-runs.json'))
+          rs = [r for r in d.get('workflow_runs', [])
+                if r.get('status') == 'completed' and r['id'] != cur]
+          rs.sort(key=lambda r: r.get('created_at', ''), reverse=True)
+          keep_history = max(0, KEEP - 1)
+          drop = rs[keep_history:]
+          deleted = 0; shown = 0
+          for r in drop:
+              print('[prune] 删除旧 run #%s (%s)' % (r['run_number'], r['id']))
+              p = subprocess.run(['gh', 'api', '--method', 'DELETE',
+                                  'repos/' + R + '/actions/runs/' + str(r['id'])],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+              if p.returncode == 0:
+                  deleted += 1
+              elif shown == 0:
+                  print('[prune] 删除失败（同类错误只报一次）：%s' % ((p.stderr or '').strip().splitlines() or [''])[-1])
+                  shown = 1
+          print('[prune] 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d / 待删 %d 条'
+                % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), deleted, len(drop)))
+          if deleted == 0 and drop:
+              print('[prune] ⚠ 0 条被删：GITHUB_TOKEN 缺 actions: write。')
+              print('[prune]   修复：Settings → Actions → General → Workflow permissions 改『Read and write』，')
+              print('[prune]   或建仓库 secret ACTIONS_CLEANUP_TOKEN（PAT / Actions: write）。')
+              print('[prune]   也可本机跑 sh scripts/prune-runs.sh --apply（用自己账号，立即可删）。')
+          PY
+      # ★ R129 · 同上：Release 清理也放第一个 job，每次编译都执行。
+      #   5.4 的教训：publish 失败时末尾 cleanup 会被 skipped，旧 Release 就一直堆着。
+      #   与末尾 cleanup job 同款幂等逻辑（成功路径还会再确认一次），重复执行无害。
+      - name: 自动清理旧 Release（每次编译都执行 · 只留最新 5 个）
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ env.KEEP_RELEASES }}
+        run: |
+          set -u
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
+            --json tagName,createdAt \
+            --jq 'map(select(.tagName|startswith("fw-"))) | sort_by(.createdAt) | reverse | .[] | .tagName' \
+            > /tmp/prune-tags 2>/tmp/prune-tags.err \
+            || { echo "[prune-release] 拉取列表失败（不影响编译）：$(tail -1 /tmp/prune-tags.err)"; exit 0; }
+          n=0; d=0
+          while read -r t; do
+            n=$((n+1)); [ "$n" -le "$KEEP" ] && continue
+            if gh release delete "$t" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes >/dev/null 2>&1; then
               d=$((d+1))
-            elif [ "$shown" = 0 ]; then
-              echo "[prune] 删除失败（同类错误只报一次）：$(tail -1 /tmp/prune-del.err)"; shown=1
             fi
-          done < "$L"
-          echo "[prune] 共 $n 条，保留最近 $K 条，清理 $d 条（当前 run 与进行中跳过）"
-          if [ "$d" = 0 ] && [ "$n" -gt "$K" ]; then
-            echo "[prune] ⚠ 0 条被删：GITHUB_TOKEN 缺 actions: write。"
-            echo "[prune]   修复：Settings → Actions → General → Workflow permissions 改『Read and write』，"
-            echo "[prune]   或建仓库 secret ACTIONS_CLEANUP_TOKEN（PAT / Actions: write）。"
-            echo "[prune]   也可本机跑 sh scripts/prune-runs.sh --apply（用自己账号，立即可删）。"
-          fi
+          done < /tmp/prune-tags
+          echo "[prune-release] 共 $n 个 fw-* Release，保留最新 $KEEP 个，清理 $d 个"
       - name: 批次时间戳（UTC+8 · 秒级）
         id: s
         run: |
