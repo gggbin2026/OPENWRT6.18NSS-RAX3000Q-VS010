@@ -7,6 +7,12 @@ if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
 #   若那一环没跑（模块缺失 / 服务被精简 / wifi_offload 未开），本脚本在 S23
 #   检测 phy 为空时补一次，绝不重复加载（lsmod 已加载就跳过），避免 Q6 wedge。
 #   S23 排在 S24 nwrt-mode 之前：先有 phy，wifi config 才生成得了 radio。
+#   ★ R127 · AP 开机「卡机」修复：上游 /etc/init.d/nss(S19) 加载 12.2-156 固件 + Q6 起核
+#     约 39s（仓库自证 NSS 射频 58~90s 才起来），procd rc.d 串行 → 原 S23 在 phy=0 时
+#     还要阻塞 5+15=20s，S24 再 15s，uhttpd(S50)/SSH 全被推后，体感「刷机后卡机」。
+#     现在 S23 补加载改【后台异步】：主链立即通过，uhttpd/dropbear/TTYD 提前就绪；
+#     后台等待放宽到 90s 与真实晚到对齐，不再写误导性 FAILED。
+#     🔴 不碰上游 nss 服务（ath11k 唯一加载触发者）、不新增常驻/定时器、不改无线参数。
 START=23
 USE_PROCD=0
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
@@ -48,7 +54,8 @@ boot() {
   load_mod ath11k nss_offload=1 frame_mode=2 || true
   load_mod ath11k_ahb || true
   i=0
-  while [ "$i" -lt 15 ] && [ "$(phy_count)" -eq 0 ]; do sleep 1; i=$((i+1)); done
+  # R127：异步后台里可以放宽到 90s（与 NSS 射频 58~90s 对齐），不再拖主 init 链
+  while [ "$i" -lt 90 ] && [ "$(phy_count)" -eq 0 ]; do sleep 1; i=$((i+1)); done
   N=$(phy_count)
   if [ "$N" -gt 0 ]; then
     printf 'OK bringup: %s 个 phy（S23 补加载）\n' "$N" > "$ST"
@@ -62,4 +69,13 @@ boot() {
   fi
   return 0
 }
-start(){ boot; }
+start(){
+  # R127 · 一次性串口心跳（39s 静默不再误判死机；零常驻、零定时器）
+  #   🔴 不写 logd：门禁 ⑪ 要求 OK/INFO 裸 logger 全走 nwrt_qlog（quiet 静默），
+  #      而心跳恰恰要在串口可见 → 直接写 /dev/console，不进 logread、不涨 64KB 环形日志。
+  [ -w /dev/console ] && printf 'nwrt-wifi: NSS 12.2-156 起核中（约 40s，串口静默属正常）；后台补加载不阻塞 WEB/SSH
+' > /dev/console 2>/dev/null || true
+  # 后台跑补加载：主 init 链立即继续（S24→S26→S28→uhttpd→S99 提前就绪）
+  ( boot ) >/dev/null 2>&1 &
+  return 0
+}

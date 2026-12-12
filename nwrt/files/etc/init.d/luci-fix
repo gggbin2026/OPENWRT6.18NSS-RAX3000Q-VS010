@@ -86,7 +86,7 @@ start() {
   # R112 · overlay 遮蔽兜底：恢复本仓全部 UBNT 自定义静态资源
   if [ -d /rom/www/luci-static/ubnt ]; then
     mkdir -p /www/luci-static/ubnt 2>/dev/null || true
-    for f in cascade.css main.css login.css nwrt-traffic.js r96-dark.css ubnt-dark.css; do
+    for f in cascade.css main.css login.css nwrt-traffic.js nwrt-port-status.js r96-dark.css ubnt-dark.css; do
       [ -s "/www/luci-static/ubnt/$f" ] || cp -f "/rom/www/luci-static/ubnt/$f" "/www/luci-static/ubnt/$f" 2>/dev/null || true
     done
     nwrt_qlog luci-fix "R112 从 /rom 恢复 UBNT 主题资源（overlay 遮蔽修复）"
@@ -134,6 +134,9 @@ start() {
         sed -i 's|</head>|<link rel="stylesheet" href="/luci-static/ubnt/r96-dark.css"></head>|' "$t" 2>/dev/null || true
       grep -q 'r97-24h' "$t" || \
         sed -i 's|</head>|<script>/* r97-24h */(function(){function c(t){return t.replace(/(\d{1,2}):(\d{2}):(\d{2})\s*([AaPp])\.?[Mm]\.?/g,function(m,h,mi,s,a){h=+h;if(/p/i.test(a)\&\&h<12)h+=12;if(/a/i.test(a)\&\&h===12)h=0;return (h<10?"0":"")+h+":"+mi+":"+s;});}function w(n){if(n.nodeType===3){var v=n.nodeValue,r=c(v);if(r!==v)n.nodeValue=r;return;}if(n.childNodes)for(var i=0;i<n.childNodes.length;i++)w(n.childNodes[i]);}function go(){w(document.body);}if(document.readyState!=="loading")go();else document.addEventListener("DOMContentLoaded",go);if(window.MutationObserver)new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true,characterData:true});})();</script></head>|' "$t" 2>/dev/null || true
+      # R126 · 状态总览「端口状态」按 sysfs 真值补连接状态/速率（同样只在非 *.ut 模板注入）
+      grep -q 'nwrt-port-status.js' "$t" || \
+        sed -i 's|</head>|<script src="/luci-static/ubnt/nwrt-port-status.js" defer></script></head>|' "$t" 2>/dev/null || true
     done
   fi
   # R109 · 5.4 同款：官方 rootfs 无 crt/key 时 HTTP 80 会被 302 到起不来的 443

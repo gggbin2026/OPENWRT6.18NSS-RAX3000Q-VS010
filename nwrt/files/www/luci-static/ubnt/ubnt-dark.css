@@ -257,3 +257,144 @@ body:not(.nw-ui) .nw-nav .nw-nav-a{
   body:not(.nw-ui) .nw-nav{max-width:172px !important}
 }
 /* R122-ONE-ROW-MERGED  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */
+
+
+/* ══ R126 · LuCI 高级后台恢复「仿 UBNT 左侧竖排按钮菜单」 ══════════════════
+   根因：R119/R122 为修「header 撑到 250px / 内容被挤到下半屏」，把
+   body:not(.nw-ui)（= LuCI 后台）的一级菜单明确复原成顶部横向 flex，
+   并把自研 .nw-nav 胶囊钉到 header 右侧 → 实机就成了「OPENWRT 原始的、在上面点」。
+   R126 只改布局形态，不重蹈 R114 覆辙：
+     · 侧栏用 position:fixed 脱离 header 文档流，header 仍严格 44px，不会被撑高；
+     · 主内容 margin-left 让位，不靠 padding-top 硬挤；
+     · 下拉子菜单改 static 内嵌竖排（不再依赖 header 绝对定位基准）；
+     · 作用于 body:not(.nw-ui)，自研 AP/WDS 页（body.nw-ui）一行不受影响；
+     · 保留 R119-LUCI-RESET / R122-ONE-ROW-MERGED 字样，外部断言不破。
+   🔴 不改 ucode *.ut 模板、不新增脚本常驻 / 定时器、不动 build.yml。 */
+body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+body:not(.nw-ui) .navbar{
+  height:44px !important;min-height:44px !important;max-height:44px !important;
+  padding-right:400px !important;overflow:visible !important}
+body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+  position:fixed !important;left:0 !important;right:auto !important;top:44px !important;
+  width:196px !important;max-width:196px !important;
+  height:calc(100vh - 44px) !important;max-height:calc(100vh - 44px) !important;
+  display:flex !important;flex-direction:column !important;flex-wrap:nowrap !important;
+  align-items:stretch !important;gap:0 !important;
+  margin:0 !important;padding:10px 8px 24px !important;
+  border:0 !important;border-right:1px solid #22334b !important;border-radius:0 !important;
+  background:#0b1422 !important;overflow-x:hidden !important;overflow-y:auto !important;
+  z-index:900 !important}
+body:not(.nw-ui) #topmenu > li,body:not(.nw-ui) #mainmenu > li,
+body:not(.nw-ui) .mainmenu > li{
+  display:block !important;float:none !important;width:100% !important;
+  margin:0 !important;padding:0 !important;position:relative !important}
+body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a,
+body:not(.nw-ui) .mainmenu > li > a{
+  display:block !important;width:100% !important;margin:4px 0 !important;
+  padding:9px 12px !important;border:1px solid #22334b !important;border-radius:8px !important;
+  background:#0f1c2e !important;color:#cfe0f5 !important;
+  font-size:12.5px !important;line-height:1.4 !important;white-space:normal !important}
+body:not(.nw-ui) #topmenu > li > a:hover,body:not(.nw-ui) #mainmenu > li > a:hover,
+body:not(.nw-ui) #topmenu > li.active > a,body:not(.nw-ui) #mainmenu > li.active > a,
+body:not(.nw-ui) #topmenu > li > a.active,body:not(.nw-ui) #mainmenu > li > a.active{
+  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
+/* 下拉子菜单：内嵌竖排（R119 的 absolute+hover 隐藏在这里被后写覆盖） */
+body:not(.nw-ui) #topmenu .dropdown-menu,body:not(.nw-ui) #mainmenu .dropdown-menu,
+body:not(.nw-ui) .mainmenu .dropdown-menu{
+  position:static !important;display:block !important;float:none !important;
+  min-width:0 !important;width:100% !important;margin:2px 0 6px !important;
+  padding:2px 0 2px 10px !important;border:0 !important;border-left:2px solid #22334b !important;
+  border-radius:0 !important;background:transparent !important;box-shadow:none !important;
+  flex-direction:column !important;z-index:auto !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a,body:not(.nw-ui) #mainmenu .dropdown-menu a,
+body:not(.nw-ui) .mainmenu .dropdown-menu a{
+  display:block !important;width:auto !important;margin:2px 0 !important;padding:5px 8px !important;
+  border:0 !important;border-radius:6px !important;background:transparent !important;
+  color:#8fa3bd !important;font-size:11.5px !important;white-space:normal !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a:hover,
+body:not(.nw-ui) #mainmenu .dropdown-menu a:hover{background:#1c3559 !important;color:#fff !important}
+/* 主内容让位：只平移，不改 padding-top，避免 R114 的「内容下坠」回归 */
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  margin-left:196px !important;margin-top:0 !important;width:auto !important;
+  max-width:calc(100% - 196px) !important;padding-left:14px !important;padding-top:10px !important}
+body:not(.nw-ui) #indicators,body:not(.nw-ui) .pull-right{max-width:380px !important}
+/* 原生状态总览「端口状态」浅色卡：染成同一套 UBNT 深色 + 让状态/速率文字清晰 */
+body:not(.nw-ui) .ifacebox,body:not(.nw-ui) .ifacebox span,
+body:not(.nw-ui) [id*="port"],body:not(.nw-ui) [class*="port-status"],
+body:not(.nw-ui) [class*="portstatus"]{
+  background:#0f1c2e !important;color:#cfe0f5 !important;border-color:#22334b !important}
+body:not(.nw-ui) .ifacebox .nw-port-state{color:#a9f0cf !important;font-weight:600 !important}
+body:not(.nw-ui) .ifacebox .nw-port-down{color:#8fa3bd !important}
+@media(max-width:900px){
+  body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+  body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{width:148px !important;max-width:148px !important}
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+  body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+    margin-left:148px !important;max-width:calc(100% - 148px) !important}
+  body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+  body:not(.nw-ui) .navbar{padding-right:180px !important}
+}
+/* R126-LUCI-LEFT-MENU  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */
+
+
+/* ══ R127 · 高级后台统一深色底 + 勾选态可见（仿 5.4 老仓「后台与门户同皮」）════
+   根因（实读 ubnt-dark.css 49-53 / cascade.css 48-53）：
+     裸 `input,select,textarea` 规则把【所有 input】强塞深底 + 999px 圆角 + padding，
+     checkbox / radio 只被 `border-radius:3px;padding:0` 修了一下，没有
+     appearance:none / accent-color / :checked 状态样式 → 原生勾选框在深底上
+     勾是黑的（或渲染成白块），"全白、看不出是否点上"。
+     上游 luci-mod-status 的 .ifacebox / 徽章 / 下拉 option 也没被染到 → 一片白。
+   R127 统一色阶：卡片 #0f1c2e / 输入 #0c1726 / 边框 #22334b / 选中 #1c3559，
+     勾选态用蓝底白勾 + :focus-visible 蓝环，选中行同色高亮，一眼看出点没点上。
+   🔴 只作用 body:not(.nw-ui)（LuCI 高级后台）—— 用户明确「其它界面不要参考」，
+     自研 AP / WDS 页（body.nw-ui）一行不受影响；不动 ucode *.ut 模板、
+     不新增脚本 / 常驻 / 定时器、不改颜色变量、不碰 build.yml。
+   🔴 保留 R126-LUCI-LEFT-MENU / R122 / R119 / R99 历史标记，外部断言不破。 */
+body:not(.nw-ui) input[type=checkbox],body:not(.nw-ui) input[type=radio]{
+  appearance:none !important;-webkit-appearance:none !important;-moz-appearance:none !important;
+  display:inline-block !important;vertical-align:middle !important;
+  width:16px !important;height:16px !important;min-width:16px !important;max-width:16px !important;
+  margin:0 7px 0 0 !important;padding:0 !important;
+  background:#0c1726 !important;border:1px solid #3a5578 !important;
+  border-radius:4px !important;box-shadow:none !important;
+  cursor:pointer !important;accent-color:#2f7bff !important}
+body:not(.nw-ui) input[type=radio]{border-radius:50% !important}
+body:not(.nw-ui) input[type=checkbox]:hover,body:not(.nw-ui) input[type=radio]:hover{
+  border-color:#2f7bff !important;background:#13233d !important}
+body:not(.nw-ui) input[type=checkbox]:checked,body:not(.nw-ui) input[type=radio]:checked{
+  background:#2f7bff !important;border-color:#4b8dff !important}
+body:not(.nw-ui) input[type=checkbox]:checked::after{
+  content:'✓' !important;display:block !important;text-align:center !important;
+  color:#fff !important;font-size:13px !important;font-weight:700 !important;line-height:14px !important}
+body:not(.nw-ui) input[type=radio]:checked::after{
+  content:'' !important;display:block !important;width:6px !important;height:6px !important;
+  margin:4px auto 0 !important;border-radius:50% !important;background:#fff !important}
+body:not(.nw-ui) input[type=checkbox]:focus-visible,body:not(.nw-ui) input[type=radio]:focus-visible,
+body:not(.nw-ui) input:focus-visible,body:not(.nw-ui) select:focus-visible{
+  outline:none !important;border-color:#2f7bff !important;
+  box-shadow:0 0 0 2px #2f7bff55 !important}
+body:not(.nw-ui) input[type=checkbox]:disabled,body:not(.nw-ui) input[type=radio]:disabled{
+  opacity:.55 !important;cursor:not-allowed !important}
+/* 下拉 option / 列表 / 选中行：与卡片同一底色，杜绝白底 */
+body:not(.nw-ui) select option,body:not(.nw-ui) optgroup,
+body:not(.nw-ui) .ifacebox,body:not(.nw-ui) .ifacebadge,body:not(.nw-ui) .zonebadge,
+body:not(.nw-ui) .badge,body:not(.nw-ui) .label,body:not(.nw-ui) .tag,
+body:not(.nw-ui) .cbi-section-table,body:not(.nw-ui) .cbi-section-node,
+body:not(.nw-ui) .cbi-value-field,body:not(.nw-ui) .table td,
+body:not(.nw-ui) [class*="port-status"],body:not(.nw-ui) [class*="portstatus"],
+body:not(.nw-ui) [id*="port"],body:not(.nw-ui) .alert-message,
+body:not(.nw-ui) .cbi-tabmenu,body:not(.nw-ui) .cbi-page-actions{
+  background:#0f1c2e !important;color:#cfe0f5 !important;border-color:#22334b !important}
+body:not(.nw-ui) select option:checked,body:not(.nw-ui) select option:hover{
+  background:#1c3559 !important;color:#fff !important}
+body:not(.nw-ui) .selected > a,body:not(.nw-ui) [aria-current=page],
+body:not(.nw-ui) tr.selected td,body:not(.nw-ui) tr.active td,
+body:not(.nw-ui) .cbi-tabmenu li.active a,body:not(.nw-ui) .active > a{
+  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
+body:not(.nw-ui) label:has(input:checked),body:not(.nw-ui) .cbi-value:has(input:checked){
+  color:#fff !important}
+body:not(.nw-ui) .ifacebox .nw-port-state{color:#a9f0cf !important;font-weight:600 !important}
+body:not(.nw-ui) .ifacebox .nw-port-down{color:#8fa3bd !important}
+/* R127-UNIFORM-DARK  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */

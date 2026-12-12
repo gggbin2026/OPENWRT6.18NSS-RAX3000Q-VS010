@@ -82,3 +82,5 @@ etc/config/wireless
 etc/nwrt/DISCLAIMER.txt
 # R125 · 补 WDS 页原生只读扫描 CGI（修 R115 断链）
 www/cgi-bin/nwrt-scan
+# R126 · LuCI 状态页端口状态/速率真值前端（零常驻）
+www/luci-static/ubnt/nwrt-port-status.js

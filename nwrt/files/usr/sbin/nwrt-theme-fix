@@ -13,7 +13,7 @@ TD=/usr/share/ucode/luci/template/themes
 UD=/www/luci-static/ubnt
 RUD=/rom/www/luci-static/ubnt
 MARK=$UD/.r112-base
-NEWMARK='R122-ONE-ROW-MERGED'
+NEWMARK='R127-UNIFORM-DARK'
 MARK2=$UD/.r119-css
 
 pick_base(){
@@ -39,7 +39,7 @@ restore_custom(){
   # overlay 把本仓静态资源 whiteout 掉时，从 squashfs 原样拷回
   [ -d "$RUD" ] || return 0
   mkdir -p "$UD" 2>/dev/null || true
-  for f in cascade.css main.css login.css nwrt-traffic.js r96-dark.css ubnt-dark.css; do
+  for f in cascade.css main.css login.css nwrt-traffic.js r96-dark.css ubnt-dark.css nwrt-port-status.js; do
     [ -s "$UD/$f" ] || cp -f "$RUD/$f" "$UD/$f" 2>/dev/null || true
   done
 }

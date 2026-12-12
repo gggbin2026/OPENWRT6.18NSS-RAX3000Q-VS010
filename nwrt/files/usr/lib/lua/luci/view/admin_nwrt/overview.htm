@@ -39,15 +39,28 @@
   local profile = g("profile", "wds")
   local isap = (profile == "ap")
   local ssid = isap and (uc.ssid2 or "—") or (uc.ssid5 or uc.ssid2 or "—")
-  -- 网口：解析快照 net 字段，逐口读 carrier（io.open，无 ls / 无 fork）
+  -- R126 · 网口状态：只显 4 个真实 RJ45（lan1~lan4，与 nwrt-state / index.html 同白名单），
+  --   不再把 eth0/eth1（DSA master）/ wan / br-lan 混进来；carrier / speed / duplex 全用
+  --   sysfs 真值（io.open 内建读，零 fork），读不到留「— 不可测」，绝不推测补位。
   local ports = {}
-  for n in tostring(g("net", "")):gmatch("%S+") do
-    if n == "wan" or n:match("^lan%d+$") or n:match("^eth%d+$") then
-      local c = "—"
-      local cf = io.open("/sys/class/net/" .. n .. "/carrier", "r")
-      if cf then c = cf:read("*l") or "—"; cf:close() end
-      ports[#ports + 1] = { n, (c == "1") and "已连接" or "未连接" }
+  local function portread(n, f)
+    local h = io.open("/sys/class/net/" .. n .. "/" .. f, "r")
+    if not h then return "" end
+    local x = h:read("*l") or ""; h:close(); return x
+  end
+  for _, n in ipairs({"lan1", "lan2", "lan3", "lan4"}) do
+    local c = portread(n, "carrier")
+    local up = (c == "1")
+    local sp, du = "", ""
+    if up then sp = portread(n, "speed"); du = portread(n, "duplex") end
+    if not sp:match("^%d+$") or sp == "-1" then sp = "" end
+    if du ~= "full" and du ~= "half" then du = "" end
+    local state = up and "已连接" or ((c == "0") and "未连接" or "— 不可测")
+    local rate = ""
+    if up and sp ~= "" then
+      rate = sp .. "M" .. ((du == "full") and " 全双工" or ((du == "half") and " 半双工" or ""))
     end
+    ports[#ports + 1] = { n, state, rate, up }
   end
   local kpi = {
     { "设备名", g("devname"), "固件身份 " .. e(profile) .. "（只读）" },
@@ -146,11 +159,11 @@
       <span class="nw-port">—（快照未读到网口）</span>
       <% else %>
       <% for _, p in ipairs(ports) do %>
-      <span class="nw-port<%=(p[2] == "已连接") and " up" or ""%>"><%=e(p[1])%> · <%=e(p[2])%></span>
+      <span class="nw-port<%=(p[4]) and " up" or ""%>"><%=e(p[1])%> · <%=e(p[2])%><% if p[3] ~= "" then %> · <%=e(p[3])%><% end %></span>
       <% end %>
       <% end %>
     </div>
-    <p class="nw-ovnote">判速看 <code>eth0/eth1</code> 与 NSS debugfs，不看 <code>br-lan</code>（卸载流量不进 Linux 网桥）。构建时间 <b><%=e(g("build"))%></b>。</p>
+    <p class="nw-ovnote">4 个 RJ45 显示内核从 PHY 读到的协商速率 / 双工（sysfs 真值）；未连接显「未连接」，读不到显「— 不可测」，不伪造。判速看 <code>eth0/eth1</code> 与 NSS debugfs，不看 <code>br-lan</code>（卸载流量不进 Linux 网桥）。构建时间 <b><%=e(g("build"))%></b>。</p>
   </div>
 </div>
 <!-- R111 · 5.4 老仓同款 WDS 桥接信号值（免登录只读端点，复用本页无定时器） -->

@@ -47,7 +47,7 @@ feed_css(){
     [ -f "$c" ] || continue
     # R119：旧 CSS（只有 R99-UBNT、缺 R119-LUCI-RESET）先从 /rom 干净源重建，
     # 再 append 新版 ubnt-dark.css；否则旧全局裸规则永远留在 LuCI 后台。
-    grep -q 'R122-ONE-ROW-MERGED' "$c" && continue
+    grep -q 'R127-UNIFORM-DARK' "$c" && continue
     RC="/rom$c"
     [ -f "$RC" ] && cp -f "$RC" "$c" 2>/dev/null || true
     [ -f "$DARK" ] && cat "$DARK" >> "$c" 2>/dev/null || true
@@ -123,7 +123,7 @@ start(){
   # ① IP 直达 —— 三层里最后一层，硬写
   restore /rom/www/index.html /www/index.html
   restore "$ROM_DARK" "$DARK"
-  for f in nwrt-traffic.js r96-dark.css main.css login.css; do
+  for f in nwrt-traffic.js nwrt-port-status.js r96-dark.css main.css login.css; do
     restore "/rom/www/luci-static/ubnt/$f" "/www/luci-static/ubnt/$f"
   done
   restore /rom/www/cgi-bin/nwrt-state /www/cgi-bin/nwrt-state
