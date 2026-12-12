@@ -46,7 +46,7 @@ sh nwrt/scripts/sync-upstream.sh --check      # 只看上游有没有新提交 /
 sh nwrt/scripts/sync-upstream.sh --merge      # 吸收上游修复 + 更新 PIN + 门禁
 sh nwrt/scripts/prune-unrelated.sh            # dry-run 看可删清单
 sh nwrt/scripts/prune-unrelated.sh --apply    # 真删：无关平台 + 杂项，幂等
-sh nwrt/scripts/ci-gate.sh                   # ✅ 20/20 PASS 才 push
+sh nwrt/scripts/ci-gate.sh                   # ✅ 178/178 PASS 才 push
 ```
 
 同步走**文件级**（不 `git merge`），所以不会和 `nwrt/`、根 README、精简清单打架；每次同步后会自动重跑精简，仓库始终干净。详见 `UPSTREAM-SYNC.md`。
@@ -83,7 +83,9 @@ sh nwrt/scripts/compact-repo.sh --apply --yes-i-understand   # 压历史，地�
 
 ## R86 · 本仓只留定制层，编译直接拉上游
 
-🔴 **这次可以清空仓库了** —— 因为编译树不再来自本仓。
+✅ **已完成 2026-12**（历史说明，勿重复执行）：清空源码树 / 压历史这两步已经做过，以下是当时记录。
+
+🔴 当时说明：编译树不再来自本仓，所以可以清空仓库。
 
 | | 改前（R79~R85） | 改后（R86） |
 |---|---|---|
@@ -93,11 +95,11 @@ sh nwrt/scripts/compact-repo.sh --apply --yes-i-understand   # 压历史，地�
 | `.github/ci/ipq50xx/*.config` | 必须留在本仓 | 来自 `openwrt/`（上游树自带），本仓不用留 |
 | 仓库体积 | 296.8 MB（含 73,488 条历史） | 精简 + 压历史后约 **5 MB** |
 
-编译前 `upstream-preflight.sh` 仍会比对上游 HEAD、写对齐报告、跑 🔴 红线体检（NSS 12.2+LOW / RAX3000Q caldata / 三机型板级），上游改坏了直接停编。`source_ref` 填 commit 可锁定复现；留空就跟进上游最新。
+编译前 `upstream-preflight.sh` 仍会比对上游 HEAD、写对齐报告、跑 🔴 红线体检（NSS 12.2+LOW / RAX3000Q caldata / 三机型板级），上游改坏了直接停编。`source_ref` 填 commit 可锁定复现；**留空 = 用本仓锁定的上游 PIN `1ccf836`**（要跟进上游最新需手填 `source_ref`）。
 
 ```sh
 # ① 解压覆盖 R86 包（build.yml 已改为拉上游）
-sh nwrt/scripts/ci-gate.sh                                   # ✅ 22/22
+sh nwrt/scripts/ci-gate.sh                                   # ✅ 178/178
 git add -A && git commit && git push
 # ② 🔴 现在才允许清：把 fork 整树清成纯定制层（带防呆，workflow 没改会拒绝）
 sh nwrt/scripts/slim-to-custom-layer.sh                     # 看清单

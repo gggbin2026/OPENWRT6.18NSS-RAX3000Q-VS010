@@ -14,38 +14,21 @@ body{font-family:system-ui,-apple-system,"Segoe UI","WenQuanYi Micro Hei",sans-s
 h1,h2,h3,h4,h5,h6,label,legend,p,span,div,li,td,th,small,strong,b{color:#e8eef7 !important}
 a{color:#9dc0ff !important}a:hover{color:#fff !important}
 
-/* ── LEFT VERTICAL BUTTON MENU (the UBNT look the user asked for) ── */
-aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
-.navbar,.navbar-collapse,ul.nav,#topmenu,ul.menu,.cbi-tabmenu,
-.mobile-nav,.mobile-menu-overlay,#header,.header,.brand,.navbar-brand,
-footer,.footer,.side,.nav{
-  background:#0b1422 !important;color:#8fa3bd !important;border-color:#22334b !important}
-aside,nav,.sidebar,.sidebar-panel,#menubar,.main-left,.main > .menu,.menu,
-ul.nav,#topmenu,ul.menu,.side{
-  border-right:1px solid #22334b !important}
-aside a,nav a,.sidebar a,.sidebar-panel a,#menubar a,.main-left a,
-.main > .menu a,.menu a,.navbar a,ul.nav a,#topmenu a,ul.menu a,.nav a,
-.cbi-tabmenu a,.navbar-brand,.side a,.side button,.navigation-sublink,
-.mobile-nav-list a,.sidebar-list a{
+.nw-ui /* ── LEFT VERTICAL BUTTON MENU (the UBNT look the user asked for) ── */
+aside,.nw-ui nav,.nw-ui .sidebar,.nw-ui .sidebar-panel,.nw-ui #menubar,.nw-ui .main-left,.nw-ui .main > .menu,.nw-ui .menu,.nw-ui .navbar,.nw-ui .navbar-collapse,.nw-ui ul.nav,.nw-ui #topmenu,.nw-ui ul.menu,.nw-ui .cbi-tabmenu,.nw-ui .mobile-nav,.nw-ui .mobile-menu-overlay,.nw-ui #header,.nw-ui .header,.nw-ui .brand,.nw-ui .navbar-brand,.nw-ui footer,.nw-ui .footer,.nw-ui .side,.nw-ui .nav{
+  background:#0b1422 !important;color:#8fa3bd !important;border-color:#22334b !important}.nw-ui aside,.nw-ui nav,.nw-ui .sidebar,.nw-ui .sidebar-panel,.nw-ui #menubar,.nw-ui .main-left,.nw-ui .main > .menu,.nw-ui .menu,.nw-ui ul.nav,.nw-ui #topmenu,.nw-ui ul.menu,.nw-ui .side{
+  border-right:1px solid #22334b !important}.nw-ui aside a,.nw-ui nav a,.nw-ui .sidebar a,.nw-ui .sidebar-panel a,.nw-ui #menubar a,.nw-ui .main-left a,.nw-ui .main > .menu a,.nw-ui .menu a,.nw-ui .navbar a,.nw-ui ul.nav a,.nw-ui #topmenu a,.nw-ui ul.menu a,.nw-ui .nav a,.nw-ui .cbi-tabmenu a,.nw-ui .navbar-brand,.nw-ui .side a,.nw-ui .side button,.nw-ui .navigation-sublink,.nw-ui .mobile-nav-list a,.nw-ui .sidebar-list a{
   display:block !important;width:auto !important;margin:4px 8px !important;
   padding:10px 14px !important;border:1px solid #22334b !important;
   border-radius:10px !important;background:#132033 !important;color:#cfe0f5 !important;
   text-decoration:none !important;line-height:1.4 !important;
-  font-size:13px !important;white-space:normal !important}
-aside a:hover,nav a:hover,#menubar a:hover,.main-left a:hover,.menu a:hover,
-ul.nav a:hover,#topmenu a:hover,.cbi-tabmenu a:hover,.side a:hover,.side button:hover,
-.sidebar-list a:hover,.navigation-sublink:hover{
-  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
-aside a.active,nav a.active,.menu a.active,ul.nav a.active,
-#topmenu li.active > a,li.active > a,.cbi-tabmenu a.active,
-.side .on,.side button.on,.sidebar-list .is-active-page,.navigation-sublink.is-active-page{
+  font-size:13px !important;white-space:normal !important}.nw-ui aside a:hover,.nw-ui nav a:hover,.nw-ui #menubar a:hover,.nw-ui .main-left a:hover,.nw-ui .menu a:hover,.nw-ui ul.nav a:hover,.nw-ui #topmenu a:hover,.nw-ui .cbi-tabmenu a:hover,.nw-ui .side a:hover,.nw-ui .side button:hover,.nw-ui .sidebar-list a:hover,.nw-ui .navigation-sublink:hover{
+  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}.nw-ui aside a.active,.nw-ui nav a.active,.nw-ui .menu a.active,.nw-ui ul.nav a.active,.nw-ui #topmenu li.active > a,.nw-ui li.active > a,.nw-ui .cbi-tabmenu a.active,.nw-ui .side .on,.nw-ui .side button.on,.nw-ui .sidebar-list .is-active-page,.nw-ui .navigation-sublink.is-active-page{
   background:#2f7bff !important;color:#fff !important;
-  border-color:#4b8dff !important;font-weight:600 !important}
-/* force nav containers to stack vertically */
-ul.nav,#topmenu,.cbi-tabmenu,.nav,.sidebar-list,.mobile-nav-list{
+  border-color:#4b8dff !important;font-weight:600 !important}.nw-ui /* force nav containers to stack vertically */
+ul.nav,.nw-ui #topmenu,.nw-ui .cbi-tabmenu,.nw-ui .nav,.nw-ui .sidebar-list,.nw-ui .mobile-nav-list{
   display:flex !important;flex-direction:column !important;
-  align-items:stretch !important;overflow-x:visible !important}
-.sidebar-panel,.side{position:sticky !important;top:0 !important;height:100vh !important;
+  align-items:stretch !important;overflow-x:visible !important}.nw-ui .sidebar-panel,.nw-ui .side{position:sticky !important;top:0 !important;height:100vh !important;
   overflow-y:auto !important}
 
 /* ── content / cards / forms / tables ── */
@@ -100,7 +83,7 @@ body div[id*="login"],body .login,.login-card{
    这里只对【header 内】导航恢复单行；左侧竖排按钮菜单（用户要的 UBNT 皮）不变。 */
 #header,.header,.navbar{height:auto !important;min-height:0 !important;
   max-height:none !important;padding:0 10px !important;margin:0 !important;
-  float:none !important;position:static !important}
+  float:none !important;position:relative !important}
 #header ul.nav,#header .nav,.header ul.nav,.header .nav,
 .navbar ul.nav,.navbar .nav{
   display:flex !important;flex-direction:row !important;flex-wrap:wrap !important;
@@ -189,3 +172,88 @@ body div[id*="login"],body .login,.login-card{
 .lc-legend .lc-tag{margin:0 !important}
 .lc-legend-n{color:var(--mut,#8fa3bd) !important;margin-left:8px !important}
 @media(max-width:900px){.lc-grid{grid-template-columns:1fr !important}}
+
+/* ══ R119 · 高级后台布局根治（按实机照片 + 修复前后对照图）══════════════
+   旧版 17–49 行是全局裸 `nav a` / `ul.nav` 规则，被 S99 feed_css 与
+   nwrt-theme-fix append 进 cascade/main/login/mobile.css 后，LuCI 后台
+   header 导航与「系统」下拉子菜单全被改成竖排方块按钮 → header 撑到
+   250px+、内容被挤到下半屏（用户说的「还是上下那种」）。
+   R114 只收敛了 #header ul.nav 的一级 a；R117 只复原了 .nw-nav-a；
+   下拉子菜单 .dropdown-menu li a 一直漏网，且 #header 被设成 static
+   破坏了下拉的绝对定位基准。更关键：feed_css / theme-fix 都用
+   `grep R99-UBNT` 幂等短路 → 旧 overlay 里的脏 CSS 永远不会被重建，
+   新固件里的修好 CSS 也 append 不进去，所以「刷了新版还是错乱」。
+   R119 三段一起做：① 裸规则 scoped 到 body.nw-ui（自研页保留竖排皮）；
+   ② 本段用 body:not(.nw-ui) + 后写 !important 精确复原 LuCI 后台；
+   ③ theme-fix / feed_css 升级幂等标记，强制从 /rom 干净源重建 CSS。 */
+body:not(.nw-ui) #header,body:not(.nw-ui) .header,body:not(.nw-ui) .navbar{
+  position:relative !important;display:flex !important;flex-direction:row !important;
+  align-items:center !important;flex-wrap:nowrap !important;
+  height:44px !important;min-height:44px !important;max-height:44px !important;
+  padding:0 12px !important;margin:0 !important;overflow:visible !important}
+body:not(.nw-ui) #header ul.nav,body:not(.nw-ui) #header .nav,
+body:not(.nw-ui) .header ul.nav,body:not(.nw-ui) .navbar ul.nav,
+body:not(.nw-ui) #menubar,body:not(.nw-ui) .mainmenu,body:not(.nw-ui) .nav{
+  display:flex !important;flex-direction:row !important;flex-wrap:wrap !important;
+  align-items:center !important;overflow:visible !important;
+  border-right:0 !important;margin:0 !important;padding:0 !important}
+body:not(.nw-ui) nav a,body:not(.nw-ui) .nav a,body:not(.nw-ui) ul.nav a,
+body:not(.nw-ui) ul.nav > li > a,body:not(.nw-ui) #menubar a,
+body:not(.nw-ui) .mainmenu a,body:not(.nw-ui) .cbi-tabmenu a,
+body:not(.nw-ui) .dropdown-menu a,body:not(.nw-ui) .dropdown-menu li > a{
+  display:inline-block !important;width:auto !important;margin:0 4px !important;
+  padding:6px 10px !important;border:0 !important;border-radius:0 !important;
+  background:transparent !important;color:#cfe0f5 !important;
+  font-size:12px !important;line-height:1.3 !important;white-space:nowrap !important}
+body:not(.nw-ui) ul.nav > li,body:not(.nw-ui) .dropdown-menu > li{
+  float:none !important;display:block !important;position:relative !important}
+body:not(.nw-ui) .dropdown-menu{
+  position:absolute !important;top:100% !important;left:0 !important;z-index:1000 !important;
+  display:none !important;min-width:170px !important;margin:0 !important;padding:4px 0 !important;
+  background:#132033 !important;border:1px solid #22334b !important;border-radius:8px !important;
+  box-shadow:0 10px 28px #0008 !important;flex-direction:column !important}
+body:not(.nw-ui) .dropdown:hover > .dropdown-menu,
+body:not(.nw-ui) .open > .dropdown-menu,
+body:not(.nw-ui) ul.nav > li:hover > .dropdown-menu{display:block !important}
+body:not(.nw-ui) .dropdown-menu a{display:block !important;margin:0 !important;
+  padding:7px 14px !important;white-space:nowrap !important}
+body:not(.nw-ui) .dropdown-menu a:hover{background:#1c3559 !important;color:#fff !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,
+body:not(.nw-ui) #view,body:not(.nw-ui) .container,body:not(.nw-ui) .content{
+  margin-top:0 !important;padding-top:10px !important}
+body:not(.nw-ui) #header img,body:not(.nw-ui) .header img,
+body:not(.nw-ui) img[src*="logo"]{max-height:30px !important;width:auto !important}
+/* R119-LUCI-RESET  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */
+
+/* ── R122 · 乙方案：两排内容合并进同一条 44px header ─────────────────
+   原来第 2 排是 .htm 里 <nav class="nw-nav">（概览/常用设置/运行状态/系统后台），
+   R122 不改 .htm（门禁 R91 硬查 class="nw-nav"），用本段把它 absolute
+   钉到 header 同一行右侧；header 留 400px 空位，LuCI 原生一级菜单保留在左。
+   整页仍只有一条 44px 横向导航，9 个入口一个不少（原生 5 + 自研 4）。
+   🔴 只作用 body:not(.nw-ui)：自研 AP / WDS 页是 body.nw-ui 且本来无 .nw-nav
+   DOM，一行不受影响。不碰 ucode *.ut 模板、不新增脚本 / 常驻 / 定时器。
+   窄屏胶囊在其 392px 区域内横向滚动，不降级成第二排。
+   兼容保留 R119-LUCI-RESET 字样，外部断言不破。 */
+body:not(.nw-ui) #header,body:not(.nw-ui) .header,body:not(.nw-ui) .navbar{
+  padding-right:400px !important}
+body:not(.nw-ui) .nw-nav{
+  position:absolute !important;top:0 !important;right:8px !important;left:auto !important;
+  z-index:1100 !important;width:auto !important;max-width:392px !important;
+  height:44px !important;min-height:44px !important;max-height:44px !important;
+  display:flex !important;flex-direction:row !important;align-items:center !important;
+  flex-wrap:nowrap !important;gap:2px !important;
+  margin:0 !important;padding:0 2px !important;
+  border:0 !important;border-radius:0 !important;background:transparent !important;
+  overflow-x:auto !important;overflow-y:hidden !important}
+body:not(.nw-ui) .nw-nav::-webkit-scrollbar{display:none !important}
+body:not(.nw-ui) .nw-nav .nw-nav-brand,
+body:not(.nw-ui) .nw-nav .nw-nav-tip{display:none !important}
+body:not(.nw-ui) .nw-nav .nw-nav-a{
+  flex:0 0 auto !important;margin:0 2px !important;padding:5px 9px !important;
+  font-size:11px !important;line-height:1.2 !important}
+@media(max-width:900px){
+  body:not(.nw-ui) #header,body:not(.nw-ui) .header,body:not(.nw-ui) .navbar{
+    padding-right:180px !important;flex-wrap:nowrap !important}
+  body:not(.nw-ui) .nw-nav{max-width:172px !important}
+}
+/* R122-ONE-ROW-MERGED  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */

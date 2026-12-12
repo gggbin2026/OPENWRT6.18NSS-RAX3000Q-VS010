@@ -19,14 +19,14 @@
 - 本仓只需 `nwrt/` 定制层 + workflow + 说明，**不再存 Makefile / target/ / package/ / .github/ci/ipq50xx/**
 - 上游的内核、驱动、DTS、BDF、caldata、NSS 修复 **每次编译自动生效**，不用 fork 整树、不用 `git merge`
 - `.config` 的 3 个上游片段、feeds.conf.default、板级全由 `openwrt/` 提供（`CI_DIR` 是相对编译树路径）；Assemble .config 加了三片段存在性早停，checkout 错仓库会立刻停编
-- `source_ref` 填 commit 可锁定复现；留空跟进上游最新
+- `source_ref` 填 commit 可锁定复现；**留空 = 用本仓锁定的上游 PIN `1ccf836`**，跟进上游最新需手填 `source_ref`
 
 ## 三条命令
 
 ```sh
 sh nwrt/scripts/sync-upstream.sh --check     # 打印上游 HEAD / 本仓 PIN
 sh nwrt/scripts/sync-upstream.sh --merge     # 上游红线体检 + 更新 baseline.env 的 PIN 记录（不写源码回本仓）
-sh nwrt/scripts/ci-gate.sh                   # push 前硬门禁 ✅ 22/22
+sh nwrt/scripts/ci-gate.sh                   # push 前硬门禁 ✅ 178/178
 ```
 
 `--merge` 会临时解包上游 tarball 跑 `check-upstream-fixes.py`，验完即删；**不会**把 11,340 个源码文件写回本仓。PIN 只是「上次核验过的基线」记录，编译前由 `upstream-preflight.sh` 比对，写死某个 sha 反而会挡住上游跟进。
@@ -80,6 +80,6 @@ make defconfig && make -j$(nproc)
 
 `h3c-magic` HEAD 仍是 `1ccf836`（2026-11-29），**无新提交**。上游已带的修复：RAX3000Q caldata raw extract（防 `wmi -110`）、NSS 12.2-156+LOW、QPIC ECC、netifd 晚到、ath11k NSS 256M tx 补丁。
 
-🔴 已知缺口：**MR3000D-CI 无专用 BDF 实体文件**、上游标注无实机测试；红线体检只 warning 不拦编译，详见 `nwrt/docs/刷机与验收.md`。
+🔴 已知缺口：MR3000D-CI **已有 2 份专用 BDF 实体文件**（各 131188 B、魔数 `QCA-ATH11K-BOARD`），但**上游标注无实机测试、射频与 LED 未实机验证**；红线体检只 warning 不拦编译，详见 `nwrt/docs/刷机与验收.md`。
 
 🔴 **边界**：编译依赖 GitHub runner 能访问上游公开仓库。内网/离线编译需要给 `UPSTREAM_TARBALL` 并提供 `openwrt/` 目录（preflight 有兜底同步），否则 checkout 那一步会失败。

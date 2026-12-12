@@ -39,15 +39,19 @@ for i in eth0 eth1; do
 done
 o ts "$ts"; o rx "$rx"; o tx "$tx"
 
-# ── 网口 carrier（内建 glob + read，零 fork）─────────────────────────
+# ── R120 · 物理接口：只 4 个实际 RJ45（内建 read，零 fork）───────────
+#   TTL 实机日志依据：qca8k 90000.mdio-1:11 下挂 PHY 00~03 = lan1~lan4 四个真实口；
+#   wan 是独立 GMAC、eth1 是 DSA master、br-lan 是桥、phy1-ap0 是无线 VAP，
+#   一律不再列出。🔴 若实机是 1WAN+3LAN，只改下面这行白名单即可，其余逻辑不动。
+PHYS='lan1 lan2 lan3 lan4'
 ports=''
-for d in /sys/class/net/*; do
-  [ -e "$d" ] || continue
-  n=${d##*/}
-  case "$n" in lo|ifb*|gre*|sit*|dummy*|bond*|veth*|tunl*) continue ;; esac
+for n in $PHYS; do
+  d=/sys/class/net/$n
+  [ -e "$d" ] || { ports="$ports$n=0::;"; continue; }
   c=0; [ -r "$d/carrier" ] && read -r c < "$d/carrier" 2>/dev/null
   case "$c" in ''|*[!0-9]*) c=0 ;; esac
-  # R114 · 已连接口补真实速率/双工（br-lan / wan / 无线 VAP 无 speed，留空不伪造）
+  # R114 · 速率/双工是内核从 PHY 读到的协商真值：carrier=0 不取；
+  #   speed=-1 / 非数字、duplex 非 full·half 一律留空，绝不推测补位。
   sp=''; du=''
   if [ "$c" = 1 ]; then
     [ -r "$d/speed" ]  && read -r sp < "$d/speed"  2>/dev/null

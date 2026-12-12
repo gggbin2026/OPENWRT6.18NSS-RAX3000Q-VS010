@@ -40,7 +40,7 @@
 - 仓库页面根 `README.md` 已按本仓实际重写（不再是上游 H3C 全家桶介绍）；副本在 `nwrt/README.home.md`。
 - 精简：`sh nwrt/scripts/prune-unrelated.sh --apply` 删无关平台与杂项，幂等、不影响编译。
 - 上游：`sh nwrt/scripts/sync-upstream.sh --merge` 吸收内核/驱动修复；**编译前 `build.yml` 也会自动比对并吸收**，详见 `UPSTREAM-SYNC.md`。
-- 门禁：`sh nwrt/scripts/ci-gate.sh` → ✅ 20/20 PASS 才 push。
+- 门禁：`sh nwrt/scripts/ci-gate.sh` → ✅ 178/178 PASS 才 push。
 
 ## R86 · 编译树来自上游 checkout
 

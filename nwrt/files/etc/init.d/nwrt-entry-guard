@@ -45,7 +45,11 @@ feed_css(){
            /www/luci-static/aurora/main.css \
            /www/luci-static/aurora/login.css ; do
     [ -f "$c" ] || continue
-    grep -q 'R99-UBNT' "$c" && continue
+    # R119：旧 CSS（只有 R99-UBNT、缺 R119-LUCI-RESET）先从 /rom 干净源重建，
+    # 再 append 新版 ubnt-dark.css；否则旧全局裸规则永远留在 LuCI 后台。
+    grep -q 'R122-ONE-ROW-MERGED' "$c" && continue
+    RC="/rom$c"
+    [ -f "$RC" ] && cp -f "$RC" "$c" 2>/dev/null || true
     [ -f "$DARK" ] && cat "$DARK" >> "$c" 2>/dev/null || true
   done
 }
@@ -160,7 +164,7 @@ status(){
   echo "ubnt-dark  = $([ -s "$DARK" ] && echo present || echo MISSING)"
   for c in /www/luci-static/ubnt/cascade.css /www/luci-static/ubnt/main.css \
            /www/luci-static/bootstrap/cascade.css /www/luci-static/aurora/main.css; do
-    [ -f "$c" ] && printf '  %-55s R99-UBNT=%s\n' "$c" "$(grep -q 'R99-UBNT' "$c" && echo yes || echo no)"
+    [ -f "$c" ] && printf '  %-55s R122=%s\n' "$c" "$(grep -q 'R122-ONE-ROW-MERGED' "$c" && echo yes || echo no)"
   done
 }
 case "${1:-start}" in

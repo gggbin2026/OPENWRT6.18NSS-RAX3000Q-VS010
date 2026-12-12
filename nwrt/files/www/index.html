@@ -168,7 +168,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
 </style>
 <!-- R103-24H: 自研界面所有时间统一 24 小时制 -->
 </head>
-<body>
+<body class="nw-ui">
 <div class="app">
 
 <aside class="side">
@@ -344,9 +344,9 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
   <!-- 底部全宽：物理接口（R114 已补真实速率 / 双工） -->
   <div class="card wide">
     <div class="wide-hd"><h2>🔌 物理接口</h2>
-      <span class="cnt">已连接口显示真实速率 / 双工；桥、DSA master、无线 VAP 无 speed，留空不伪造</span></div>
+      <span class="cnt">4 个实际 RJ45 · 已连接口显示 PHY 协商速率 / 双工（sysfs 真值）；未连接显「未连接」，读不到显「—」，不伪造</span></div>
     <div class="ports" id="ports">—</div>
-    <div class="hint" id="ports-hint">纯二层桥：WAN 与 LAN1~4 平级，随便插；本机不发 DHCP，电脑需手动设 <b id="ipmask">172.10.10.x / 255.255.252.0</b>。</div>
+    <div class="hint" id="ports-hint">纯二层桥：4 个 RJ45 平级，随便插；本机不发 DHCP，电脑需手动设 <b id="ipmask">172.10.10.x / 255.255.252.0</b>。</div>
   </div>
 </div>
 
@@ -608,8 +608,11 @@ function render(){
     : 'AP 固件 2.4G / 5G 共用同一个 SSID 与密码。';
 
   var ps='';
+  // R120 · 前端双保险：只认 4 个实际 RJ45，旧 overlay 的 CGI 吐再多也不渲染
+  var allow=['lan1','lan2','lan3','lan4'];
   if(D.ports){var arr=D.ports.split(';');
     for(var i=0;i<arr.length;i++){var kv=arr[i].split('=');if(kv.length<2)continue;
+      if(allow.indexOf(kv[0])<0)continue;
       // R114：值格式 name=carrier:speed:duplex，已连接口补一行真实速率
       var f=kv[1].split(':'), c=f[0]==='1', rate='';
       if(c && f[1]){rate=(f[1]>=1000?(f[1]/1000)+'G':f[1]+'M')
@@ -626,12 +629,12 @@ function render(){
       _ph.innerHTML='上级 DHCP 已分配 <b>'+esc(D.lan_ip||'—')
         +'</b>：电脑「自动获取 IP」即可同网段访问；本机是纯二层 AP，不发 DHCP 服务端、不做 NAT。';
     }else{
-      _ph.innerHTML='纯二层桥：WAN 与 LAN1~4 平级，随便插；本机不发 DHCP，'
+      _ph.innerHTML='纯二层桥：4 个 RJ45 平级，随便插；本机不发 DHCP，'
         +'电脑需手动设同网段地址 <b id="ipmask">'+esc(D.lan_mask||'255.255.252.0')+'</b>。';
     }
   }
   $('topo').innerHTML = wds
-    ? '<b>上级主端</b> ← 5G 4addr → <b>本机 WDS-Z</b> → br-lan → <b>WAN / LAN1~4 / 5G</b><br>纯二层，无 NAT、无 DHCP 服务端、无 IPv6 委派'
+    ? '<b>上级主端</b> ← 5G 4addr → <b>本机 WDS-Z</b> → br-lan → <b>4 个 RJ45 / 5G</b><br>纯二层，无 NAT、无 DHCP 服务端、无 IPv6 委派'
     : '<b>上级网络</b> → br-lan → <b>本机 AP</b> ⇢ 2.4G / 5G 终端<br>纯二层，LAN 自动获取地址，无 DHCP 服务端';
 
   set('s-build',D.build); set('s-kernel',D.kernel);

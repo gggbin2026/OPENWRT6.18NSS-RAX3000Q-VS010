@@ -13,6 +13,8 @@ TD=/usr/share/ucode/luci/template/themes
 UD=/www/luci-static/ubnt
 RUD=/rom/www/luci-static/ubnt
 MARK=$UD/.r112-base
+NEWMARK='R122-ONE-ROW-MERGED'
+MARK2=$UD/.r119-css
 
 pick_base(){
   # 优先「带 mobile.css 的完整主题」；退而求其次只要 cascade.css
@@ -46,8 +48,10 @@ ensure_static(){
   BASELINE=$(pick_base) || return 0
   B=${BASELINE%%|*}; SRC=${BASELINE#*|}
   # 已修过且文件齐 → 直接短路（不每次开机重复 cp，省 flash 写、省 CPU）
-  if [ -f "$MARK" ] && [ -f "$UD/mobile.css" ] && \
-     grep -q 'R99-UBNT' "$UD/cascade.css" 2>/dev/null; then
+  # R119：旧 overlay 的 CSS 含 R99-UBNT 但缺 R119-LUCI-RESET → 必须重建，
+  # 否则 S99/本脚本的幂等短路会让旧版全局裸规则永远留在 LuCI 后台。
+  if [ -f "$MARK" ] && [ -f "$MARK2" ] && [ -f "$UD/mobile.css" ] && \
+     grep -q "$NEWMARK" "$UD/cascade.css" 2>/dev/null; then
     return 0
   fi
   restore_custom
@@ -60,11 +64,12 @@ ensure_static(){
   [ -s "$D" ] || cp -f "$RUD/ubnt-dark.css" "$D" 2>/dev/null || true
   for c in cascade.css main.css login.css mobile.css; do
     f="$UD/$c"; [ -f "$f" ] || continue
-    grep -q 'R99-UBNT' "$f" && continue
+    grep -q "$NEWMARK" "$f" && continue
     [ -s "$D" ] && cat "$D" >> "$f" 2>/dev/null || true
   done
   printf '%s\n' "$B" > "$MARK" 2>/dev/null || true
-  nwrt_qlog nwrt-theme "R112 UBNT 静态底资源补齐 base=$B（一次性）"
+  printf '%s\n' "$NEWMARK" > "$MARK2" 2>/dev/null || true
+  nwrt_qlog nwrt-theme "R119 UBNT 静态底资源重建 base=$B（清旧裸规则）"
 }
 
 ensure_ucode(){
