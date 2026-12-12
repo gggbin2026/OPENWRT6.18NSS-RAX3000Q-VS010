@@ -7,11 +7,11 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
 
 ── 逐文件 ──
      74899  dc365c44ec7ea172  .github/workflows/build.yml
-      1119  32c99adbae50bb13  .r87_changed
+      1119  9c16a7e434fa35e9  .r87_changed
       9368  ffd6467e6c9a2ada  README.md
-      3768  840592b6de078c37  README.wds-ap.md
+      3768  d7cafde7e0eb6661  README.wds-ap.md
       5195  a62d286726e60e8c  UPSTREAM-SYNC.md
-     20967  68dca3aa102f57cc  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
+     21603  2545b9f4830a3c25  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
      74899  dc365c44ec7ea172  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
       9368  ffd6467e6c9a2ada  nwrt/README.home.md
@@ -107,7 +107,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      14427  9a74e7f6531e3e4d  nwrt/config/small-assets.manifest
      12210  34938f3f9bf14eed  nwrt/config/wds-ap.fragment
      11532  b70b83485d37af25  nwrt/docs/6.18NSS稳定性对齐.md
-      5894  2175beb725004350  nwrt/docs/64位U-Boot必读.md
+      5912  15425d6f1f81ec61  nwrt/docs/64位U-Boot必读.md
       2043  9f1cc17b8ad775ac  nwrt/docs/ART与无线校准.md
       6162  359267f6b37a0793  nwrt/docs/BDF与无线修复.md
       3306  746501caf027399e  nwrt/docs/DHCP与SSH防护.md
@@ -115,13 +115,13 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       7478  0459dd6d729f7851  nwrt/docs/LED行为.md
       4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
       3498  7c741ded4054abfa  nwrt/docs/上游同步.md
-      5233  9408ebbde3d8abaa  nwrt/docs/主题与UBNT界面.md
-    174683  91ea72cf086a3a3a  nwrt/docs/修复日志-全量合并-R1-R127.md
+      5239  3ca407e4bcd8e429  nwrt/docs/主题与UBNT界面.md
+    182544  64eb596ef01f7170  nwrt/docs/修复日志-全量合并-R1-R128.md
       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
      15548  e5f2a3e98a1d9abb  nwrt/docs/刷机与验收.md
       2560  52b5da68c8628f22  nwrt/docs/命名口径.md
-     13519  b328c791cbd2366d  nwrt/docs/固件下载页-示例.html
-      4009  7e5fda9563091212  nwrt/docs/固件下载页说明.md
+     13532  577717d7eff6bf6b  nwrt/docs/固件下载页-示例.html
+      4015  358196cb63e5b1f4  nwrt/docs/固件下载页说明.md
      11688  68a872e8c6f8a8d8  nwrt/docs/文件地图与迁移核对.md
       6476  18af2b503b43b983  nwrt/docs/板级真值.md
        504  0c1c390918d7e485  nwrt/docs/界面预览说明.md
@@ -238,7 +238,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      17124  a0bf957e49d3f4c5  nwrt/scripts/board-sync.py
       2422  649e4aab71f3b09f  nwrt/scripts/check-bdf.py
       5507  2e75e0fa14f40489  nwrt/scripts/check-luci-controller.py
-      4230  0d5bdc10527a99d7  nwrt/scripts/check-principles.py
+      4768  228a4d19b407fab3  nwrt/scripts/check-principles.py
       5625  d8746878aeb38508  nwrt/scripts/check-upstream-fixes.py
       1006  aa8305395a1ab127  nwrt/scripts/check-upstream.sh
       5106  ea4a8ab38afc4bbd  nwrt/scripts/check-watchdog-residue.py
@@ -254,7 +254,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       2780  c5ec66c2f0043c38  nwrt/scripts/ci/stage-vendor-dl.sh
       9434  4b0e637870e167fa  nwrt/scripts/ci/verify-rootfs.py
        253  e8cbd73b5f835f5d  nwrt/scripts/clean-runs.sh
-      2850  3a13d468da3a62e4  nwrt/scripts/cleanup-all.sh
+      2849  e0a9d2cda071cf2e  nwrt/scripts/cleanup-all.sh
       4982  592aeea7343e4464  nwrt/scripts/compact-repo.sh
      10267  35dc100e98f92ff1  nwrt/scripts/consolidate-logs.py
       3865  862fc1401283cf9b  nwrt/scripts/dts-refs-check.py
@@ -263,21 +263,21 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       1058  8b290d75d4cdf562  nwrt/scripts/inject-02network.py
       1893  dba1475103d67813  nwrt/scripts/luacheck.py
       1711  3aaef7134657b47b  nwrt/scripts/make-build-meta.py
-     40896  8b3704cb09cd04d3  nwrt/scripts/make-download-page.py
+     40936  fd236059a56b4e9c  nwrt/scripts/make-download-page.py
       3655  251493698272a0a9  nwrt/scripts/mock-step12.py
        885  28d465a501538e6d  nwrt/scripts/oem-stack-check
       7925  676379f35dddc931  nwrt/scripts/offline-check.sh
        373  08547e7eae51d3d2  nwrt/scripts/prepare.sh
-      3891  5be58f6d23e815bf  nwrt/scripts/prune-runs.sh
+      3890  4735b8487f9ebe25  nwrt/scripts/prune-runs.sh
       4975  e0eeb13d7e8b4793  nwrt/scripts/prune-unrelated.sh
       2023  fbe5602daff42fc0  nwrt/scripts/prune-workflows.sh
       2939  679f97f876e69bb9  nwrt/scripts/render-preview.py
-      2720  246a0dc9b38b2b48  nwrt/scripts/rescue-release.sh
+      2719  e92ab086b62b55af  nwrt/scripts/rescue-release.sh
       1128  34d02c9826349f3f  nwrt/scripts/resolve-baseline.sh
       4411  54e7ffbfba5ae060  nwrt/scripts/slim-to-custom-layer.sh
       3359  24a8ef6c5d3b59f3  nwrt/scripts/sync-files.py
       3334  4b5018d0d1bc9cc4  nwrt/scripts/sync-upstream.sh
-     11840  6f677195d27d4483  nwrt/scripts/test-download-page.py
+     11839  5fae15d13b8b1f97  nwrt/scripts/test-download-page.py
       4658  14afdb38c2967350  nwrt/scripts/upstream-preflight.sh
       2158  255951ada0e6390a  nwrt/scripts/vendor-upstream.sh
      17058  3025a106a0f82adb  nwrt/scripts/verify-bootchain.py
@@ -299,4 +299,4 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
 
-原始总大小: 96,514,085 B / 94252.0 KiB / 92.04 MiB
+原始总大小: 96,523,199 B / 94260.9 KiB / 92.05 MiB

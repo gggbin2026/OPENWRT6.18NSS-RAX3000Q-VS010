@@ -27,7 +27,7 @@ case "$MODE" in
   *)     echo "用法: sh scripts/cleanup-all.sh [--dry|--old]"; exit 2 ;;
 esac
 
-NEW=gggbin2026/gggbin2026-vs010-rax3000q-6.18
+NEW=gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010
 OLDR=gggbin2026/WDS-AP-5.4-VS010-RAX3000Q
 
 echo "=== ① 新仓库：保留最近 5 条（成功/失败一视同仁）==="

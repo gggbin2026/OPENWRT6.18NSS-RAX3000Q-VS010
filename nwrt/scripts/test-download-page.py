@@ -6,7 +6,7 @@ import pathlib, subprocess, tempfile, json, sys, hashlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GEN = ROOT / 'scripts/make-download-page.py'
 META = ROOT / 'scripts/make-build-meta.py'
-REPO = 'gggbin2026/gggbin2026-vs010-rax3000q-6.18'
+REPO = 'gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010'
 TAG = 'fw-6.18NSS-46299000000-split'
 STAMP = '20261129-081049'
 PACKAGES = [('vs010','wds'), ('vs010','ap'), ('rax3000q','wds'), ('rax3000q','ap'),

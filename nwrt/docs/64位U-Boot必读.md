@@ -21,7 +21,7 @@
 ## 要下哪个文件（都在本仓库这个目录里）
 
 目录：`最新UBOOT-RAX3000Q-VS010X64/`
-链接：[打开 64 位 U-Boot 文件夹](https://github.com/gggbin2026/gggbin2026-vs010-rax3000q-6.18/tree/main/最新UBOOT-RAX3000Q-VS010X64)
+链接：[打开 64 位 U-Boot 文件夹](https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/tree/h3c-magic/最新UBOOT-RAX3000Q-VS010X64)
 
 | 机型 | 文件 |
 |---|---|
@@ -71,7 +71,7 @@ Jumping to AARCH64 kernel via monitor
 > **必须先刷本仓库 `最新UBOOT-RAX3000Q-VS010X64/` 目录里的 64 位 U-Boot（IPQ50XX-Uboot），再刷本页固件。**
 > VS010 → `VS010/ipq5018_cucc_vs010.mbn`（+ `-ram.uimg`）；RAX3000Q → `RAX3000Q/ipq5018_cmcc_rax3000q.mbn`（+ `-ram.uimg`）；教程见目录内 `刷UBOOT教程.doc` / `中国移动 RAX3000Q - IPQ50XX-Uboot.pdf`。
 > **32 位原厂 U-Boot 引导不了 64 位内核**：会卡在 `Starting kernel ...` / 亮红灯 / 反复回 U-Boot，不是固件坏了。
-> 串口 **1.8V 电平**（VS010），3.3V 模块必须加电平转换、禁止直连。详见 [`docs/64位U-Boot必读.md`](https://github.com/gggbin2026/gggbin2026-vs010-rax3000q-6.18/blob/main/docs/64位U-Boot必读.md)。```
+> 串口 **1.8V 电平**（VS010），3.3V 模块必须加电平转换、禁止直连。详见 [`nwrt/docs/64位U-Boot必读.md`](https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/blob/h3c-magic/nwrt/docs/64位U-Boot必读.md)。```
 
 ## 这份提示会出现在哪些地方
 

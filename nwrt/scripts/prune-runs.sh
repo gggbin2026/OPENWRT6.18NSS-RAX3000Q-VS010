@@ -14,7 +14,7 @@
 # ⚠ 删 run 会连带删它的日志与 artifact，不可恢复；要旧固件先下载到本地。
 # ═══════════════════════════════════════════════════════════════════
 set -u
-REPO="${GITHUB_REPOSITORY:-gggbin2026/gggbin2026-vs010-rax3000q-6.18}"
+REPO="${GITHUB_REPOSITORY:-gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010}"
 CUR="${GITHUB_RUN_ID:-}"
 KEEP="${KEEP_RUNS:-5}"
 KEEP_SUCCESS="${KEEP_LAST_SUCCESS:-0}"

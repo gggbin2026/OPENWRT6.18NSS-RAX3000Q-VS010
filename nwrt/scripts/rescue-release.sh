@@ -6,7 +6,7 @@
 #         在本仓根目录执行： sh scripts/rescue-release.sh
 #   可覆盖：REPO=owner/repo RUN=<run_id> sh scripts/rescue-release.sh
 set -eu
-REPO=${REPO:-gggbin2026/gggbin2026-vs010-rax3000q-6.18}
+REPO=${REPO:-gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010}
 RUN=${RUN:-46840759176}
 TAG="fw-6.18NSS-${RUN}-split"
 command -v gh >/dev/null 2>&1 || { echo "需要 gh CLI：先 gh auth login"; exit 1; }

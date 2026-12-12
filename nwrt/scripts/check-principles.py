@@ -48,12 +48,20 @@ _r127_ok  = ("R127-UNIFORM-DARK" in _r127_css
              and "input[type=checkbox]:checked" in _r127_css
              and "body:not(.nw-ui)" in _r127_css)
 _wb = (R/"files/etc/init.d/nwrt-wifi-bringup").read_text(encoding="utf-8")
+_gen128 = (R/"scripts/make-download-page.py").read_text(encoding="utf-8")
+_cl128 = (R/"scripts/cleanup-all.sh").read_text(encoding="utf-8")
+_r128_ok = ("/tree/h3c-magic/最新UBOOT" in _gen128
+            and "/blob/h3c-magic/nwrt/docs/64位U-Boot必读.md" in _gen128
+            and "R1-R74" not in _gen128
+            and "gggbin2026-vs010-rax3000q-6.18" not in _gen128
+            and "/tree/main/" not in _gen128 and "/blob/main/" not in _gen128
+            and "NEW=gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010" in _cl128)
 _r127_boot = ("( boot ) >/dev/null 2>&1 &" in _wb
               and "-lt 90" in _wb and "/dev/console" in _wb)
 _r126_ok  = "R126-LUCI-LEFT-MENU" in _r126_css and "#topmenu" in _r126_css and _r126_js and _r126_mf
 ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
-   and _r126_ok and _r127_ok and _r127_boot and f"R1 → R{_newest}" in _main,
+   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and f"R1 → R{_newest}" in _main,
    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
    + " pyc=" + str(len(_pyc)) + " lists=" + str([p.name for p in _lists]))
 bad = []
