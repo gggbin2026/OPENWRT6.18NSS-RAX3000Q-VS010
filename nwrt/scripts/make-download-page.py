@@ -169,9 +169,55 @@ def main():
 
     # ③ 日志：6 个 job 各 1 份，按 机型+用途 分块全文合并（绝不只留摘要）
     #    R74：日志文件名带 profile，同机型 WDS/AP 不再互相覆盖。
+    #    R123 日志合并 v2：目录索引（可跳读 + 分片 sha256 追溯）/ 内容去重 /
+    #    ANSI 与 [build] 心跳「只统计不静默删」/ 关键行摘要进 txt / 超大块标注 /
+    #    6 组合缺失如实列出。🔴 原文一字不丢：全文段仍逐行保留，便于 grep 与审计。
+    #    不新增 Release 资产、不动下载页 HTML（界面未改，按约定不出图）。
     logfiles = sorted({p for p in logs.rglob('*.log')}) if logs.is_dir() else []
-    merged = [
-        '# 6.18NSS 分固件构建日志（合并 · 本次 %d 个包一份）' % len(found),
+    ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
+    HEARTBEAT = re.compile(r'^\[build\] 已编译 \d+ 行')
+    KEY_RE = re.compile(
+        r'ERROR|Error [0-9]+|error:|fatal error|\*\*\*|Patch failed|编译失败|'
+        r'\[compile\]|\[name\]|defconfig OK|RESULT:|::error::|WARN|FAILED')
+    ERR_RE = re.compile(r'ERROR|error:|fatal error|编译失败|::error::|FAILED', re.I)
+    EXPECT = {(d, p) for d in ('vs010', 'rax3000q', 'mr3000d-ci') for p in ('wds', 'ap')}
+
+    def _strip_ansi(s):
+        return ANSI.sub('', s)
+
+    seen = {}
+    blocks = []
+    for p in logfiles:
+        d, prof = parse_log(p)
+        try:
+            raw = p.read_text(encoding='utf-8', errors='replace').rstrip('\n')
+        except Exception as e:
+            raw = '(日志读取失败: %s)' % e
+        lines = raw.splitlines()
+        digest = sha(raw.encode('utf-8'))
+        ansi_n = sum(len(ANSI.findall(l)) for l in lines)
+        hb_n = sum(1 for l in lines if HEARTBEAT.search(_strip_ansi(l)))
+        blank_n = sum(1 for l in lines if not l.strip())
+        key_all = [l for l in lines if KEY_RE.search(_strip_ansi(l))]
+        err_n = sum(1 for l in key_all if ERR_RE.search(_strip_ansi(l)))
+        dup = seen.get(digest)
+        if dup is None:
+            seen[digest] = len(blocks) + 1
+        blocks.append(dict(dev=d, prof=prof, src=p.name, raw=raw, n=len(lines),
+                           size=len(raw.encode('utf-8')), sha=digest, ansi=ansi_n,
+                           hb=hb_n, blank=blank_n, err=err_n, key_n=len(key_all),
+                           key=key_all[-25:], dup=dup))
+
+    missing = sorted(EXPECT - {(b['dev'], b['prof']) for b in blocks})
+    total_lines = sum(b['n'] for b in blocks)
+    total_bytes = sum(b['size'] for b in blocks)
+    total_hb = sum(b['hb'] for b in blocks)
+    total_ansi = sum(b['ansi'] for b in blocks)
+    total_err = sum(b['err'] for b in blocks)
+    dup_n = sum(1 for b in blocks if b['dup'])
+
+    hdr = [
+        '# 6.18NSS 分固件构建日志（合并 v2 · 本次 %d 个包一份）' % len(found),
         f'# 生成时间: {now}',
         f'# 仓库: {a.repo}  |  Run: {a.run_id}  |  Release tag: {a.tag}',
         f'# 构建批次: {build_stamp or "—"}  |  批次时间: {build_time}',
@@ -179,22 +225,68 @@ def main():
         f'# 机型: {", ".join(devs) if devs else "（无）"}  |  固件包: {len(found)} 个  |  固件文件: {len(fw)} 个  |  日志片段: {len(logfiles)} 份',
         '# 模型: 最多 3 机型 × 2 用途（WDS / AP）= 6 个分固件包；本次产出 %d 个；AP⇄WDS 模式切换已删除，WDS 主/客切换保留' % len(found),
         '',
+        '=' * 72,
+        '# 总览（R123）',
+        '=' * 72,
+        f'日志片段 {len(logfiles)} 份 / 去重后全文 {len(blocks) - dup_n} 份 / 内容重复 {dup_n} 份（重复片不重复全文，来源仍在目录）',
+        f'合计 {total_lines} 行 / {total_bytes} 字节；关键行 {sum(b["key_n"] for b in blocks)} 条，其中错误类 {total_err} 条',
+        f'降噪统计（只统计、不删原文）：ANSI 转义 {total_ansi} 处 · [build] 心跳 {total_hb} 行 · 空行 {sum(b["blank"] for b in blocks)} 行',
+        ('6 组合齐备 ✅' if not missing else '⚠ 缺失组合（如实列出，不补假日志）：' + ', '.join(f'{d}/{p}' for d, p in missing)),
+        '超大块（>5 MiB）在目录标 ⚠；原文一律不截断，全文段逐行保留。',
+        '',
+        '=' * 72,
+        '# 目录索引（按 #序号 跳读；grep "^## 机型" 可列全部块头）',
+        '=' * 72,
+        '| # | 机型 | 用途 | 来源 | 行数 | 字节 | 关键行 | 错误 | 降噪(ANSI/心跳/空行) | sha256前16 | 起始行 | 备注 |',
+        '|---|---|---|---|---|---|---|---|---|---|---|---|',
     ]
+    toc_head_len = len(hdr)
+    toc_len = len(blocks)
+    # 目录后的空行 1 行；每块正文 = 3 行头 + 全文/重复说明 + 1 行空行
+    cursor = toc_head_len + toc_len + 1
+    toc_rows = []
+    for i, b in enumerate(blocks, 1):
+        body_n = 3 + (1 if b['dup'] else b['n']) + 1
+        note = ('内容同 #%d，全文见 #%d' % (b['dup'], b['dup'])) if b['dup'] else (
+            '⚠ 超大块' if b['size'] > 5 * 1024 * 1024 else '全文')
+        toc_rows.append(
+            f'| {i} | {b["dev"]} | {b["prof"]} | {b["src"]} | {b["n"]} | {b["size"]} | '
+            f'{b["key_n"]} | {b["err"]} | {b["ansi"]}/{b["hb"]}/{b["blank"]} | '
+            f'{b["sha"][:16]} | {cursor} | {note} |')
+        cursor += body_n
+
+    merged = hdr + toc_rows + ['']
     log_blocks = []
-    for p in logfiles:
-        d, prof = parse_log(p)
-        try: txt = p.read_text(encoding='utf-8', errors='replace')
-        except Exception as e: txt = f'(日志读取失败: {e})'
-        head = f'## 机型 {d} · 用途 {prof} · 来源 {p.name} · {len(txt.splitlines())} 行'
-        merged += ['=' * 72, head, '=' * 72, txt.rstrip(), '']
-        lines = txt.splitlines()
-        tail = lines[-60:] if len(lines) > 60 else lines
-        key = [l for l in lines if re.search(
-            r'ERROR|Error [0-9]+|error:|fatal error|\*\*\*|Patch failed|编译失败|\[compile\]|\[name\]|defconfig OK|RESULT:', l)][-25:]
-        log_blocks.append((d, prof, p.name, len(lines), key, tail))
+    for i, b in enumerate(blocks, 1):
+        merged += ['=' * 72,
+                   f'## 机型 {b["dev"]} · 用途 {b["prof"]} · 来源 {b["src"]} · {b["n"]} 行 · 块 #{i}',
+                   '=' * 72]
+        merged += [f'[摘要] 关键行 {b["key_n"]} 条 / 错误类 {b["err"]} 条 / '
+                   f'ANSI {b["ansi"]} 处 / 心跳 {b["hb"]} 行 / 空行 {b["blank"]} 行 / '
+                   f'sha256 {b["sha"]}']
+        if b['key']:
+            merged += ['[关键行摘要（最多 25 条，原文见下方全文）]'] +                       ['  ' + _strip_ansi(x) for x in b['key']]
+        else:
+            merged += ['[关键行摘要] （无）']
+        merged += ['', '[全文开始 · 一字未删]']
+        if b['dup']:
+            merged += [f'[全文] 本片内容与块 #{b["dup"]} 逐字节相同（sha256 {b["sha"]}），'
+                       f'为避免重复占体积，全文见块 #{b["dup"]}；本片来源 {b["src"]} 已登记在目录。']
+        else:
+            merged += b['raw'].splitlines()
+        merged += ['[全文结束]', '']
+        log_blocks.append((b['dev'], b['prof'], b['src'], b['n'], b['key'],
+                           b['raw'].splitlines()[-60:]))
+
     merged += ['=' * 72, '# 固件清单（SHA256 见 sha256sums-all.txt）', '=' * 72]
     for f in fw:
         merged.append(f"{f['sha256']}  {f['size']:>12}  {f['name']}")
+    merged.append('')
+    merged += ['=' * 72,
+               '# 分片追溯（sha256 全值；原始分片不随 Release 发布，仅用于与 Actions artifact 对照）',
+               '=' * 72]
+    for i, b in enumerate(blocks, 1):
+        merged.append(f'{b["sha"]}  #{i}  {b["dev"]}/{b["prof"]}  {b["src"]}')
     merged.append('')
     log_txt = '\n'.join(merged)
     (rel / '固件构建日志.txt').write_text(log_txt, encoding='utf-8')
