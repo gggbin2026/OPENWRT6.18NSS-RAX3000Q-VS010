@@ -17,7 +17,7 @@
 | 刷机 / 验收 | [`nwrt/docs/刷机与验收.md`](nwrt/docs/刷机与验收.md) |
 | 现行执行基准（**唯一**，每次修复优化按此） | [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md) |
 | 全仓文件清单（逐文件带大小） | [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt) |
-| 全部修复历史（唯一日志） | [`nwrt/docs/修复日志-全量合并-R1-R129.md`](nwrt/docs/修复日志-全量合并-R1-R129.md) |
+| 全部修复历史（唯一日志） | [`nwrt/docs/修复日志-全量合并-R1-R130.md`](nwrt/docs/修复日志-全量合并-R1-R130.md) |
 | 跟进上游内核/驱动 | [`UPSTREAM-SYNC.md`](UPSTREAM-SYNC.md) |
 | 本地编译前秒检 | `sh nwrt/scripts/ci-gate.sh` |
 

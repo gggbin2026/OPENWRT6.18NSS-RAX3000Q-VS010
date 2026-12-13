@@ -55,6 +55,16 @@ _r129_ok = ('actions/workflows/$WF_ID/runs' in _wf129
             and 'name: 自动清理旧 Release（每次编译都执行' in _wf129
             and _wf129.find('name: 自动清理历史运行条目（每次编译都执行') < _wf129.find('  build:', _wf129.find('jobs:'))
             and 'actions/runs?per_page=100' not in _wf129)
+_gen130 = (R/"scripts/make-download-page.py").read_text(encoding="utf-8")
+_doc130a = (R/"docs/主题与UBNT界面.md").read_text(encoding="utf-8")
+_doc130b = (R/"docs/固件下载页说明.md").read_text(encoding="utf-8")
+_r130_ok = ('KEEP_RUNS: 5' in _wf129
+            and "--paginate \\" in _wf129
+            and "@tsv" in _wf129
+            and "int(os.environ.get('KEEP') or '5')" in _wf129
+            and '[prune] KEEP=%d' in _wf129
+            and all('修复日志-全量合并-R1-R128.md' not in x for x in (_gen130, _doc130a, _doc130b))
+            and '修复日志-全量合并-R1-R130.md' in _gen130)
 _cl128 = (R/"scripts/cleanup-all.sh").read_text(encoding="utf-8")
 _r128_ok = ("/tree/h3c-magic/最新UBOOT" in _gen128
             and "/blob/h3c-magic/nwrt/docs/64位U-Boot必读.md" in _gen128
@@ -67,7 +77,7 @@ _r127_boot = ("( boot ) >/dev/null 2>&1 &" in _wb
 _r126_ok  = "R126-LUCI-LEFT-MENU" in _r126_css and "#topmenu" in _r126_css and _r126_js and _r126_mf
 ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
-   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and f"R1 → R{_newest}" in _main,
+   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and f"R1 → R{_newest}" in _main,
    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
    + " pyc=" + str(len(_pyc)) + " lists=" + str([p.name for p in _lists]))
 bad = []

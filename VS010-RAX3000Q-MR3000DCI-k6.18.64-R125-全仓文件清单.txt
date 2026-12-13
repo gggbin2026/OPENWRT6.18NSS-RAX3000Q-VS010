@@ -2,17 +2,17 @@
 VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大小）
 设备: 联通 VS010 / 移动 RAX3000Q / 移动 MR3000D-CI ｜ 内核: k6.18.64 ｜ 版本: R125
 ====================================================================================================
-登记文件数 : 292 ｜ 生成时间 : 2026-12-12
+登记文件数 : 292 ｜ 生成时间 : 2026-12-13
 字段       : 字节数  sha256前16位  相对路径
 
 ── 逐文件 ──
-     77410  2e0827fa199f8693  .github/workflows/build.yml
-      1119  c3b81849372f5ba2  .r87_changed
+     78617  aba120b273e08060  .github/workflows/build.yml
+      1119  d6bf9e7c5ac0eb5b  .r87_changed
       9368  ffd6467e6c9a2ada  README.md
-      3768  7a886fc4335e3ace  README.wds-ap.md
+      3768  a37e460cbc6362d6  README.wds-ap.md
       5195  a62d286726e60e8c  UPSTREAM-SYNC.md
-     22302  7ca3dd51900a6b14  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
-     77410  2e0827fa199f8693  nwrt/.github/workflows/build.yml
+     22936  2b60480243fd78f5  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
+     78617  aba120b273e08060  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
       9368  ffd6467e6c9a2ada  nwrt/README.home.md
       4307  8e5b1000c19285cf  nwrt/README.md
@@ -115,13 +115,13 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       7478  0459dd6d729f7851  nwrt/docs/LED行为.md
       4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
       3498  7c741ded4054abfa  nwrt/docs/上游同步.md
-      5239  3ca407e4bcd8e429  nwrt/docs/主题与UBNT界面.md
-    190983  622ecd63fe25558c  nwrt/docs/修复日志-全量合并-R1-R129.md
+      5239  180a943261a6df49  nwrt/docs/主题与UBNT界面.md
+    199388  f6680c0286ac9b60  nwrt/docs/修复日志-全量合并-R1-R130.md
       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
      15548  e5f2a3e98a1d9abb  nwrt/docs/刷机与验收.md
       2560  52b5da68c8628f22  nwrt/docs/命名口径.md
      13532  577717d7eff6bf6b  nwrt/docs/固件下载页-示例.html
-      4015  358196cb63e5b1f4  nwrt/docs/固件下载页说明.md
+      4015  24f6ab2b4a4a4818  nwrt/docs/固件下载页说明.md
      11688  68a872e8c6f8a8d8  nwrt/docs/文件地图与迁移核对.md
       6476  18af2b503b43b983  nwrt/docs/板级真值.md
        504  0c1c390918d7e485  nwrt/docs/界面预览说明.md
@@ -238,7 +238,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      17124  a0bf957e49d3f4c5  nwrt/scripts/board-sync.py
       2422  649e4aab71f3b09f  nwrt/scripts/check-bdf.py
       5507  2e75e0fa14f40489  nwrt/scripts/check-luci-controller.py
-      5254  94c911d16905a68a  nwrt/scripts/check-principles.py
+      5883  8eac557e1fb00a55  nwrt/scripts/check-principles.py
       5625  d8746878aeb38508  nwrt/scripts/check-upstream-fixes.py
       1006  aa8305395a1ab127  nwrt/scripts/check-upstream.sh
       5106  ea4a8ab38afc4bbd  nwrt/scripts/check-watchdog-residue.py
@@ -263,7 +263,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       1058  8b290d75d4cdf562  nwrt/scripts/inject-02network.py
       1893  dba1475103d67813  nwrt/scripts/luacheck.py
       1711  3aaef7134657b47b  nwrt/scripts/make-build-meta.py
-     40936  fd236059a56b4e9c  nwrt/scripts/make-download-page.py
+     40936  b0304e9245c46213  nwrt/scripts/make-download-page.py
       3655  251493698272a0a9  nwrt/scripts/mock-step12.py
        885  28d465a501538e6d  nwrt/scripts/oem-stack-check
       7925  676379f35dddc931  nwrt/scripts/offline-check.sh
@@ -299,4 +299,4 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
 
-原始总大小: 96,537,845 B / 94275.2 KiB / 92.07 MiB
+原始总大小: 96,549,927 B / 94287.0 KiB / 92.08 MiB

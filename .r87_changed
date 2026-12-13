@@ -19,7 +19,7 @@ nwrt/board/shared/dtsi/ipq5018-nss.dtsi
 nwrt/board/shared/dtsi/ipq5018-qcn6122.dtsi
 nwrt/board/shared/ipq-wifi-Makefile-三机型条目.txt
 nwrt/board/shared/ipq50xx-三机型Device.mk.txt
-nwrt/docs/修复日志-全量合并-R1-R129.md
+nwrt/docs/修复日志-全量合并-R1-R130.md
 nwrt/docs/刷机与验收.md
 nwrt/scripts/board-fallback.sh
 nwrt/scripts/ci-gate.sh

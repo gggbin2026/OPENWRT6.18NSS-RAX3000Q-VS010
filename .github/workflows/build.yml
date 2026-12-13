@@ -70,6 +70,10 @@ env:
   UPSTREAM_REPO: FlyFish-go/H3C-Magic-NSS
   UPSTREAM_PIN: 1ccf836b4a649ea1170a9b492a5170d3b3cd4561
   KERNEL_HINT: 6.18.64
+  # R130：R129 的 step 引用了 env.KEEP_RUNS 但这里没定义 → KEEP=""
+  #   → Python int('') ValueError → 清理段崩溃（被 continue-on-error 静默吞掉）。
+  #   对齐 5.4 老仓 vs010-build.yml:75-76 的 KEEP_RUNS / KEEP_RELEASES 双定义。
+  KEEP_RUNS: 5
   KEEP_RELEASES: 5
 
 jobs:
@@ -87,6 +91,8 @@ jobs:
       #   · 只处理 status=completed 且非当前 run；删除 404 / 限流一律忽略；
       #   · 保留 R78.10 的 ACTIONS_CLEANUP_TOKEN（PAT / Actions: write）兜底，
       #     与「0 条被删」的权限诊断提示。
+      #   ★ R130 补漏（本段上线后实测发现）：全局 env 的 KEEP_RUNS 定义、
+      #     --paginate 分页、KEEP 空值容错，三样缺一都会让「每次都执行」名存实亡。
       #   🔴 表达式全放 env，run 块纯文本（门禁 ③ 长度红线）；清理永不阻断编译。
       - name: 自动清理历史运行条目（每次编译都执行 · 页面共留 5 条）
         continue-on-error: true
@@ -101,17 +107,27 @@ jobs:
           if [ -n "${ACTIONS_CLEANUP_TOKEN:-}" ]; then TOKEN="$ACTIONS_CLEANUP_TOKEN"; fi
           export GH_TOKEN="$TOKEN"
           WF_ID=$(gh api "repos/$R/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id') || exit 0
-          gh api "repos/$R/actions/workflows/$WF_ID/runs?per_page=100" > /tmp/prune-runs.json 2>/tmp/prune-list.err \
+          # ★ R130：补回 6.18 自有的 --paginate（R129 照搬 5.4 单页时丢了分页，
+          #   run 超 100 条后最老的永远清不掉）。--jq @tsv 与本机 prune-runs.sh
+          #   同款：--paginate 会对每一页套 jq，输出合并的 TSV，结构无歧义
+          #   （比 gh --slurp 对对象型响应的合并行为更可控）。
+          gh api "repos/$R/actions/workflows/$WF_ID/runs?per_page=100" --paginate \
+            --jq '.workflow_runs[] | [.id,.run_number,.status,.created_at] | @tsv' \
+            > /tmp/prune-runs.tsv 2>/tmp/prune-list.err \
             || { echo "[prune] 拉取列表失败（不影响编译）：$(tail -1 /tmp/prune-list.err)"; exit 0; }
           python3 - <<'PY'
-          import json, os, subprocess
-          KEEP = int(os.environ.get('KEEP', '5'))
+          import os, subprocess
+          # ★ R130：KEEP 未定义/为空时回落 5，绝不因 int('') 崩掉清理段。
+          KEEP = int(os.environ.get('KEEP') or '5')
           cur = int(os.environ['GITHUB_RUN_ID'])
           R = os.environ['GITHUB_REPOSITORY']
-          d = json.load(open('/tmp/prune-runs.json'))
-          rs = [r for r in d.get('workflow_runs', [])
-                if r.get('status') == 'completed' and r['id'] != cur]
-          rs.sort(key=lambda r: r.get('created_at', ''), reverse=True)
+          rs = []
+          for line in open('/tmp/prune-runs.tsv', encoding='utf-8'):
+              p = line.rstrip('\n').split('\t')
+              if len(p) < 4: continue
+              if p[2] != 'completed' or int(p[0]) == cur: continue
+              rs.append({'id': p[0], 'run_number': p[1], 'created_at': p[3]})
+          rs.sort(key=lambda r: r['created_at'], reverse=True)
           keep_history = max(0, KEEP - 1)
           drop = rs[keep_history:]
           deleted = 0; shown = 0
@@ -125,8 +141,8 @@ jobs:
               elif shown == 0:
                   print('[prune] 删除失败（同类错误只报一次）：%s' % ((p.stderr or '').strip().splitlines() or [''])[-1])
                   shown = 1
-          print('[prune] 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d / 待删 %d 条'
-                % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), deleted, len(drop)))
+          print('[prune] KEEP=%d 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d / 待删 %d 条'
+                % (KEEP, min(KEEP, keep_history + 1), min(keep_history, len(rs)), deleted, len(drop)))
           if deleted == 0 and drop:
               print('[prune] ⚠ 0 条被删：GITHUB_TOKEN 缺 actions: write。')
               print('[prune]   修复：Settings → Actions → General → Workflow permissions 改『Read and write』，')
