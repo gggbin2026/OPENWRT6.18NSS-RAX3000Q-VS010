@@ -158,9 +158,60 @@ _r135_ok = ('## 🔴 实机验证情况说明（R135' in _rm135
             and '3000Q 没有实机试' in _cl135 and '口误' in _cl135
             and 'R135' in _cl135 and '9.5 🔴' in _cl135 and '9.6 🔴' in _cl135 and '9.7 🔴' in _cl135
             and '没有实际机器测试过' in _fl135 and '没有实际机器测试过' in _rw135)
+_css136 = _r126_css
+_seg136 = _css136.split('R136-UBNT-READABLE',1)[-1]
+_js136 = (R/"files/www/luci-static/ubnt/nwrt-24h.js")
+_js136t = _js136.read_text(encoding="utf-8") if _js136.is_file() else ""
+_lf136 = (R/"files/etc/init.d/luci-fix").read_text(encoding="utf-8")
+_eg136 = (R/"files/etc/init.d/nwrt-entry-guard").read_text(encoding="utf-8")
+_ov136 = (R/"files/usr/lib/lua/luci/view/admin_nwrt/overview.htm").read_text(encoding="utf-8")
+_mf136 = (R/"files.manifest").read_text(encoding="utf-8")
+_tf136 = (R/"files/usr/sbin/nwrt-theme-fix").read_text(encoding="utf-8")
+_cl136 = _cl135
+_r136_ok = ('## 9.9 🔴 R136 后台可读性契约' in _cl136
+            and '后台可读性契约（见 9.9）' in _cl136
+            and 'R136-UBNT-READABLE' in _css136
+            and '--nw-side:216px' in _css136 and 'clamp(13.5px,1.05vw,16px)' in _css136
+            and '.cbi-tabmenu li > a' in _seg136 and '.cbi-button' in _seg136
+            and '.cbi-dropdown' in _seg136 and 'display:block !important' in _seg136
+            and not re.search(r'(?:color|background):#fff\b', _seg136)
+            and 'R103-24H' in _js136t and 'NWRT_24H' in _js136t
+            and 'www/luci-static/ubnt/nwrt-24h.js' in _mf136
+            and 'nwrt-24h.js' in _tf136 and 'nwrt-24h.js' in _eg136
+            and 'nwrt-24h.js' in _lf136 and "zonename='Asia/Shanghai'" in _lf136
+            and "zonename='Asia/Shanghai'" in _eg136
+            and 'nwrt-24h.js' in _ov136 and 'has24' in _ov136
+            and '9.5 🔴' in _cl136 and '9.6 🔴' in _cl136 and '9.7 🔴' in _cl136 and '9.8 🔴' in _cl136)
+_apnet = (R/"files.ap/etc/config/network").read_text(encoding="utf-8")
+_apcfg = (R/"files.ap/etc/nwrt/user.cfg").read_text(encoding="utf-8")
+_eg137 = (R/"files/etc/init.d/nwrt-entry-guard").read_text(encoding="utf-8")
+_fb137 = (R/"files/usr/sbin/nwrt-ap-fallback").read_text(encoding="utf-8")
+_hp137 = (R/"files/etc/hotplug.d/iface/89-nwrt-ap-fallback").read_text(encoding="utf-8")
+_g137  = (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
+_i137  = (R/"scripts/ci/inject-rootfs.sh").read_text(encoding="utf-8")
+_v137  = (R/"scripts/ci/verify-rootfs.py").read_text(encoding="utf-8")
+_cl137 = _cl135
+_r137_ok = ('## 9.10 🔴 R137 AP 管理地址契约' in _cl137
+            and 'AP 管理地址契约（见 9.10）' in _cl137
+            and "option proto 'static'\n\toption ipaddr '172.10.10.241'" in _apnet
+            and 'R137 · AP 接入点固件出厂：静态管理地址' in _apnet
+            and "option ipaddr '172.10.10.241'" in _apnet
+            and "option netmask '255.255.252.0'" in _apnet
+            and 'lan_proto=static' in _apcfg
+            and '手动静态 IP · 出厂默认' in (R/"files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm").read_text(encoding="utf-8")
+            and 'R137-MGMT' in _eg137 and 'feed_mgmt_ip' in _eg137
+            and 'ip addr replace 172.10.10.241/22' in _eg137
+            and 'ip addr replace' in _fb137 and 'ip addr replace' in _hp137
+            and '[ "$LP" = dhcp ]' in _hp137
+            and 'R137 AP 出厂静态 .241/22' in _g137
+            and 'lan_proto=static' in _i137 and 'lan_proto=static' in _v137
+            and 'AP 出厂静态 172.10.10.241/22' in (R/"files/usr/sbin/nwrt-entry-check").read_text(encoding="utf-8")
+            and 'AP=静态管理地址' in (R/"files/usr/sbin/nwrt-factory-check").read_text(encoding="utf-8")
+            and '9.5 🔴' in _cl137 and '9.6 🔴' in _cl137 and '9.7 🔴' in _cl137
+            and '9.8 🔴' in _cl137 and '9.9 🔴' in _cl137)
 ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
-   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and f"R1 → R{_newest}" in _main,
+   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and f"R1 → R{_newest}" in _main,
    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
    + " pyc=" + str(len(_pyc)) + " lists=" + str([p.name for p in _lists]))
 bad = []

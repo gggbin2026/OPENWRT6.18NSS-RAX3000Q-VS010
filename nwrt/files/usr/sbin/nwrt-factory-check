@@ -60,7 +60,7 @@ T=$(uci -q get wireless.radio1.txpower 2>/dev/null)
   || bad "5G 实际 ch=$C htmode=$H txpower=$T（应 auto/HE160/20 或 28）"
 [ "$(uci -q get wireless.radio1.disabled 2>/dev/null)" = 0 ] && ok "5G 未被禁用" || bad "5G 仍 disabled=1"
 [ -f /etc/nwrt/boot-report ] && ok "boot-report 在" || bad "boot-report 不在（S24 没跑）"
-# R98：AP 是 lan_proto=dhcp，UCI 里 ipaddr 永远空 → 必须验运行态地址
+# R137：AP 出厂 proto=static / .241/22；仍验运行态地址（防 netifd 未生效 / flush）
 IP=$(ip -4 -o addr show dev br-lan 2>/dev/null | sed -n 's/.*inet \([0-9.]*\/[0-9]*\).*/\1/p' | head -1)
 case "$IP" in ''|169.254.*) bad "管理地址缺失/链路本地 ($IP)" ;; *) ok "管理地址 $IP（运行态实测）" ;; esac
 
@@ -75,7 +75,8 @@ grep -q "content=\"$(cat /etc/nwrt/profile 2>/dev/null)\"" /www/index.html 2>/de
 [ "$(/etc/init.d/odhcpd enabled 2>/dev/null && echo on || echo off)" = off ] \
   && ok "odhcpd 服务端已 disable" || bad "odhcpd 仍在自启"
 if [ "$(cat /etc/nwrt/profile 2>/dev/null)" = ap ]; then
-  [ "$(uci -q get network.lan.proto)" = dhcp ] && ok "AP=DHCP 客户端（无固定 IP）" || bad "AP 不是 DHCP 客户端"
+  [ "$(uci -q get network.lan.proto)" = static ] && [ "$(uci -q get network.lan.ipaddr)" = 172.10.10.241 ] \
+    && ok "AP=静态管理地址 .241/22（R137，刷完可进 WEB）" || bad "AP 不是静态 .241/22"
   grep -q 'FBIP=172.10.10.241' /usr/sbin/nwrt-ap-fallback 2>/dev/null \
     && ok "AP 无 DHCP 即时回落 .241/22 在" || bad "AP 回落脚本缺 .241"
 fi

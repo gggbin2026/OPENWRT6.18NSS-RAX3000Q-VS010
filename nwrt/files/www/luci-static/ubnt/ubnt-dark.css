@@ -593,3 +593,152 @@ body:not(.nw-ui) input[type=radio]:checked::after{background:#cfe3ff !important}
 body:not(.nw-ui) select option:checked,body:not(.nw-ui) label:has(input:checked){
   color:#cfe3ff !important;background-color:#1c3559 !important}
 /* R134-UBNT-LEFT-CLEAN  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建 */
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   R136-UBNT-READABLE · 后台可读性根治（用户实机截图 2026-12-13 点名 4 处）
+   ──────────────────────────────────────────────────────────────────────────
+   ① 左手边的字很小：R126/R134 一级按钮 12.5px、子项 11.5px、≤600px 又压到 11.5px。
+      本段改 clamp() 随视口缩放，一级 13.5~16px、子项 12.5~14.5px，行高/内边距同步加大。
+   ② 还是没有自适应：R132/R134 的 @media 只改固定 px 宽度，字号不随屏变、
+      .cbi-value 的 label 列固定宽 → 内容被裁。本段用 --nw-side 变量统一四档宽度，
+      .cbi-value 窄屏堆叠，字号 clamp，表格/输入不溢出。
+   ③ 白色按钮很难看、不是仿 UBNT：R127 只染了 .cbi-tabmenu 【容器】，
+      没染 li / li > a / .cbi-dropdown / .cbi-button / .btn / .cbi-input-* →
+      LuCI 原生 cascade.css 的白底白字 tab（常规设置/无线安全/…）原样露出来。
+      本段把这些组件全部染成 UBNT 深蓝 + 品牌蓝激活态，**段内零纯白**。
+   ④ 完整时区名/24h 没勾上：本段只管看得见的部分，真值下发见 nwrt-24h.js
+      与 S18 luci-fix 的时区兜底（不碰 ucode *.ut 模板）。
+   🔴 只作用 body:not(.nw-ui)；自研 AP/WDS 页（body.nw-ui）一行不受影响。
+   🔴 不改 ucode 模板、不写 UCI、不新增常驻/定时器/轮询、不碰 build.yml。
+   色阶（与 R134 完全一致）：#0b1422 / #0f1c2e / #0c1726 / #132c4c / #1c3559
+        #2f7bff / #4b8dff / #cfe0f5 / #cfe3ff / #eaf3ff / #8fa3bd / #22334b
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 侧栏宽度：单一变量，四档 @media 只改它，杜绝各处固定 px 打架 */
+body:not(.nw-ui){--nw-side:216px}
+@media(min-width:1600px){body:not(.nw-ui){--nw-side:240px}}
+@media(max-width:1200px){body:not(.nw-ui){--nw-side:200px}}
+@media(max-width:900px){body:not(.nw-ui){--nw-side:168px}}
+@media(max-width:600px){body:not(.nw-ui){--nw-side:120px}}
+
+body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+  width:var(--nw-side) !important;max-width:var(--nw-side) !important;
+  padding:12px 10px 26px !important}
+body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a,
+body:not(.nw-ui) .mainmenu > li > a{
+  margin:4px 0 !important;padding:11px 14px !important;
+  font-size:clamp(13.5px,1.05vw,16px) !important;
+  line-height:1.45 !important;letter-spacing:.2px !important;font-weight:600 !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a,body:not(.nw-ui) #mainmenu .dropdown-menu a,
+body:not(.nw-ui) .mainmenu .dropdown-menu a{
+  padding:7px 10px !important;margin:3px 0 !important;
+  font-size:clamp(12.5px,.95vw,14.5px) !important;line-height:1.45 !important}
+body:not(.nw-ui) #topmenu .dropdown-menu,body:not(.nw-ui) #mainmenu .dropdown-menu,
+body:not(.nw-ui) .mainmenu .dropdown-menu{padding:2px 0 4px 12px !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  margin-left:var(--nw-side) !important;
+  max-width:calc(100% - var(--nw-side)) !important;
+  padding-left:clamp(10px,1.2vw,20px) !important;
+  font-size:clamp(14px,1vw,16px) !important}
+body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+body:not(.nw-ui) .navbar{
+  padding-left:calc(var(--nw-side) + 12px) !important}
+@media(max-width:900px){
+  body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a{padding:10px 11px !important}
+  body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header{padding-right:180px !important}
+}
+@media(max-width:600px){
+  body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a{
+    padding:8px 8px !important;font-size:12.5px !important;letter-spacing:0 !important}
+  body:not(.nw-ui) #topmenu .dropdown-menu a,body:not(.nw-ui) #mainmenu .dropdown-menu a{font-size:12px !important}
+}
+
+/* ② 自适应：内容字号随视口、表单窄屏堆叠、表格不横溢 */
+body:not(.nw-ui) .cbi-value-field,body:not(.nw-ui) .table td,
+body:not(.nw-ui) .cbi-section-table td,body:not(.nw-ui) .cbi-section-descr,
+body:not(.nw-ui) .cbi-map p,body:not(.nw-ui) #maincontent p{
+  font-size:clamp(13.5px,.98vw,15.5px) !important;line-height:1.65 !important}
+body:not(.nw-ui) .cbi-value{display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;
+  box-sizing:border-box !important;max-width:100% !important}
+body:not(.nw-ui) .cbi-value-title{width:clamp(140px,22%,260px) !important;flex:0 0 auto !important;
+  padding-top:8px !important;box-sizing:border-box !important;
+  font-size:clamp(13px,.95vw,15px) !important}
+body:not(.nw-ui) .cbi-value-field{flex:1 1 260px !important;min-width:0 !important;max-width:100% !important;
+  box-sizing:border-box !important}
+body:not(.nw-ui) .table,body:not(.nw-ui) .cbi-section-table{max-width:100% !important;box-sizing:border-box !important}
+body:not(.nw-ui) img,body:not(.nw-ui) canvas{max-width:100% !important;height:auto !important}
+body:not(.nw-ui) .cbi-tabmenu{max-width:100% !important;overflow-x:auto !important;
+  white-space:nowrap !important;box-sizing:border-box !important}
+@media(max-width:900px){
+  body:not(.nw-ui) .cbi-value{display:block !important}
+  body:not(.nw-ui) .cbi-value-title{width:100% !important;padding:0 0 6px !important}
+  body:not(.nw-ui) .cbi-value-field{width:100% !important}
+  body:not(.nw-ui) .table,body:not(.nw-ui) .cbi-section-table{font-size:12.5px !important}
+}
+
+/* ③ 白底组件全部 UBNT 化（截图中「常规设置/无线安全/MAC-过滤/…」白底白字根因） */
+body:not(.nw-ui) .cbi-tabmenu,body:not(.nw-ui) .cbi-tabmenu li,
+body:not(.nw-ui) .cbi-tabmenu li > a,body:not(.nw-ui) .cbi-tabmenu li a,
+body:not(.nw-ui) .cbi-tabmenu .cbi-tab-disabled a,
+body:not(.nw-ui) .cbi-dropdown,body:not(.nw-ui) .cbi-dropdown .open,
+body:not(.nw-ui) .cbi-dropdown > ul,body:not(.nw-ui) .cbi-dropdown > ul > li,
+body:not(.nw-ui) .cbi-dropdown > ul > li > input,
+body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn,body:not(.nw-ui) button,
+body:not(.nw-ui) input[type=submit],body:not(.nw-ui) input[type=button],body:not(.nw-ui) input[type=reset],
+body:not(.nw-ui) .cbi-input-select,body:not(.nw-ui) .cbi-input-text,
+body:not(.nw-ui) .cbi-input-password,body:not(.nw-ui) select,body:not(.nw-ui) textarea,
+body:not(.nw-ui) input:not([type=checkbox]):not([type=radio]),
+body:not(.nw-ui) .cbi-value-field,body:not(.nw-ui) .cbi-value-title,
+body:not(.nw-ui) .cbi-section,body:not(.nw-ui) .cbi-map,
+body:not(.nw-ui) .panel,body:not(.nw-ui) .card,body:not(.nw-ui) .cbi-page-actions{
+  background:#0f1c2e !important;color:#cfe0f5 !important;
+  border-color:#22334b !important;background-image:none !important;
+  box-shadow:none !important;text-shadow:none !important}
+/* 标签页：UBNT 深底小胶囊，激活态品牌蓝（不再是白底白字） */
+body:not(.nw-ui) .cbi-tabmenu li > a,body:not(.nw-ui) .cbi-tabmenu li a{
+  display:inline-block !important;padding:9px 15px !important;margin:0 4px 0 0 !important;
+  border:1px solid #22334b !important;border-radius:8px 8px 0 0 !important;
+  background:#132c4c !important;color:#8fa3bd !important;
+  font-size:clamp(12.5px,.95vw,14.5px) !important;font-weight:600 !important;
+  white-space:nowrap !important;text-decoration:none !important}
+body:not(.nw-ui) .cbi-tabmenu li.active > a,body:not(.nw-ui) .cbi-tabmenu li.active a,
+body:not(.nw-ui) .cbi-tabmenu li > a.active,body:not(.nw-ui) .cbi-tabmenu .active > a,
+body:not(.nw-ui) .cbi-tabmenu li a:hover{
+  background:#1c3559 !important;color:#cfe3ff !important;
+  border-color:#2f7bff !important;box-shadow:none !important}
+body:not(.nw-ui) .cbi-tabmenu li.cbi-tab-disabled a,
+body:not(.nw-ui) .cbi-tabmenu li a[disabled]{opacity:.5 !important;cursor:not-allowed !important}
+/* 按钮：品牌蓝主操作、深蓝次操作，不用任何白底 */
+body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn,body:not(.nw-ui) button,
+body:not(.nw-ui) input[type=submit],body:not(.nw-ui) input[type=button],body:not(.nw-ui) input[type=reset]{
+  padding:8px 15px !important;border:1px solid #2f6bb3 !important;border-radius:8px !important;
+  background:#132c4c !important;color:#cfe3ff !important;
+  font-size:clamp(12.5px,.95vw,14.5px) !important;font-weight:600 !important;
+  cursor:pointer !important}
+body:not(.nw-ui) .cbi-button:hover,body:not(.nw-ui) .btn:hover,body:not(.nw-ui) button:hover{
+  background:#1c4275 !important;color:#eaf3ff !important;border-color:#2f7bff !important}
+body:not(.nw-ui) .cbi-button-apply,body:not(.nw-ui) .cbi-button-save,
+body:not(.nw-ui) .cbi-button-positive,body:not(.nw-ui) .btn.primary{
+  background:#2f7bff !important;color:#eaf3ff !important;border-color:#4b8dff !important}
+/* 下拉 / 输入：深底淡蓝字，选中行品牌蓝底 */
+body:not(.nw-ui) .cbi-dropdown,body:not(.nw-ui) .cbi-dropdown .open,
+body:not(.nw-ui) .cbi-dropdown > ul,body:not(.nw-ui) .cbi-dropdown > ul > li,
+body:not(.nw-ui) select,body:not(.nw-ui) textarea,
+body:not(.nw-ui) input:not([type=checkbox]):not([type=radio]){
+  background:#0c1726 !important;color:#cfe0f5 !important;
+  border:1px solid #3a5578 !important;border-radius:8px !important}
+body:not(.nw-ui) .cbi-dropdown > ul > li[selected],
+body:not(.nw-ui) .cbi-dropdown > ul > li.active,
+body:not(.nw-ui) .cbi-dropdown > ul > li:hover,
+body:not(.nw-ui) select option:checked{
+  background:#1c3559 !important;color:#cfe3ff !important}
+body:not(.nw-ui) .cbi-dropdown > ul > li > input{color:#cfe0f5 !important}
+body:not(.nw-ui) .cbi-value-title{color:#cfe0f5 !important}
+/* 勾选态保持 R127+R134 的 UBNT 淡蓝，杜绝 5.4 白勾回流 */
+body:not(.nw-ui) input[type=checkbox]:checked::after{color:#eaf3ff !important}
+body:not(.nw-ui) input[type=radio]:checked::after{background:#cfe3ff !important}
+body:not(.nw-ui) label:has(input:checked){color:#dbeaff !important}
+/* R136-UBNT-READABLE  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建 */

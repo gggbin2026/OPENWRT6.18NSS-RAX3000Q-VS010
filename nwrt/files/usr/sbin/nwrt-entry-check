@@ -76,10 +76,11 @@ ck "$(/etc/init.d/dnsmasq enabled 2>/dev/null && echo 0 || echo 1)" "dnsmasq 已
 ck "$(/etc/init.d/odhcpd enabled 2>/dev/null && echo 0 || echo 1)" "odhcpd 已 disable"
 LP=$(uci -q get network.lan.proto 2>/dev/null)
 if [ "$P" = ap ]; then
-  ck "$([ "$LP" = dhcp ] && echo 1 || echo 0)" "AP LAN=DHCP 客户端（proto=$LP）"
-  ck "$(uci -q get network.lan.ipaddr 2>/dev/null | grep -q . && echo 0 || echo 1)" "AP 未写死固定 IP"
-  ck "$(grep -q 'FBIP=172.10.10.241' /usr/sbin/nwrt-ap-fallback 2>/dev/null && echo 1 || echo 0)" "AP 无 DHCP 回落常量 .241/22 在"
-  ck "$([ -e /etc/rc.d/S28nwrt-ap-fallback ] && echo 1 || echo 0)" "S28 即时回落自启链接在"
+  # R137：出厂静态 .241/22（5.4 同款，刷完能进 WEB）；DHCP 变可选，回落链仍在
+  ck "$([ "$LP" = static ] && [ "$(uci -q get network.lan.ipaddr 2>/dev/null)" = 172.10.10.241 ] && echo 1 || echo 0)" "AP 出厂静态 172.10.10.241/22（proto=$LP）"
+  ck "$(grep -q 'FBIP=172.10.10.241' /usr/sbin/nwrt-ap-fallback 2>/dev/null && echo 1 || echo 0)" "可选 DHCP 回落常量 .241/22 仍在"
+  ck "$([ -e /etc/rc.d/S28nwrt-ap-fallback ] && echo 1 || echo 0)" "S28 回落自启链接在（可选 DHCP 兜底）"
+  ck "$(grep -q 'feed_mgmt_ip' /etc/init.d/nwrt-entry-guard 2>/dev/null && echo 1 || echo 0)" "S99 管理地址末道兜底在"
 else
   ck "$([ "$LP" = static ] && [ "$(uci -q get network.lan.ipaddr 2>/dev/null)" = 172.10.10.241 ] && echo 1 || echo 0)" "WDS 静态 172.10.10.241/22"
 fi

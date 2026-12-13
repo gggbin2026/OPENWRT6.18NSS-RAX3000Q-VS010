@@ -596,7 +596,7 @@ _v = (ROOT/'scripts/ci/verify-rootfs.py').read_text(encoding='utf-8')
 ck('㉜ 回读清单含版本/身份/界面/无线/有线/241/LED/rc.d',
    all(k in _v for k in ("eq('etc/nwrt/patch-rev'","eq('etc/nwrt/profile'","f-ht24",
                          "config led 'nwrt_green'","FBIP=172.10.10.241","S28nwrt-ap-fallback",
-                         "option proto 'dhcp'","option ignore '1'")))
+                         "option proto 'static'","option ignore '1'")))
 _i = (ROOT/'files/www/index.html').read_text(encoding='utf-8')
 ck('㉜ 界面有 profile meta 占位 + 管理地址 KPI',
    'name="nwrt-profile" content="auto"' in _i and 'id="k-ip"' in _i)
@@ -614,9 +614,20 @@ _e = (ROOT/'files/etc/init.d/nwrt-entry-guard').read_text(encoding='utf-8')
 ck('㉜ DHCP 服务端首启 + 每次开机都 stop+disable',
    all(k in _u for k in ('dnsmasq','odhcpd','disable'))
    and all(k in _e for k in ('dnsmasq','odhcpd','disable')))
-ck('㉜ AP 静态 network 仍是 dhcp 且无 ipaddr',
-   "option proto 'dhcp'" in rd('files.ap/etc/config/network')
-   and "option ipaddr '172.10.10.241'" not in rd('files.ap/etc/config/network'))
+ck('㉜ R137 AP 出厂静态 .241/22 + S99 末道兜底 + DHCP 可选能力仍在',
+   "option proto 'static'\n\toption ipaddr '172.10.10.241'" in rd('files.ap/etc/config/network')
+   and "option proto 'static'" in rd('files.ap/etc/config/network')
+   and "option ipaddr '172.10.10.241'" in rd('files.ap/etc/config/network')
+   and "option netmask '255.255.252.0'" in rd('files.ap/etc/config/network')
+   and 'lan_proto=static' in rd('files.ap/etc/nwrt/user.cfg')
+   and '手动静态 IP · 出厂默认' in rd('files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm')
+   and 'R137-MGMT' in _e and 'feed_mgmt_ip' in _e
+   and 'ip addr replace 172.10.10.241/22' in _e
+   and "option proto 'static'" in rd('scripts/ci/verify-rootfs.py')
+   and 'lan_proto=static' in rd('scripts/ci/verify-rootfs.py')
+   and "network.lan.proto='dhcp'" in rd('files/etc/init.d/bridge-netfix')
+   and "network.lan.proto='dhcp'" in rd('files/usr/sbin/nwrt-apply-config')
+   and "ip addr replace" in _fb)
 ck('㉜ WiFi 有数据就 LED 闪烁（多源聚合 + 无线 VAP 晚到自动重扫 + 默认连闪）',
    all(k in rd('files/usr/sbin/nwrt-led-traffic') for k in
        ('rescan','THROTTLE','rx_packets','tx_packets','NWRT_LED_HOLD','NWRT_LED_SCAN_EVERY'))
@@ -625,7 +636,7 @@ ck('㉜ WiFi 有数据就 LED 闪烁（多源聚合 + 无线 VAP 晚到自动重
    and 'NWRT_LED_SCAN_EVERY' in rd('files/etc/init.d/nwrt-led-color'))
 ck('㉜ 运行态验收补 241 / DHCP 服务端 / 默认界面',
    all(k in rd('files/usr/sbin/nwrt-entry-check') for k in
-       ('profile meta','dnsmasq 已 disable','AP 未写死固定 IP','S28 即时回落')))
+       ('profile meta','dnsmasq 已 disable','AP 出厂静态 172.10.10.241/22','S28 回落自启链接在')))
 
 
 # ── ㉚ R103 · 版本可查 / DTS 真进编译树 / 实机认色 / 产物级断言 ──

@@ -64,8 +64,9 @@ start() {
   esac
 
   # ③ lan 只挂到 br-lan；纯二层，不做网关、不发本机 DHCP
-  # 🔴 R76：AP 出厂 lan_proto=dhcp → 自动向上级拿地址（多台 AP 不撞 IP）。
-  #    WDS / 手动静态模式才下发 ipaddr/netmask。优先级（全部只读，绝不 rm 覆盖文件）：
+  # 🔴 R137：出厂两种固件都 lan_proto=static → netifd 自己管 .241/22，无 udhcpc deconfig flush。
+  #    「自动获取」仅用户在设置页主动切 lan_proto=dhcp 时才走下面 DHCP 分支（可选能力保留）。
+  #    优先级（全部只读，绝不 rm 覆盖文件）：
   #      /etc/nwrt/ipaddr > role 自动值(.241/.242) > user.cfg 的 ip > 出厂 .241。
   LANP=$(grep -m1 '^lan_proto=' /etc/nwrt/user.cfg 2>/dev/null | cut -d= -f2-)
   case "$LANP" in dhcp|static) ;; *) LANP=static ;; esac
@@ -74,7 +75,7 @@ start() {
   uci set network.lan='interface'
   uci set network.lan.device='br-lan'
   if [ "$LANP" = dhcp ]; then
-    # AP 零操作：不写静态地址，避免一开机就被打回 .241 造成多台冲突
+    # R137 可选 DHCP：用户主动切才走；不写静态地址，回落由 S28/hotplug/S99 三层守护
     uci set network.lan.proto='dhcp'
     uci set network.lan.defaultroute='0'
     uci set network.lan.peerdns='0'

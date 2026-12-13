@@ -123,7 +123,7 @@
     <div class="nw-grid">
       <div class="cbi-value"><label class="cbi-value-title">LAN 获取方式</label>
         <div class="cbi-value-field"><select class="cbi-input-select" name="lan_proto" id="nwLanProto">
-          <%=sel('lan_proto', {{'dhcp','自动获取（DHCP）· 出厂默认'},{'static','手动静态 IP'}}, c.lan_proto)%>
+          <%=sel('lan_proto', {{'static','手动静态 IP · 出厂默认'},{'dhcp','自动获取（DHCP）· 需上级有 DHCP'}}, c.lan_proto)%>
         </select></div></div>
       <div class="cbi-value"><label class="cbi-value-title">管理 IP</label>
         <div class="cbi-value-field"><input class="cbi-input-text" name="ip" id="nwIp" value="<%=e(c.ip)%>"></div></div>

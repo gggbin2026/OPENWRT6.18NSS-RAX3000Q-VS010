@@ -127,14 +127,26 @@ start() {
   #   旧版只有 6 个覆盖层文件，缺 mobile.css / logo.svg / logo_48.png → 能进后台但错乱。
   #   靠 .r112-base 标记短路，一次性 cp，零常驻、零轮询、不增内存。
   [ -x /usr/sbin/nwrt-theme-fix ] && /usr/sbin/nwrt-theme-fix >/dev/null 2>&1 || true
+  # ── R136 · 完整时区名 + 24h 真值提前落盘（不依赖只跑一次的 S26）─────
+  #   实机反馈「完整时区名没有勾选、不是 24 小时」：S26 nwrt-longrun 是
+  #   一次性脚本，NSS 晚起/自启链异常时 /etc/TZ 可能没写；这里 S18 再保一次。
+  #   zonename=Asia/Shanghai(IANA 全名) + timezone=CST-8 + /etc/TZ=CST-8 三处同源。
+  printf 'CST-8\n' > /etc/TZ 2>/dev/null || true
+  uci -q set system.@system[0].zonename='Asia/Shanghai' 2>/dev/null || true
+  uci -q set system.@system[0].timezone='CST-8' 2>/dev/null || true
+  uci -q commit system 2>/dev/null || true
+  # R136 · 自研界面挂唯一 24h 真值源（幂等，不新增定时器）
+  if [ -f /www/index.html ] && ! grep -q 'nwrt-24h.js' /www/index.html; then
+    sed -i 's|</head>|<script src="/luci-static/ubnt/nwrt-24h.js" defer></script></head>|' /www/index.html 2>/dev/null || true
+  fi
   if [ -f /www/luci-static/ubnt/r96-dark.css ]; then
     for t in $(grep -rl '</head>' /usr/lib/lua /usr/share/ucode \
                /usr/lib/ucode 2>/dev/null | grep -Ei 'sysauth|header' | grep -v '\.ut$'); do
       grep -q 'r96-dark.css' "$t" || \
         sed -i 's|</head>|<link rel="stylesheet" href="/luci-static/ubnt/r96-dark.css"></head>|' "$t" 2>/dev/null || true
-      grep -q 'r97-24h' "$t" || \
-        sed -i 's|</head>|<script>/* r97-24h */(function(){function c(t){return t.replace(/(\d{1,2}):(\d{2}):(\d{2})\s*([AaPp])\.?[Mm]\.?/g,function(m,h,mi,s,a){h=+h;if(/p/i.test(a)\&\&h<12)h+=12;if(/a/i.test(a)\&\&h===12)h=0;return (h<10?"0":"")+h+":"+mi+":"+s;});}function w(n){if(n.nodeType===3){var v=n.nodeValue,r=c(v);if(r!==v)n.nodeValue=r;return;}if(n.childNodes)for(var i=0;i<n.childNodes.length;i++)w(n.childNodes[i]);}function go(){w(document.body);}if(document.readyState!=="loading")go();else document.addEventListener("DOMContentLoaded",go);if(window.MutationObserver)new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true,characterData:true});})();</script></head>|' "$t" 2>/dev/null || true
-      # R126 · 状态总览「端口状态」按 sysfs 真值补连接状态/速率（同样只在非 *.ut 模板注入）
+      grep -q 'nwrt-24h.js' "$t" || \
+        sed -i 's|</head>|<script src="/luci-static/ubnt/nwrt-24h.js" defer></script></head>|' "$t" 2>/dev/null || true
+  # R126 · 状态总览「端口状态」按 sysfs 真值补连接状态/速率（同样只在非 *.ut 模板注入）
       grep -q 'nwrt-port-status.js' "$t" || \
         sed -i 's|</head>|<script src="/luci-static/ubnt/nwrt-port-status.js" defer></script></head>|' "$t" 2>/dev/null || true
     done

@@ -214,14 +214,16 @@ grep -qx "$P" "$INJ/etc/nwrt/profile" \
 case "$P" in
   wds) grep -q 'WDS-Z' "$INJ/etc/nwrt/user.cfg" || { echo "::error::WDS 出厂 SSID 没注入"; BAD=1; }
        grep -qx 'lan_proto=static' "$INJ/etc/nwrt/user.cfg" \
-         || { echo "::error::WDS 固件 LAN 必须是静态（R76 只允许 AP 自动获取）"; BAD=1; } ;;
+         || { echo "::error::WDS 固件 LAN 必须是静态"; BAD=1; } ;;
   ap)  grep -q 'AP-WIFI' "$INJ/etc/nwrt/user.cfg" || { echo "::error::AP 出厂 SSID 没注入"; BAD=1; }
-       grep -qx 'lan_proto=dhcp' "$INJ/etc/nwrt/user.cfg" \
-         || { echo "::error::AP 出厂没设 lan_proto=dhcp（多台会撞 172.10.10.241）"; BAD=1; }
-       grep -q "option proto 'dhcp'" "$INJ/etc/config/network" \
-         || { echo "::error::AP 固件的 /etc/config/network 不是 proto dhcp"; BAD=1; }
-       ! grep -q "option ipaddr '172.10.10.241'" "$INJ/etc/config/network" \
-         || { echo "::error::AP 出厂仍写死静态 .241（会自动获取失效）"; BAD=1; } ;;
+       grep -qx 'lan_proto=static' "$INJ/etc/nwrt/user.cfg" \
+         || { echo "::error::R137 AP 出厂没设 lan_proto=static（无 DHCP 时会没 IP 进不去 WEB）"; BAD=1; }
+       grep -q "option proto 'static'" "$INJ/etc/config/network" \
+         || { echo "::error::R137 AP 固件 /etc/config/network 不是 proto static"; BAD=1; }
+       grep -q "option ipaddr '172.10.10.241'" "$INJ/etc/config/network" \
+         || { echo "::error::R137 AP 出厂缺静态管理地址 172.10.10.241"; BAD=1; }
+       grep -q "option netmask '255.255.252.0'" "$INJ/etc/config/network" \
+         || { echo "::error::R137 AP 出厂缺 /22 掩码"; BAD=1; } ;;
 esac
 # R76：设备名按 IP 末段自动生成的三件（脚本 + 热插拔 + 界面下拉）
 for f in usr/sbin/nwrt-devname etc/hotplug.d/iface/90-nwrt-devname \
@@ -314,8 +316,8 @@ case "$P" in
 esac
 grep -q 'lan_proto' "$INJ/usr/lib/lua/luci/controller/admin/nwrt.lua" \
   || { echo "::error::controller 白名单没放行 lan_proto（界面切不动）"; BAD=1; }
-grep -q 'lan_proto=dhcp' "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-rootfs.sh" \
-  || { echo "::error::门禁自身缺 R76 断言"; BAD=1; }
+grep -q 'lan_proto=static' "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-rootfs.sh" \
+  || { echo "::error::门禁自身缺 R137 出厂静态断言"; BAD=1; }
 # R69：仿 UBNT 只是 LuCI 主题，独立页 / 单独登录窗口必须一个都不剩
 [ -s "$INJ/www/luci-static/ubnt/cascade.css" ] \
   || { echo "::error::UBNT 主题 cascade.css 缺失"; BAD=1; }

@@ -80,16 +80,17 @@ else:
 for s in ('txpower=28','ch5g=auto','htmode=HE160','ht24=HE40','ch24g=auto','wmm=1'):
     t('etc/nwrt/user.cfg', s)
 if P=='ap':
-    t('etc/nwrt/user.cfg','lan_proto=dhcp'); t('etc/nwrt/user.cfg','ssid5=AP-WIFI')
+    t('etc/nwrt/user.cfg','lan_proto=static'); t('etc/nwrt/user.cfg','ssid5=AP-WIFI')
 else:
     t('etc/nwrt/user.cfg','lan_proto=static'); t('etc/nwrt/user.cfg','ssid5=WDS-Z')
 # ── ⑥ 有线 / 纯二层桥 / 不委派 IPv6 ──
 for s in ("option delegate '0'", "option stp '0'", "option igmp_snooping '0'", "option ipv6 '0'"):
     t('etc/config/network', s)
 if P=='ap':
-    t('etc/config/network', "option proto 'dhcp'")
-    no('etc/config/network', "option ipaddr '172.10.10.241'", 'AP 无固定 IP')
-    t('etc/config/network', "option defaultroute '0'")
+    # R137：AP 出厂静态 .241/22（5.4 同款「刷完能进 WEB」），不再 proto dhcp
+    t('etc/config/network', "option proto 'static'")
+    t('etc/config/network', "option ipaddr '172.10.10.241'")
+    t('etc/config/network', "option netmask '255.255.252.0'")
 else:
     t('etc/config/network', "option proto 'static'")
     t('etc/config/network', "option ipaddr '172.10.10.241'")

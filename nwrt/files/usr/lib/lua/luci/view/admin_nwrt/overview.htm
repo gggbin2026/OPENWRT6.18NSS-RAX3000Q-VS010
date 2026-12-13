@@ -92,8 +92,12 @@
   local zoneinfo = zf and true or false
   if zf then zf:close() end
   local hh = tostring(sys.exec("date +%H 2>/dev/null")):gsub("%s+", "")
-  local tzf_ok = (zn == "Asia/Shanghai") and (tz == "CST-8" or zoneinfo)
-  local h24_ok = (hh:match("^%d%d?$") and tonumber(hh) >= 0 and tonumber(hh) <= 23) and true or false
+  -- R136 · 与真实下发同源：/etc/TZ 必须已写、IANA 全名在 UCI、24h JS 在静态资源目录
+  local js24 = io.open("/www/luci-static/ubnt/nwrt-24h.js", "rb")
+  local has24 = js24 and true or false
+  if js24 then js24:close() end
+  local tzf_ok = (zn == "Asia/Shanghai") and (tz == "CST-8") and (not zoneinfo or zoneinfo)
+  local h24_ok = has24 and (hh:match("^%d%d?$") and tonumber(hh) >= 0 and tonumber(hh) <= 23) and true or false
 %>
 <style>
 .nw-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
@@ -168,7 +172,7 @@
       <span class="nw-tznote">/etc/TZ=<%=e(tz ~= "" and tz or "—")%> · zoneinfo <%=zoneinfo and "在镜像" or "未编入（靠 /etc/TZ 兜底）"%></span></div>
     <div class="nw-tzrow"><span class="nw-tzmark<%=(h24_ok) and " on" or ""%>"><%=(h24_ok) and "☑" or "☐"%></span>
       <b>24 小时制</b> <code>date '+%Y-%m-%d %H:%M:%S %Z'</code>
-      <span class="nw-tznote">当前 %H=<%=e(hh ~= "" and hh or "—")%> · 全仓无 %I / %r / hour12 / AM·PM</span></div>
+      <span class="nw-tznote">当前 %H=<%=e(hh ~= "" and hh or "—")%> · nwrt-24h.js <%=has24 and "已下发" or "缺失"%> · 全仓无 %I / %r / hour12 / AM·PM</span></div>
   </div>
 <div class="nw-ping">🔴 <b>ping 不通</b>：本机不发 DHCP，电脑需手动设 <code>172.10.10.x / 255.255.252.0</code>；四个 RJ45 平级，随便插。</div>
 <div class="cbi-map">

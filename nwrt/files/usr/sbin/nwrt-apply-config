@@ -47,7 +47,7 @@ set_devname(){
 KEEP_CFG=0
 [ -f /etc/nwrt/.configured ] && KEEP_CFG=1
 [ "$KEEP_CFG" = 0 ] && set_devname
-# R77：本机 DHCP 服务端已彻底删除（无开关字段）；AP 只做 udhcpc【客户端】。
+# R77：本机 DHCP 服务端已彻底删除；R137 起 AP 出厂静态，udhcpc 客户端仅可选。
 #   dnsmasq 一律不启，零常驻；下面 ④ 段无条件 ignore=1。
 LANP=$(cfg lan_proto); case "$LANP" in dhcp|static) ;; *) LANP=static ;; esac
 [ "$MODE" = wds ] && LANP=static   # WDS 桥保持静态管理地址（.241/.242）
@@ -209,7 +209,7 @@ case "$IP" in ''|*[!0-9.]*) IP="$IP_CFG" ;; esac
 MASK=$(cat /etc/nwrt/netmask 2>/dev/null)
 case "$MASK" in ''|*[!0-9.]*) MASK="$MASK_CFG" ;; esac
 if [ "$LANP" = dhcp ]; then
-  # R76：AP 自动获取 —— 不写静态 ipaddr/netmask，绝不把用户切回静态
+  # R137 可选 DHCP：仅用户主动切 lan_proto=dhcp 时走（出厂是 static）
   uci -q set network.lan.proto='dhcp' 2>/dev/null || true
   uci -q set network.lan.defaultroute='0' 2>/dev/null || true
   uci -q set network.lan.peerdns='0' 2>/dev/null || true

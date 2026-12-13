@@ -96,11 +96,11 @@ for prof in ('wds','ap'):
            net.is_file() and len(list((tree/'etc/config').glob('network*')))==1)
         ck(f'{tag}: br-lan 定义唯一', s.count("option name 'br-lan'")==1
            and len(re.findall(r"^\s*config device\b",s,re.M))==1)
-        ck(f'{tag}: {"static" if prof=="wds" else "dhcp"} 与 profile 一致',
-           ("option proto 'static'" in s) if prof=='wds' else ("option proto 'dhcp'" in s))
+        # R137：WDS / AP 出厂都是静态（5.4 同款「刷完 .241 能进 WEB」口径）
+        ck(f'{tag}: etc/config/network 出厂 proto static',
+           ("option proto 'static'" in s) and ("option ipaddr '172.10.10.241'" in s))
         cfg = (tree/'etc/nwrt/user.cfg').read_text()
-        ck(f'{tag}: user.cfg lan_proto 与 profile 一致',
-           ('lan_proto=static' in cfg) if prof=='wds' else ('lan_proto=dhcp' in cfg))
+        ck(f'{tag}: user.cfg lan_proto=static', ('lan_proto=static' in cfg))
         sysc = (tree/'etc/config/system').read_text()
         ck(f'{tag}: 机型覆盖未丢 zonename / log_size',
            "zonename 'Asia/Shanghai'" in sysc and "log_size '64'" in sysc)

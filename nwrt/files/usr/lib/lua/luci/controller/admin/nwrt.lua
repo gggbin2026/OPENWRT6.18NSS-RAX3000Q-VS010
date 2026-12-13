@@ -131,7 +131,7 @@ function action_save()
         return
     end
     -- R77：本机 DHCP 服务端已从界面 / user.cfg / 白名单彻底删除，无开关可开；
-    --       AP 的 lan_proto=dhcp 是 udhcpc【客户端】，与服务端无关。只有 AP 允许切 dhcp。
+    --       R137 起 AP 出厂 lan_proto=static；切 dhcp 是可选 udhcpc 客户端能力。
     local pf = io.open("/etc/nwrt/profile","r")
     local profile = "wds"
     if pf then profile = pf:read("*l") or "wds"; pf:close() end

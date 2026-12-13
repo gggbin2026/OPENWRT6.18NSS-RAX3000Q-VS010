@@ -123,7 +123,7 @@ start(){
   # ① IP 直达 —— 三层里最后一层，硬写
   restore /rom/www/index.html /www/index.html
   restore "$ROM_DARK" "$DARK"
-  for f in nwrt-traffic.js nwrt-port-status.js r96-dark.css main.css login.css; do
+  for f in nwrt-traffic.js nwrt-port-status.js nwrt-24h.js r96-dark.css main.css login.css; do
     restore "/rom/www/luci-static/ubnt/$f" "/www/luci-static/ubnt/$f"
   done
   restore /rom/www/cgi-bin/nwrt-state /www/cgi-bin/nwrt-state
@@ -144,13 +144,42 @@ start(){
     }
   done
   # ③ 主题 + ④ 24h
+  # R136 · 完整时区名 / 24h 最后一道兜底（与 S18 luci-fix 同源，不碰 *.ut）
+  printf 'CST-8\n' > /etc/TZ 2>/dev/null || true
+  uci -q set system.@system[0].zonename='Asia/Shanghai' 2>/dev/null || true
+  uci -q set system.@system[0].timezone='CST-8' 2>/dev/null || true
+  uci -q commit system 2>/dev/null || true
   feed_css
   feed_24h
+  feed_mgmt_ip
+  # ── R137-MGMT · 管理地址最后一道兜底（5.4「开机早期管理别名」的 6.18 一次性等价物）──
+#   实机 AP 日志：br-lan 恒无 inet → http://172.10.10.241 进不去 WEB。
+#   出厂静态由 netifd 自己管（无 udhcpc deconfig flush）；但「保留配置升级带回旧
+#   dhcp overlay」「用户主动切 dhcp 且上级无 DHCP」「S21~S28 之间被 netifd flush」
+#   任一情形，这里在开机最后只读补一次，保证「刷完输入 .241 就能进设置页」。
+#   🔴 零常驻、零定时器、不写 UCI、不改 user.cfg；只在「一个全局 IPv4 都没有」时动作。
+feed_mgmt_ip(){
+  DEV=br-lan
+  [ -d "/sys/class/net/$DEV" ] || return 0
+  command -v ip >/dev/null 2>&1 || return 0
+  REAL=0
+  set -- $(ip -4 -o addr show dev "$DEV" 2>/dev/null)
+  while [ $# -gt 0 ]; do
+    if [ "$1" = inet ]; then
+      shift; a=${1%%/*}
+      case "$a" in 169.254.*|127.*) ;; *) REAL=1 ;; esac
+    fi
+    shift
+  done
+  [ "$REAL" = 0 ] || return 0
+  ip addr replace 172.10.10.241/22 dev "$DEV" 2>/dev/null || true
+  nwrt_qlog entry-guard "R137 管理地址末道兜底：br-lan 补 172.10.10.241/22（只读运行态，不写 UCI）"
+}
   # ④ R100：S99 是 rc.d 最后一个，再兜一次灯。
   #   S95 diag.sh / S96led / 无线 hotplug 都可能在我们之后改灯，
   #   这里最后清残留 + 写绿，保证「刷完看到的是绿」而不是官方常亮红。
   [ -x /etc/init.d/nwrt-led-color ] && /etc/init.d/nwrt-led-color start >/dev/null 2>&1 || true
-  nwrt_qlog entry-guard "R100 OK 仿UBNT深色+左侧竖排菜单 / 24h / IP直达 / LED最后兜底"
+  nwrt_qlog entry-guard "R137 OK 仿UBNT深色+左侧竖排菜单 / 24h / IP直达(.241) / LED最后兜底"
 }
 stop(){ :; }   # 服务停了机器还在跑，保持界面与主题，不做反向操作
 restart(){ start; }

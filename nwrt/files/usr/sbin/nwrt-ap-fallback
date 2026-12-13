@@ -12,7 +12,7 @@ if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
 #      不写 /etc/config/network：避免 WEB 升级污染配置、避免和 netifd 状态打架。
 #      上级 DHCP 后来恢复 → hotplug clear 删回落 → 90-nwrt-devname 自动改名。
 #
-#   🔴 只在 AP + lan_proto=dhcp 时动作；WDS / 手动静态一律秒退。
+#   🔴 只在 AP + lan_proto=dhcp（用户主动切的可选模式）时动作；R137 出厂静态一律秒退。
 #      不改无线、不启 dnsmasq、不重启、不新增常驻；跑完即退。
 #   ⚠ 多台 AP 同时接在没有 DHCP 的交换机上，会一起回落到 .241 → 仍会撞。
 #      这是「保证单台能进管理页」的兜底，不是多台免冲突方案；多台请接 DHCP
@@ -69,7 +69,7 @@ has_real_ipv4(){
 }
 
 set_fallback(){
-  ip addr add "$FBIP/$FBMASK" dev "$DEV" 2>/dev/null || true
+  ip addr replace "$FBIP/$FBMASK" dev "$DEV" 2>/dev/null || true
   printf '%s/%s\n' "$FBIP" "$FBMASK" > "$FB" 2>/dev/null || true
   nwrt_qlog nwrt-ap-fallback "R103 开机即时回落 $FBIP/$FBMASK（仅本机管理用，不写 UCI）"
   # 让设备名立刻变成 AP-241（hotplug 不会因内核临时地址触发）
@@ -107,7 +107,7 @@ case "${1:-boot}" in
       #   原版只 set_fallback 一次，flush 之后就再没人补（AP 实机日志实证）。
       #   这里只在「没有任何真实 IPv4 且回落确实不在」时补，已有则不写不报错。
       if ! ip -4 -o addr show dev "$DEV" 2>/dev/null | grep -q "inet $FBIP/$FBMASK"; then
-        ip addr add "$FBIP/$FBMASK" dev "$DEV" 2>/dev/null || true
+        ip addr replace "$FBIP/$FBMASK" dev "$DEV" 2>/dev/null || true
         printf '%s/%s\n' "$FBIP" "$FBMASK" > "$FB" 2>/dev/null || true
       fi
       sleep 3 2>/dev/null || true

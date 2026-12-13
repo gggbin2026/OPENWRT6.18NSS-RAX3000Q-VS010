@@ -8,6 +8,9 @@
 case "$ACTION" in ifup|ifupdate|ifdown|ifup-failed) ;; *) exit 0 ;; esac
 P=''; [ -r /etc/nwrt/profile ] && read -r P < /etc/nwrt/profile
 [ "$P" = ap ] || exit 0
+# R137：出厂静态时本 hotplug 完全不动作，避免与 netifd 静态地址抢同一接口
+LP=''; [ -r /etc/nwrt/user.cfg ] && while IFS= read -r L; do case "$L" in lan_proto=*) LP=${L#lan_proto=} ;; esac; done < /etc/nwrt/user.cfg
+[ "$LP" = dhcp ] || exit 0
 sleep 1
 DEV=br-lan; FB=172.10.10.241/22
 real=0
@@ -24,7 +27,7 @@ if [ "$real" = 1 ]; then
   rm -f /etc/nwrt/.ap-fallback 2>/dev/null || true
 else
   ip -4 -o addr show dev "$DEV" 2>/dev/null | grep -q "inet $FB" \
-    || ip addr add "$FB" dev "$DEV" 2>/dev/null || true
+    || ip addr replace "$FB" dev "$DEV" 2>/dev/null || true
   printf '%s\n' "$FB" > /etc/nwrt/.ap-fallback 2>/dev/null || true
 fi
 exit 0

@@ -155,8 +155,8 @@ o build "$(rd /etc/nwrt/build)"
 o cfg_rev "$(rd /etc/nwrt/cfg-rev)"
 o kernel "$(uname -sr 2>/dev/null) / $(uname -m 2>/dev/null)"
 o nssfw "$(rd /sys/kernel/debug/qca-nss-drv/fw_version)"
-# R103 · AP 是 DHCP 客户端：UCI 里没有 ipaddr/netmask，旧版界面显示 "—"。
-#   先读实际 br-lan IPv4（排除链路本地），再兜底 172.10.10.241（回落地址）。
+# R137 · AP 出厂静态：UCI 有 ipaddr/netmask → LISRC=uci，界面显「静态」。
+#   用户切可选 DHCP 时 UCI 无 ipaddr → 读运行态 IPv4，再兜底 172.10.10.241。
 LIP=$(g network.lan.ipaddr); LISRC=uci
 case "$LIP" in
   ''|*[!0-9.]*)
