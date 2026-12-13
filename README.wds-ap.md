@@ -17,7 +17,7 @@
 | 刷机 / 验收 | [`nwrt/docs/刷机与验收.md`](nwrt/docs/刷机与验收.md) |
 | 现行执行基准（**唯一**，每次修复优化按此） | [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md) |
 | 全仓文件清单（逐文件带大小） | [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt) |
-| 全部修复历史（唯一日志） | [`nwrt/docs/修复日志-全量合并-R1-R134.md`](nwrt/docs/修复日志-全量合并-R1-R134.md) |
+| 全部修复历史（唯一日志） | [`nwrt/docs/修复日志-全量合并-R1-R135.md`](nwrt/docs/修复日志-全量合并-R1-R135.md) |
 | 跟进上游内核/驱动 | [`UPSTREAM-SYNC.md`](UPSTREAM-SYNC.md) |
 | 本地编译前秒检 | `sh nwrt/scripts/ci-gate.sh` |
 
@@ -48,3 +48,5 @@
 - 本仓只留 `nwrt/` 定制层 + workflow；`openwrt/` 由 Actions 直接拉 FlyFish-go/H3C-Magic-NSS:h3c-magic，上游内核/驱动/板级修复每次编译自动生效。
 - 🔴 传完 R86 包后才可跑 `slim-to-custom-layer.sh --apply --yes-i-understand` 清源码树，再用 `compact-repo.sh` 压历史。顺序反了编译必挂，脚本有防呆。
 - 编译前自动比对上游 HEAD + 红线体检；`source_ref` 填 commit 可锁定复现。详见 `UPSTREAM-SYNC.md`。
+
+> 🔴 **MR3000D-CI 没有实际机器测试过**；VS010 / RAX3000Q 有实机。详见首页与清单 9.8。

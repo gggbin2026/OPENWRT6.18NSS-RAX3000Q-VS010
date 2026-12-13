@@ -144,9 +144,23 @@ _r128_ok = ("/tree/h3c-magic/最新UBOOT" in _gen128
 _r127_boot = ("( boot ) >/dev/null 2>&1 &" in _wb
               and "-lt 90" in _wb and "/dev/console" in _wb)
 _r126_ok  = "R126-LUCI-LEFT-MENU" in _r126_css and "#topmenu" in _r126_css and _r126_js and _r126_mf
+_rm135 = (REPO/"README.md").read_text(encoding="utf-8")
+_fl135 = (R/"docs/刷机与验收.md").read_text(encoding="utf-8")
+_rw135 = (REPO/"README.wds-ap.md").read_text(encoding="utf-8")
+_cl135 = _clist131
+_r135_ok = ('## 🔴 实机验证情况说明（R135' in _rm135
+            and 'MR3000D-CI' in _rm135 and '没有实际机器测试过' in _rm135
+            and 'RAX3000Q' in _rm135 and '有实机' in _rm135 and 'VS010' in _rm135
+            and '编译成功 ≠ 实机可用' in _rm135
+            and '## 9.8 🔴 R135 编译成功通知契约' in _cl135
+            and '编译成功通知契约' in _cl135 and '6 组直链' in _cl135
+            and '实机验证标注 + 编译通知契约（见 9.8）' in _cl135
+            and '3000Q 没有实机试' in _cl135 and '口误' in _cl135
+            and 'R135' in _cl135 and '9.5 🔴' in _cl135 and '9.6 🔴' in _cl135 and '9.7 🔴' in _cl135
+            and '没有实际机器测试过' in _fl135 and '没有实际机器测试过' in _rw135)
 ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
-   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and f"R1 → R{_newest}" in _main,
+   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and f"R1 → R{_newest}" in _main,
    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
    + " pyc=" + str(len(_pyc)) + " lists=" + str([p.name for p in _lists]))
 bad = []
