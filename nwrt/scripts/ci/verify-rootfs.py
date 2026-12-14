@@ -30,6 +30,20 @@ def eq(rel, val):
     p=root/rel
     if not p.is_file() or p.read_text(errors='replace').strip()!=val:
         bad.append(f'{rel} != {val!r}')
+def marksync(rel, cssrel, note=''):
+    # R142 · 不再把 NEWMARK 写死成某一轮的版本串：theme-fix 的幂等标记值
+    # 必须在 ubnt-dark.css 里有同名皮段标记，才算「皮与标记同步」。
+    # 这样 R143 起再升标记也不会像 run #25 那样 6 个 job 全挂在产物回读。
+    global n; n+=1
+    p, c = root/rel, root/cssrel
+    if not p.is_file() or not c.is_file():
+        bad.append(f'{rel}/{cssrel} 缺文件 {note}'); return
+    m = re.search(r"NEWMARK='([^']+)'", p.read_text(errors='replace'))
+    if not m:
+        bad.append(f'{rel} 无 NEWMARK 定义 {note}'); return
+    mark = m.group(1)
+    if mark not in c.read_text(errors='replace'):
+        bad.append(f'{cssrel} 无与 NEWMARK={mark!r} 同步的皮段标记 {note}')
 
 # ── ① 版本标记：证明本次补丁真进了镜像（R99 翻车就栽在这）──
 eq('etc/nwrt/patch-rev', REV)
@@ -58,7 +72,8 @@ t('www/index.html', 'mib(', '默认界面内存按 MiB 显示')
 t('www/cgi-bin/nwrt-state', 'mem_avail_kb', 'MemAvailable 精确 kB 真值')
 t('www/cgi-bin/nwrt-state', 'l2guard', '无线侧 DHCP Snooping 实际落表状态')
 t('www/luci-static/ubnt/ubnt-dark.css', 'R138-UBNT-FULL', '5.4 比例压实 + 去白新皮')
-t('usr/sbin/nwrt-theme-fix', "NEWMARK='R138-UBNT-FULL'", '幂等标记升级')
+# R142 · run #25 唯一真错误：原写死 R138 标记，R139 升标记后 6 个 job 全挂；改语义同步
+marksync('usr/sbin/nwrt-theme-fix', 'www/luci-static/ubnt/ubnt-dark.css', '皮与幂等标记同步（不绑版本号）')
 no('www/index.html', '<!-- R138:', '编译期块标记已清理')
 if P=='ap':
     for k in ('WDS 桥接链路','WDS 网桥','WDS/AP','WDS 角色','搜索周边 WDS 主端','5G 4addr 回程'):

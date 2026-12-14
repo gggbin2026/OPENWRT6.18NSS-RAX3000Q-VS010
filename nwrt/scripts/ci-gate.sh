@@ -614,7 +614,7 @@ _e = (ROOT/'files/etc/init.d/nwrt-entry-guard').read_text(encoding='utf-8')
 ck('㉜ DHCP 服务端首启 + 每次开机都 stop+disable',
    all(k in _u for k in ('dnsmasq','odhcpd','disable'))
    and all(k in _e for k in ('dnsmasq','odhcpd','disable')))
-ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 + R140 界面分家/网口速率 + R141 三界面提示/已连接恒绿',
+ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 + R140 界面分家/网口速率 + R141 三界面提示/已连接恒绿 + R142 标记语义同步',
    "option proto 'static'\n\toption ipaddr '172.10.10.241'" in rd('files.ap/etc/config/network')
    and "option proto 'static'" in rd('files.ap/etc/config/network')
    and "option ipaddr '172.10.10.241'" in rd('files.ap/etc/config/network')
@@ -705,7 +705,13 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and 'R141' in rd('scripts/ci/inject-rootfs.sh')
    and 'R141' in rd('scripts/ci/verify-rootfs.py')
    and 'R141' in rd('scripts/verify-inject-once.py')
-   and 'R141' in rd('scripts/ci-gate.sh'))
+   and 'R141' in rd('scripts/ci-gate.sh')
+   # R142 · 产物回读不得再写死单一旧幂等标记（run #25 根因）
+   and 'def marksync(' in rd('scripts/ci/verify-rootfs.py')
+   and 'marksync(' in rd('scripts/ci/verify-rootfs.py')
+   and "t('usr/sbin/nwrt-theme-fix', \"NEWMARK='R138-UBNT-FULL'\"" not in rd('scripts/ci/verify-rootfs.py')
+   and '皮与幂等标记同步' in rd('scripts/ci/verify-rootfs.py')
+   and 'R142' in rd('scripts/check-principles.py'))
 ck('㉜ WiFi 有数据就 LED 闪烁（多源聚合 + 无线 VAP 晚到自动重扫 + 默认连闪）',
    all(k in rd('files/usr/sbin/nwrt-led-traffic') for k in
        ('rescan','THROTTLE','rx_packets','tx_packets','NWRT_LED_HOLD','NWRT_LED_SCAN_EVERY'))
