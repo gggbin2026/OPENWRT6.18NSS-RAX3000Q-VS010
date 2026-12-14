@@ -82,7 +82,13 @@ try:
             NWRT_DEVICE=dev,NWRT_PROFILE=prof,NWRT_BUILD_STAMP='20261203')
         r=subprocess.run(['bash',str(M/'nwrt/scripts/ci/inject-rootfs.sh')],cwd=M,env=e,
                          capture_output=True,text=True,timeout=60)
-        ck('⑥ 注入门禁真跑 %s/%s'%(dev,prof),r.returncode==0,(r.stdout+r.stderr)[-300:])
+        # R143 · 编译期「产物级全量回读」也在此真跑：R142 的 marksync 缺 import re
+        #   本地 ck 全绿却在 step 11 NameError 停编（run #26）。并入现有 ck 条件，
+        #   不新增门禁项数（仍 178），但 6 组合的 verify-rootfs.py src 每次都实跑。
+        vr=subprocess.run([sys.executable,str(M/'nwrt/scripts/ci/verify-rootfs.py'),
+            str(M/'openwrt/files'),prof,'src'],cwd=M,capture_output=True,text=True,timeout=90)
+        ck('⑥ 注入门禁真跑 %s/%s'%(dev,prof),r.returncode==0 and vr.returncode==0,
+           (r.stdout+r.stderr+vr.stdout+vr.stderr)[-300:])
         bad=[]
         for rel,needle in items:
             if needle in ('ssid5=WDS-Z','ssid2=AP-WIFI') and (needle=='ssid5=WDS-Z')!=(prof=='wds'): continue
@@ -95,6 +101,7 @@ finally:
 
 # ── ⑧ 运行时红线（决定「不卡顿 / 不死机 / 配置在」）─────────────────
 def rd(p): return (ROOT/p).read_text(errors='ignore') if (ROOT/p).exists() else ''
+_cl143 = (ROOT.parent/'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md').read_text(errors='ignore')
 frag=rd('config/wds-ap.fragment'); seed=rd('config/common.seed')
 seed618=rd('config/flyfish-6.18-nss.seed')
 ck('⑧ NSS 12.2-156 + LOW 红线（防长跑 OOM 杀 hostapd）',
@@ -614,7 +621,7 @@ _e = (ROOT/'files/etc/init.d/nwrt-entry-guard').read_text(encoding='utf-8')
 ck('㉜ DHCP 服务端首启 + 每次开机都 stop+disable',
    all(k in _u for k in ('dnsmasq','odhcpd','disable'))
    and all(k in _e for k in ('dnsmasq','odhcpd','disable')))
-ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 + R140 界面分家/网口速率 + R141 三界面提示/已连接恒绿 + R142 标记语义同步',
+ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 + R140 界面分家/网口速率 + R141 三界面提示/已连接恒绿 + R142 标记语义同步 + R143 产物回读真跑',
    "option proto 'static'\n\toption ipaddr '172.10.10.241'" in rd('files.ap/etc/config/network')
    and "option proto 'static'" in rd('files.ap/etc/config/network')
    and "option ipaddr '172.10.10.241'" in rd('files.ap/etc/config/network')
@@ -711,7 +718,12 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and 'marksync(' in rd('scripts/ci/verify-rootfs.py')
    and "t('usr/sbin/nwrt-theme-fix', \"NEWMARK='R138-UBNT-FULL'\"" not in rd('scripts/ci/verify-rootfs.py')
    and '皮与幂等标记同步' in rd('scripts/ci/verify-rootfs.py')
-   and 'R142' in rd('scripts/check-principles.py'))
+   and 'R142' in rd('scripts/check-principles.py')
+   # R143 · 编译期脚本运行时依赖完备 + 门禁真跑（run #26 根因防回流）
+   and 'import re' in rd('scripts/ci/verify-rootfs.py')
+   and 'R143' in rd('scripts/ci/verify-rootfs.py')
+   and '9.16 🔴 R143' in _cl143
+   and 'R143' in rd('scripts/check-principles.py'))
 ck('㉜ WiFi 有数据就 LED 闪烁（多源聚合 + 无线 VAP 晚到自动重扫 + 默认连闪）',
    all(k in rd('files/usr/sbin/nwrt-led-traffic') for k in
        ('rescan','THROTTLE','rx_packets','tx_packets','NWRT_LED_HOLD','NWRT_LED_SCAN_EVERY'))

@@ -4,7 +4,7 @@
    用法: verify-rootfs.py <root> <ap|wds> <src|image>
    任何一项不成立 → ::error:: + exit 1（编译成功也绝不发半残固件）。
 """
-import sys, pathlib, os
+import sys, pathlib, os, re   # R143: marksync() 用 re.search 读 NEWMARK，缺 import 会 NameError 停编
 
 REV='VS010-6.18-R104'
 root=pathlib.Path(sys.argv[1]); P=sys.argv[2]; mode=sys.argv[3]
@@ -31,6 +31,7 @@ def eq(rel, val):
     if not p.is_file() or p.read_text(errors='replace').strip()!=val:
         bad.append(f'{rel} != {val!r}')
 def marksync(rel, cssrel, note=''):
+    # R143 · 本 helper 用 re.search（上方 import re 由 R143 补齐，run #26 根因）
     # R142 · 不再把 NEWMARK 写死成某一轮的版本串：theme-fix 的幂等标记值
     # 必须在 ubnt-dark.css 里有同名皮段标记，才算「皮与标记同步」。
     # 这样 R143 起再升标记也不会像 run #25 那样 6 个 job 全挂在产物回读。
