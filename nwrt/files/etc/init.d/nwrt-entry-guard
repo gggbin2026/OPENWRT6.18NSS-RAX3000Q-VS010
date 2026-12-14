@@ -49,7 +49,8 @@ feed_css(){
     # 再 append 新版 ubnt-dark.css；否则旧全局裸规则永远留在 LuCI 后台。
     # R138：标记升级，强制旧 overlay 重建并追加新版皮（历史标记仍保留在 CSS 里）
     # R139：标记再升一级，旧 overlay 强制重建并追加最新版皮
-    grep -q 'R139-UI-PASS' "$c" && continue
+    grep -q 'R139-UI-PASS' "$c" && grep -q 'R144-UBNT-RESPONSIVE' "$c" && \
+    grep -q 'R145-UI-FILL-ALIGN' "$c" && grep -q 'R146-UBNT54-LAYOUT' "$c" && continue
     RC="/rom$c"
     [ -f "$RC" ] && cp -f "$RC" "$c" 2>/dev/null || true
     [ -f "$DARK" ] && cat "$DARK" >> "$c" 2>/dev/null || true
@@ -184,6 +185,8 @@ feed_mgmt_ip(){
   #   S95 diag.sh / S96led / 无线 hotplug 都可能在我们之后改灯，
   #   这里最后清残留 + 写绿，保证「刷完看到的是绿」而不是官方常亮红。
   [ -x /etc/init.d/nwrt-led-color ] && /etc/init.d/nwrt-led-color start >/dev/null 2>&1 || true
+  # R144 · 出厂 28 dBm 显式下发（无线 VAP 晚到时由 nwrt-wifi-bringup 的既有重试链覆盖）
+  [ -x /usr/sbin/nwrt-txpower ] && /usr/sbin/nwrt-txpower >/dev/null 2>&1 || true
   nwrt_qlog entry-guard "R137 OK 仿UBNT深色+左侧竖排菜单 / 24h / IP直达(.241) / LED最后兜底"
 }
 stop(){ :; }   # 服务停了机器还在跑，保持界面与主题，不做反向操作

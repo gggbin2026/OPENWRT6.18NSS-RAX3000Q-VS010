@@ -20,6 +20,8 @@ orig_len = len(s)
 # 绝不替换单个 "AP" / "WDS" 字符（会破坏 CSS class / 变量名）。
 COMMON = [
     # (母版文本, AP 产物, WDS 产物)
+    # R145 · 编译期只定固件身份；「WDS 主 / WDS 客户端」是运行时 role 真值，
+    #   由 nwrt-state 的 mode_label 在页面加载时覆盖 title/brand，不烤死在产物里。
     ('<title>WDS/AP · UBNT</title>', '<title>AP 接入点 · UBNT</title>', '<title>WDS 网桥 · UBNT</title>'),
     ('<div class="brand">WDS/AP <em>· UBNT</em></div>',
      '<div class="brand">AP 接入点 <em>· UBNT</em></div>',
@@ -42,10 +44,10 @@ COMMON = [
     ('<!-- R118 · WDS 桥接链路大卡（合并原 RF LINK + 5G WDS 链路，按已确认布局图） -->',
      '<!-- R118 · 射频 / 已关联终端大卡 -->', '<!-- R118 · WDS 桥接链路大卡 -->'),
     ('<h2><span id="rf-title">WDS 桥接链路</span>',
-     '<h2><span id="rf-title">已关联终端 · 射频信号</span>',
+     '<h2><span id="rf-title">无线连接用户 · 射频信号</span>',
      '<h2><span id="rf-title">WDS 桥接链路</span>'),
     ('<div class="lc-empty" id="lc-sta-empty">未建立 · 无已关联客户端；客户端那台点「搜索周边 WDS 主端」→ 选用 → 自动跟信道 → 保存</div>',
-     '<div class="lc-empty" id="lc-sta-empty">暂无已关联终端 · 终端连上本 AP 后自动逐个列出</div>',
+     '<div class="lc-empty" id="lc-sta-empty">暂无无线连接用户 · 终端连上本 AP 后自动列出</div>',
      '<div class="lc-empty" id="lc-sta-empty">未建立 · 无已关联客户端；客户端那台点「搜索周边 WDS 主端」→ 选用 → 自动跟信道 → 保存</div>'),
     ('⑤ 已关联客户端 · 逐个列出', '⑤ 已关联终端 · 逐个列出', '⑤ 已关联客户端 · 逐个列出'),
     ('<div class="gt">📶 2.4G 射频（AP 可用）', '<div class="gt">📶 2.4G 射频（AP 可用）', '<div class="gt">📶 2.4G 射频（WDS 恒关）'),
@@ -76,11 +78,11 @@ COMMON = [
     ("  : 'AP 固件：2.4G / 5G 可共用同一 SSID 与密码；HE40 = 40 MHz，干扰大时改 HE20。';",
      "  : 'AP 固件：2.4G / 5G 可共用同一 SSID 与密码；HE40 = 40 MHz，干扰大时改 HE20。';",
      "  : 'WDS 固件按口径只用 5G 做回程，2.4G 恒关（不是故障）。';"),
-    ("wds?'WDS 桥接链路':'已关联终端 · 射频信号'",
-     "wds?'已关联终端 · 射频信号':'已关联终端 · 射频信号'",
+    ("wds?'WDS 桥接链路':'无线连接用户 · 射频信号'",
+     "wds?'无线连接用户 · 射频信号':'无线连接用户 · 射频信号'",
      "wds?'WDS 桥接链路':'WDS 桥接链路'"),
-    ("wds?'无线链路 · RF LINK':'已关联终端 · 射频信号'",
-     "wds?'已关联终端 · 射频信号':'已关联终端 · 射频信号'",
+    ("wds?'无线链路 · RF LINK':'无线连接用户 · 射频信号'",
+     "wds?'无线连接用户 · 射频信号':'无线连接用户 · 射频信号'",
      "wds?'无线链路 · RF LINK':'无线链路 · RF LINK'"),
     ("wds?'对端 MAC / 空闲':'终端 MAC / 空闲'",
      "wds?'终端 MAC / 空闲':'终端 MAC / 空闲'", "wds?'对端 MAC / 空闲':'对端 MAC / 空闲'"),
@@ -156,7 +158,7 @@ AP_FORBID = ['WDS 桥接链路', 'WDS 网桥', 'WDS/AP', '5G 4addr 回程', 'WDS
 WDS_FORBID = ['AP 接入点', '双频统一 SSID', 'AP 固件', '已关联终端 · 射频信号',
               'AP 双频', '本机 AP', 'LAN 自动获取', 'AP 本机不开 DHCP',
               # R140 · AP 简表不进 WDS 产物
-              '已关联终端（简要）', 'lc-sta-simple']
+              '已关联终端（简要）', '无线连接用户', 'lc-sta-simple']
 # 只看可见内容（去掉 HTML 注释 / JS 块注释），历史叙述注释不算「对方的界面」
 visible = re.sub(r'<!--[\s\S]*?-->', '', s)
 visible = re.sub(r'/\*[\s\S]*?\*/', '', visible)

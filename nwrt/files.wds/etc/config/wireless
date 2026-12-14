@@ -7,6 +7,8 @@
 # ⚠ CN + auto + HE160 可能落在 DFS 段：开机约 60s CAC 期间 5G 不可见、AP 的 2.4G 先起；
 #   雷达检测会跳信道。这是用户点名要的 5.4 口径，不是故障。
 # 用户改动由 /etc/nwrt/user.cfg + nwrt-apply-config 覆盖，不冲突。
+# R144 · 双 radio 出厂 '28'（5.8G 同口径）；CN regdb 可能把 iw 实测钳到 23 dBm，
+#   已由 /usr/sbin/nwrt-txpower 一次性显式下发 2800，界面按配置 28 dBm 显示，不冒充硬件。
 
 config wifi-device 'radio0'
         option type 'mac80211'

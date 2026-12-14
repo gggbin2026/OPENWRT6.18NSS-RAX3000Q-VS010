@@ -57,6 +57,8 @@ eq('etc/nwrt/profile', P)
 eq('etc/nwrt/cfg-rev', '4')
 t('www/index.html', f'content="{P}"', '编译期烤死的 profile meta（CGI 挂了也对）')
 t('www/index.html', 'nwrt-profile')
+# R146 · 5.4 骨架移植皮真进 src/image（只借布局度量，不借白色组件）
+t('www/luci-static/ubnt/ubnt-dark.css', 'R146-UBNT54-LAYOUT')
 t('www/index.html', 'R103-UBNT')
 t('www/index.html', 'class="side"')
 t('www/index.html', 'f-ht24', 'AP 界面 2.4G 频宽')
@@ -218,6 +220,12 @@ t('etc/config/system',"config led 'nwrt_green'")
 t('etc/config/system',"config led 'nwrt_traffic'")
 t('etc/config/system',"option zonename 'Asia/Shanghai'")
 t('etc/config/system',"option enabled '1'")
+# R145 · 满屏对齐 / 自研网口面板 / WDS 主·客户端模式
+for s in ('R145-UI-FILL-ALIGN','nw-port-panel','nw-nav-mode'):
+    t('www/luci-static/ubnt/ubnt-dark.css', s)
+t('www/luci-static/ubnt/nwrt-port-status.js', 'nw-port-panel')
+t('www/cgi-bin/nwrt-state', 'o mode_label')
+t('usr/lib/lua/luci/view/admin_nwrt/status.htm', 'nw-nav-mode')
 # ── ⑩ 开机动作层：14 条有效 rc.d 链接（R99 实机只有 8 条全断）──
 LINKS=['S02nwrt-time','S18luci-fix','S19nwrt-passwd','S21bridge-netfix','S22l2-guard',
        'S23nwrt-wifi-bringup','S23no-firewall','S24nwrt-mode','S25nwrt-mem-tune',

@@ -71,6 +71,23 @@ o ports "${ports%;}"
 # R126 · 给 LuCI 状态页端口卡用的完整真值（含 ▲▼ 累计字节）；纯只读，不新增进程
 o port_detail "${detail%;}"
 
+# R145 · 工作模式真值（唯一来源 = 只读 user.cfg 的 role + profile）
+#   WDS 固件必须明确是「WDS 主」或「WDS 客户端」，不再只给笼统的 WDS 网桥身份。
+#   内建 while read，零 fork；三个界面（默认页 / 高级概览 / 运行状态）统一读这两个键。
+ROLEV=''; [ -r /etc/nwrt/user.cfg ] && while IFS= read -r L; do
+  case "$L" in role=*) ROLEV=${L#role=} ;; esac
+done < /etc/nwrt/user.cfg
+case "$ROLEV" in master|client) ;; *) ROLEV=master ;; esac
+PROFV=$(rd /etc/nwrt/profile)
+if [ "$PROFV" = ap ]; then
+  o mode_role 'ap';            o mode_label 'AP 接入点'
+else
+  case "$ROLEV" in
+    client) o mode_role 'wds-client'; o mode_label 'WDS 客户端' ;;
+    *)      o mode_role 'wds-master'; o mode_label 'WDS 主' ;;
+  esac
+fi
+
 # ── 内存 / 运行时间（内建）──────────────────────────────────────────
 MA=''
 while read -r k v u; do
@@ -270,6 +287,7 @@ o r1_disabled "$(g wireless.radio1.disabled)"
 o r1_ssid     "$(g wireless.default_radio1.ssid)"
 o r1_mode     "$(g wireless.default_radio1.mode)"
 o r1_wds      "$(g wireless.default_radio1.wds)"
+o txpower_eff "$(rd /etc/nwrt/txpower-state)"
 o r1_enc      "$(g wireless.default_radio1.encryption)"
 
 # user.cfg 出厂值：整份内建读出，零 fork，供「常用设置」表单回填

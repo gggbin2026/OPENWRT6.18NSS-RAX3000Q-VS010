@@ -135,8 +135,9 @@ pick_traffic_dev(){ # auto: 优先无线 netdev，退 eth1
     b=${n##*/}
     case "$b" in *ap*|*sta*) [ -r "$n/statistics/rx_packets" ] && { printf '%s' "$b"; return 0; } ;; esac
   done
-  for c in br-lan eth1; do [ -r "/sys/class/net/$c/statistics/rx_packets" ] && { printf '%s' "$c"; return 0; } ; done
-  printf 'eth1'
+  # R144 · 不再退有线：S98 时无线 VAP 晚到，退回 br-lan/eth1 会让守护盯有线包
+  #   → 「还没联无线就闪黄灯」。留空即 idle 绿常亮，VAP 出现后 rescan 自动纳入。
+  printf ''
 }
 apply_traffic(){
   MODE=$(getconf LED_TRAFFIC_MODE alternate)

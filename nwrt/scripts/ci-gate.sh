@@ -648,6 +648,16 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and ("NEWMARK='R138-UBNT-FULL'" in rd('files/usr/sbin/nwrt-theme-fix') or "NEWMARK='R139-UI-PASS'" in rd('files/usr/sbin/nwrt-theme-fix'))
    and 'R139-UI-PASS' in _e
    and "NEWMARK='R139-UI-PASS'" in rd('files/usr/sbin/nwrt-theme-fix')
+   and 'R144-UBNT-RESPONSIVE' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and '无线连接用户' in rd('files/www/index.html')
+   and 'link_sta_' in rd('files/usr/sbin/nwrt-link') and 'band="5G"' in rd('files/usr/sbin/nwrt-link')
+   and 'usr/sbin/nwrt-txpower' in rd('files.manifest')
+   and 'WIFI=\'\'' in rd('files/usr/sbin/nwrt-led-traffic')
+   and 'R145-UI-FILL-ALIGN' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'nw-port-panel' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and 'o mode_label' in rd('files/www/cgi-bin/nwrt-state')
+   and '工作模式（WDS 主 / WDS 客户端）' in rd('files/www/index.html')
+   and 'nw-nav-mode' in rd('files/usr/lib/lua/luci/view/admin_nwrt/status.htm')
    and '--nw-side:220px' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
    and 'linear-gradient(90deg,#2f7bff,#4b8dff)' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
    and 'mib(' in rd('files/www/index.html')
@@ -723,7 +733,18 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and 'import re' in rd('scripts/ci/verify-rootfs.py')
    and 'R143' in rd('scripts/ci/verify-rootfs.py')
    and '9.16 🔴 R143' in _cl143
-   and 'R143' in rd('scripts/check-principles.py'))
+   and 'R143' in rd('scripts/check-principles.py')
+   # R146 · 5.4 满屏骨架移植（只借度量/断点，不借白底白图标/具体文字）
+   and 'R146-UBNT54-LAYOUT' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and '--nw-side:15rem' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and '@media(max-width:1366px)' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'flex-grow:1 !important;min-width:0' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R146-UBNT54-LAYOUT' in rd('files/usr/sbin/nwrt-theme-fix')
+   and 'R146-UBNT54-LAYOUT' in rd('files/etc/init.d/nwrt-entry-guard')
+   and '9.19 🔴 R146' in _cl143 and '9.20 🔴 R146' in _cl143
+   and '_r146_ok' in rd('scripts/check-principles.py')
+   and 'R146' in rd('scripts/ci/verify-rootfs.py')
+   and 'R146' in rd('scripts/ci-gate.sh'))
 ck('㉜ WiFi 有数据就 LED 闪烁（多源聚合 + 无线 VAP 晚到自动重扫 + 默认连闪）',
    all(k in rd('files/usr/sbin/nwrt-led-traffic') for k in
        ('rescan','THROTTLE','rx_packets','tx_packets','NWRT_LED_HOLD','NWRT_LED_SCAN_EVERY'))

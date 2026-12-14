@@ -8,9 +8,20 @@
   if pf then nwp = pf:read("*l") or "wds"; pf:close() end
   if nwp ~= "ap" then nwp = "wds" end
   local nwname = (nwp == "ap") and "AP 接入点" or "WDS 网桥"
+  local nwrole = "master"
+  local rf = io.open("/etc/nwrt/user.cfg", "r")
+  if rf then
+    for line in rf:lines() do
+      local k, v = line:match("^([%w_]+)=(.*)$")
+      if k == "role" and (v == "master" or v == "client") then nwrole = v end
+    end
+    rf:close()
+  end
+  local nmode = (nwp == "ap") and "AP 接入点" or ((nwrole == "client") and "WDS 客户端" or "WDS 主")
 %>
 <nav class="nw-nav" aria-label="<%=nwname%> 界面导航">
   <span class="nw-nav-brand"><%=nwname%> · UBNT</span>
+  <span class="nw-nav-mode">工作模式 · <b><%=nmode%></b></span>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','overview')%>">📊 概览</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt')%>">⚙ 常用设置</a>
   <a class="nw-nav-a active" href="<%=nwdsp.build_url('admin','nwrt','status')%>">📈 运行状态</a>

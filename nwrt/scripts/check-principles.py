@@ -263,7 +263,11 @@ _r139_ok = ('## 9.12 🔴 R139' in _cl139
             and _cg139.count('margin-left:var(--nw-side) !important;margin-right:0 !important') >= 2
             and "NEWMARK='R139-UI-PASS'" in _tf138
             and 'R139-UI-PASS' in _eg138
-            and 'R139' in (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
+            and 'R144-UBNT-RESPONSIVE' in (R/'files/www/luci-static/ubnt/ubnt-dark.css').read_text(encoding='utf-8')
+            and 'R145-UI-FILL-ALIGN' in (R/'files/www/luci-static/ubnt/ubnt-dark.css').read_text(encoding='utf-8')
+            and 'nw-port-panel' in (R/'files/www/luci-static/ubnt/nwrt-port-status.js').read_text(encoding='utf-8')
+            and 'o mode_label' in (R/'files/www/cgi-bin/nwrt-state').read_text(encoding='utf-8')
+            and '工作模式（WDS 主 / WDS 客户端）' in (R/'files/www/index.html').read_text(encoding='utf-8')
             and '9.5 🔴' in _cl139 and '9.6 🔴' in _cl139 and '9.7 🔴' in _cl139
             and '9.8 🔴' in _cl139 and '9.9 🔴' in _cl139 and '9.10 🔴' in _cl139
             and '9.11 🔴' in _cl139)
@@ -279,7 +283,7 @@ _r140_ok = ('## 9.13 🔴 R140' in _cl140
             and '<!-- R140:AP_SIMPLE -->' in _ui140
             and '/* R140:WDS_FULL */' in _ui140
             and '/* R140:AP_SIMPLE */' in _ui140
-            and '已关联终端（简要）' in _ui140
+            and '无线连接用户' in _ui140 and 'lc-users-ap' in _ui140
             and 'lc-sta-simple' in _ui140
             and '_other140' in _ip140 and '_p140js' in _ip140
             and '① 链路身份' in _ip140 and '已关联终端（简要）' in _ip140
@@ -360,6 +364,21 @@ _r142_ok = ('## 9.15 🔴 R142' in _cl141
             and '9.14 🔴' in _cl141)
 _vr143 = (R/"scripts/ci/verify-rootfs.py").read_text(encoding="utf-8")
 _cg143 = (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
+_cs146 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
+_tf146 = (R/"files/usr/sbin/nwrt-theme-fix").read_text(encoding="utf-8")
+_eg146 = (R/"files/etc/init.d/nwrt-entry-guard").read_text(encoding="utf-8")
+_r146_ok = ('## 9.19 🔴 R146' in _cl141
+            and '## 9.20 🔴 R146' in _cl141
+            and '5.4 布局骨架移植契约（见 9.20）' in _cl141
+            and 'R146-UBNT54-LAYOUT' in _cs146
+            and '--nw-side:15rem' in _cs146
+            and '@media(max-width:1366px)' in _cs146
+            and 'flex-grow:1 !important;min-width:0' in _cs146
+            and 'R146-UBNT54-LAYOUT' in _tf146
+            and 'R146-UBNT54-LAYOUT' in _eg146
+            and 'R146' in _cg143
+            and 'R146' in _vr143
+            and '9.18 🔴' in _cl141)
 _r143_ok = ('## 9.16 🔴 R143' in _cl141
             and '编译期脚本真跑契约（见 9.16）' in _cl141
             and 'import re' in _vr143
@@ -371,7 +390,7 @@ _r143_ok = ('## 9.16 🔴 R143' in _cl141
             and '9.15 🔴' in _cl141)
 ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
-   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and _r138_ok and _r139_ok and _r140_ok and _r141_ok and _r142_ok and _r143_ok and f"R1 → R{_newest}" in _main,
+   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and _r138_ok and _r139_ok and _r140_ok and _r141_ok and _r142_ok and _r143_ok and _r146_ok and f"R1 → R{_newest}" in _main,
    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
    + " pyc=" + str(len(_pyc)) + " lists=" + str([p.name for p in _lists]))
 bad = []

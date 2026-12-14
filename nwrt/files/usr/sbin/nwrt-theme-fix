@@ -41,7 +41,7 @@ restore_custom(){
   # overlay 把本仓静态资源 whiteout 掉时，从 squashfs 原样拷回
   [ -d "$RUD" ] || return 0
   mkdir -p "$UD" 2>/dev/null || true
-  for f in cascade.css main.css login.css nwrt-traffic.js r96-dark.css ubnt-dark.css nwrt-port-status.js nwrt-24h.js; do
+  for f in cascade.css main.css login.css nwrt-traffic.js r96-dark.css ubnt-dark.css nwrt-port-status.js nwrt-24h.js nwrt-txpower.js; do
     [ -s "$UD/$f" ] || cp -f "$RUD/$f" "$UD/$f" 2>/dev/null || true
   done
 }
@@ -53,7 +53,10 @@ ensure_static(){
   # R119：旧 overlay 的 CSS 含 R99-UBNT 但缺 R119-LUCI-RESET → 必须重建，
   # 否则 S99/本脚本的幂等短路会让旧版全局裸规则永远留在 LuCI 后台。
   if [ -f "$MARK" ] && [ -f "$MARK2" ] && [ -f "$UD/mobile.css" ] && \
-     grep -q "$NEWMARK" "$UD/cascade.css" 2>/dev/null; then
+     grep -q "$NEWMARK" "$UD/cascade.css" 2>/dev/null && \
+     grep -q 'R144-UBNT-RESPONSIVE' "$UD/ubnt-dark.css" 2>/dev/null && \
+     grep -q 'R145-UI-FILL-ALIGN' "$UD/ubnt-dark.css" 2>/dev/null && \
+     grep -q 'R146-UBNT54-LAYOUT' "$UD/ubnt-dark.css" 2>/dev/null; then
     return 0
   fi
   restore_custom

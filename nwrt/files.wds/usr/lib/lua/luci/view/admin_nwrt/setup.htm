@@ -5,6 +5,7 @@
 %>
 <nav class="nw-nav" aria-label="WDS 网桥 界面导航">
   <span class="nw-nav-brand">WDS 网桥 · UBNT</span>
+  <span class="nw-nav-mode">工作模式 · <b><% if role == "client" then %>WDS 客户端<% else %>WDS 主<% end %></b></span>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','overview')%>">📊 概览</a>
   <a class="nw-nav-a active" href="<%=nwdsp.build_url('admin','nwrt')%>">⚙ 常用设置</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','status')%>">📈 运行状态</a>
@@ -109,7 +110,7 @@
        data-url="<%=dsp.build_url('admin','nwrt','traffic')%>"
        data-ts="<%=e(tg('ts'))%>" data-rx="<%=e(tg('rx'))%>" data-tx="<%=e(tg('tx'))%>"></div>
 
-  <div class="nw-sec">① WDS 主 / 客户端</div>
+  <div class="nw-sec">① 工作模式（WDS 主 / WDS 客户端）</div>
   <p class="nw-note">AP ⇄ WDS 模式切换已移除（要换模式请刷对应固件）。切到客户端时若管理 IP
     仍是自动值会联动为 .242，用户自定义 IP 永远不被改回。<code>user.cfg</code> 与
     <code>.configured</code> 都在升级保留清单里，<b>升级不会把客户端打回主端</b>。</p>

@@ -91,7 +91,18 @@ o link_local_ip "${LIP:-172.10.10.241/22}"
 o link_role "$(cat /etc/nwrt/profile 2>/dev/null || echo '?')"
 
 # ── ④ station dump：多 STA 编号键 + 全套字段 + 距离模型（一次 iw + 一次 awk）─
-RAW=$(iw dev "$IF" station dump 2>/dev/null)
+# R144 · 聚合全部无线 VAP（2.4G phy0-ap0 + 5G phy1-ap0/phy1-sta0），
+#   每条 dump 前打 #VAP:<name> 标记，awk 由此判「连的是 2.4G 还是 5G」。
+#   旧版只取第一个存在的 IF → AP 双频时只列 5G 用户，2.4G 用户全漏。
+RAW=''
+for v in phy1-sta0 phy1-ap0 phy0-ap0 wlan1 wlan0; do
+  [ -d "/sys/class/net/$v" ] || continue
+  D=$(iw dev "$v" station dump 2>/dev/null) || continue
+  [ -n "$D" ] || continue
+  RAW="$RAW#VAP:$v
+$D
+"
+done
 [ -n "$RAW" ] || RAW=$(iwinfo "$IF" assoclist 2>/dev/null)
 if [ -z "$RAW" ]; then
   o link_assoc '0'; o link_sta_count '0'; o link_4addr '0'
@@ -99,14 +110,25 @@ if [ -z "$RAW" ]; then
 fi
 # 对端 IP：邻居表只读，按 MAC 建个轻量映射交给 awk
 NEIGH=$(ip neigh show dev br-lan 2>/dev/null | awk '{print $3"\t"$1}')
+# R144 · 设备名称只读来源：上级 DHCP 在本机无租约时 /tmp/dhcp.leases 可能为空，
+#   此时界面显示「—（未知名）」，绝不按 MAC 猜厂商冒充设备名。
+NAMES=''
+if [ -r /tmp/dhcp.leases ]; then
+  while read -r _m _mac _ip _hn _rest; do
+    case "$_mac" in *:*) [ -n "$_hn" ] && [ "$_hn" != '*' ] && NAMES="$NAMES$_mac	$_hn
+" ;; esac
+  done < /tmp/dhcp.leases
+fi
 
-printf '%s\n' "$RAW" | awk -v eirp="$EIRP" -v neigh="$NEIGH" -v gwidth="$WIDTH" '
+printf '%s\n' "$RAW" | awk -v eirp="$EIRP" -v neigh="$NEIGH" -v names="$NAMES" -v gwidth="$WIDTH" '
 BEGIN{
   # L1 = 20log10(f_MHz) - 28 ，f=5500 MHz ≈ 46.81 dB（ITU-R P.1238 1m 参考）
   L1 = 20*log(5500)/log(10) - 28
   n=split(neigh, na, "\n")
   for(i=1;i<=n;i++){ split(na[i], nb, "\t"); if(nb[1]!="") ipmap[tolower(nb[1])]=nb[2] }
-  idx=0; have=0
+  m=split(names, nm, "\n")
+  for(i=1;i<=m;i++){ split(nm[i], nn, "\t"); if(nn[1]!="") namemap[tolower(nn[1])]=nn[2] }
+  band="5G"; idx=0; have=0
 }
 function dist(lo,hi,  a,b,dlo,dhi,dm){
   # d(n)=10^((EIRP-RSSI-L1)/(10n))；n=3.5 下限 / n=2.0 上限 / n=2.5 中值
@@ -128,6 +150,9 @@ function emit(  p,snr,rp,dstr,da,src){
   split(dstr, da, "\t")
   printf "%sassoc\t1\n", p
   printf "%smac\t%s\n", p, mac
+  printf "%sname\t%s\n", p, (namemap[tolower(mac)]!=""?namemap[tolower(mac)]:"")
+  printf "%sband\t%s\n", p, band
+  printf "%siface\t%s\n", p, vap
   printf "%sip\t%s\n", p, (ipmap[tolower(mac)]!=""?ipmap[tolower(mac)]:"")
   printf "%srssi\t%s\n", p, (rssi!=0?rssi:"")
   printf "%savg\t%s\n", p, (avg!=0?avg:"")
@@ -153,6 +178,8 @@ function emit(  p,snr,rp,dstr,da,src){
   # 旧版单值键 = 第 0 个 STA，保持向后兼容（旧界面/诊断不会白屏）
   if(idx==0){
     printf "link_assoc\t1\n"; printf "link_mac\t%s\n", mac
+    printf "link_name\t%s\n", (namemap[tolower(mac)]!=""?namemap[tolower(mac)]:"")
+    printf "link_band\t%s\n", band
     printf "link_rssi\t%s\n", (rssi!=0?rssi:""); printf "link_avg\t%s\n", (avg!=0?avg:"")
     printf "link_snr\t%s\n", snr; printf "link_snr_src\t%s\n", snr_src
     printf "link_noise\t\n"; printf "link_tx\t%s\n", txmbps; printf "link_rx\t%s\n", rxmbps
@@ -166,6 +193,7 @@ function emit(  p,snr,rp,dstr,da,src){
   }
   idx++; have=1
 }
+/^#VAP:/{ vap=$0; sub(/^#VAP:/,"",vap); band=(vap ~ /^phy0/ || vap ~ /wlan0/)?"2.4G":"5G"; next }
 /^Station /{ emit(); mac=$2; rssi=0;avg=0;txp=0;retr=0;fail=0;
   txmbps="";rxmbps="";txb="";rxb="";mcs="";nss="";gi="";width=gwidth;inactive="";connected=""; next }
 /^[[:space:]]*signal avg:/{ avg=$3; next }

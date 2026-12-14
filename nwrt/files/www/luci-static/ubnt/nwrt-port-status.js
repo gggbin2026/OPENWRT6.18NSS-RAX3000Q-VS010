@@ -1,11 +1,12 @@
-/* R126/R140/R141 · LuCI 状态总览「端口状态 / Port status」按 sysfs 真值补连接状态 + 速率 + 上下行字节
-   · 纯前端、零依赖、零定时器、零常驻；只在找到端口卡容器时工作，找不到静默退出。
-   · 真值来自 /cgi-bin/nwrt-state?light=1 的 port_detail 字段
-     （name=carrier:speed:duplex:rx:tx，内核从 PHY 读的协商真值；-1/非数字留空，绝不推测）。
-   · NSS 硬件卸载报文不进 Linux 计数器，▲▼ 字节只是参考，判速以 eth0/eth1 + NSS debugfs 为准。
-   🔴 不改 ucode *.ut 模板、不覆盖上游 JS、不写 UCI、不新增设备端进程。 */
+/* R126/R140/R141/R145 · LuCI 状态总览「端口状态」→ 自研网口面板
+   · R145 用户点名：上游那几个 ifacebox 网卡卡只写「已连接」，没有 1G/100M 速率，
+     「换成别的」。本版把「端口状态 / Port status」整块容器替换为自研网格面板：
+     每口必显 端口名 / 已连接(恒绿) / 实际协商速率(1G·100M + 双工，<1G 红) / 上下行字节。
+   · 纯前端 DOM 替换、零依赖、零定时器、零常驻、不改 ucode *.ut、不写 UCI；
+     真值仍来自 /cgi-bin/nwrt-state?light=1 的 port_detail（name=carrier:speed:duplex:rx:tx，
+     内核从 PHY 读的协商真值；-1/非数字留空，绝不推测）。
+   · NSS 硬件卸载报文不进 Linux 计数器，▲▼ 字节只是参考，判速以 eth0/eth1 + NSS debugfs 为准。 */
 (function(){
-  var SEL='[id*="port"],[class*="port-status"],[class*="portstatus"],.ifacebox,.cbi-section,.panel,.card';
   function qa(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
   function parse(t){
     var o={}; String(t||'').split(/[\r\n]+/).forEach(function(L){
@@ -19,26 +20,20 @@
     if(n>=1024) return (n/1024).toFixed(1)+' KiB';
     return n+' B';
   }
-  function cards(){
-    // ① 优先找「端口状态 / Port status」标题之后的卡片组
+  /* R145 · 找到「端口状态 / Port status」区容器，整块替换（不是往旧卡里追加小字） */
+  function host(){
     var hs=qa('h1,h2,h3,h4,legend,.cbi-section-title,.panel-title,.section-title');
     for(var i=0;i<hs.length;i++){
       if(!/端口状态|Port\s*status/i.test(hs[i].textContent||'')) continue;
-      var box=hs[i].parentElement||hs[i];
-      var cs=qa(SEL,box).filter(function(c){return c!==box;});
-      if(!cs.length){
-        var nx=hs[i].nextElementSibling;
-        if(nx) cs=qa(SEL,nx);
-        if(!cs.length && nx) cs=qa('.ifacebox,.cbi-section,.panel,.card,div',nx).slice(0,4);
-      }
-      if(cs.length) return cs.slice(0,4);
+      var b=hs[i].parentElement||hs[i];
+      var cands=qa('.ifacebox,.cbi-section,.panel,.card,[id*="port"],[class*="port-status"]',b)
+        .filter(function(c){return c!==b;});
+      if(!cands.length){ var nx=hs[i].nextElementSibling; if(nx) cands=qa('div',nx).slice(0,1); }
+      if(cands.length) return cands[0];
+      return b;
     }
-    // ② 兜底：全页按 id / class 含 port 的候选容器
-    var all=qa(SEL).filter(function(c){
-      var k=(c.id||'')+' '+(c.className||'');
-      return /port/i.test(k) || c.classList.contains('ifacebox');
-    });
-    return all.slice(0,4);
+    var all=qa('[id*="port"],[class*="port-status"],[class*="portstatus"],.ifacebox');
+    return all.length?all[0]:null;
   }
   /* R139/R140/R141 · 三态 + 实际速率；R141 起整行恒绿，红色只给速率片段 */
   function label(d){
@@ -50,8 +45,29 @@
             rate:s?(s+du):'速率不可测',
             slow:(n>0 && n<1000)};
   }
+  /* 面板样式自包含：状态总览加载 ubnt 主题 CSS 也能独立成块，不依赖皮段追加 */
+  function css(){
+    if(document.getElementById('nwPortPanelCss')) return;
+    var s=document.createElement('style'); s.id='nwPortPanelCss';
+    s.textContent='.nw-port-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));'
+      +'gap:10px;box-sizing:border-box;width:100%;margin:8px 0 0}'
+      +'.nw-port-card{background:#132c4c;border:1px solid #27456e;border-radius:10px;'
+      +'padding:11px 13px;box-sizing:border-box;min-width:0}'
+      +'.nw-port-card .nw-port-name{font-size:14px;font-weight:700;color:#eaf3ff;line-height:1.6}'
+      +'.nw-port-card .nw-port-state{color:#3ddc97;font-size:12.5px;line-height:1.6}'
+      +'.nw-port-card .nw-port-down{color:#93a7c4;font-size:12.5px;line-height:1.6}'
+      +'.nw-port-card .nw-port-rate{font-size:15px;font-weight:700;color:#cfe3ff;line-height:1.6}'
+      +'.nw-port-card .nw-port-slow{color:#ff7b7b;font-weight:700}'
+      +'.nw-port-card .nw-port-bytes{font-size:11.5px;color:#93a7c4;line-height:1.6}'
+      +'.nw-port-slow-note{font-size:11.5px;color:#ffc46b;line-height:1.6;margin-top:4px}'
+      +'.nw-port-slow-alert{margin-top:10px;padding:9px 12px;border-radius:8px;'
+      +'background:#132c4c;border:1px solid #27456e;color:#ffc46b;font-size:12.5px;line-height:1.6}';
+    document.head.appendChild(s);
+  }
+  function es(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function paint(o){
-    var cs=cards(); if(!cs.length) return;
+    var H=host(); if(!H) return;
     var det=String(o.port_detail||'').split(';'), byname={}, order=[];
     det.forEach(function(x){
       if(!x) return; var kv=x.split('='), a=(kv[1]||'').split(':');
@@ -59,33 +75,33 @@
       order.push(kv[0]);
     });
     if(!order.length) return;
+    css();
+    var panel=document.createElement('div'); panel.className='nw-port-panel';
     var slowList=[];
-    cs.forEach(function(card,idx){
-      var name=order[idx]||order[0];
-      // 卡片文字里若已写端口名，用名字对齐；否则按 4 口顺序
-      var txt=card.textContent||'';
-      for(var j=0;j<order.length;j++) if(txt.indexOf(order[j])>=0){name=order[j];break;}
+    order.forEach(function(name){
       var d=byname[name]; if(!d) return;
       var st=label(d);
-      var old=card.querySelector('.nw-port-state,.nw-port-down');
-      if(old) old.parentNode.removeChild(old);
+      var card=document.createElement('div'); card.className='nw-port-card';
+      var nm=document.createElement('div'); nm.className='nw-port-name'; nm.textContent=name;
       var el=document.createElement('div');
-      // R141 · 行恒绿（nw-port-state），只有速率片段可红；已连接什么时候都绿色
       el.className=st.cls;
-      el.style.cssText='margin-top:6px;font-size:11.5px;line-height:1.6';
-      var rateHtml=st.rate
-        ? ' · <span'+(st.slow?' class="nw-port-slow"':'')+'>'+es(st.rate)+'</span>' : '';
-      el.innerHTML=es(name)+' · '+es(st.txt)+rateHtml
-        +' · ▲ '+human(d.rx)+' / ▼ '+human(d.tx);
+      el.innerHTML=es(st.txt)+(st.rate
+        ? ' · <span class="nw-port-rate"><span'+(st.slow?' class="nw-port-slow"':'')+'>'+es(st.rate)+'</span></span>' : '');
+      var bt=document.createElement('div'); bt.className='nw-port-bytes';
+      bt.textContent='▲ '+human(d.rx)+' / ▼ '+human(d.tx);
+      card.appendChild(nm); card.appendChild(el); card.appendChild(bt);
       if(st.slow){
         slowList.push(name+' '+st.rate);
         var nt=document.createElement('div');
         nt.className='nw-port-slow-note';
         nt.textContent='⚠ 低于 1G 提示：'+name+' 实际速率 '+st.rate+'（已连接保持绿色）';
-        el.appendChild(nt);
+        card.appendChild(nt);
       }
-      card.appendChild(el);
+      panel.appendChild(card);
     });
+    // R145 · 整块替换上游 ifacebox：旧卡不再占位，不会出现「只有已连接、没有速率」
+    while(H.firstChild) H.removeChild(H.firstChild);
+    H.appendChild(panel);
     // R141 · 三界面之一：状态总览整页提示条（有降速口逐口列出，无则常态口径提示）
     var old=document.getElementById('nwPortSlowAlert');
     if(old && old.parentNode) old.parentNode.removeChild(old);
@@ -94,10 +110,8 @@
     al.textContent=slowList.length
       ? '⚠ 低于 1G 提示：'+slowList.join('、')+' 协商速率低于 1G（已连接状态恒绿）；三界面都会提示'
       : '当前无低于 1G 的已连接口 · 低于 1G 会标红并提示，已连接恒绿';
-    (cs[0].parentNode||document.body).appendChild(al);
+    (H.parentNode||document.body).appendChild(al);
   }
-  function es(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function boot(){
     fetch('/cgi-bin/nwrt-state?light=1',{credentials:'same-origin',cache:'no-store'})
       .then(function(r){ if(!r.ok) throw 0; return r.text(); })

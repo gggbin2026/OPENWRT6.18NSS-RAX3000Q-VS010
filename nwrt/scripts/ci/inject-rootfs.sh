@@ -168,7 +168,7 @@ config led 'nwrt_green'
         option default '1'
 
 config led 'nwrt_traffic'
-        option name 'WiFi 收发·黄绿交替'
+        option name '无线数据·黄绿交替（S98 守护管理）'
         option sysfs '$LED_RED_SYSFS'
         option trigger 'none'
         option default '0'

@@ -85,3 +85,6 @@ www/cgi-bin/nwrt-scan
 # R126 · LuCI 状态页端口状态/速率真值前端（零常驻）
 www/luci-static/ubnt/nwrt-port-status.js
 www/luci-static/ubnt/nwrt-24h.js
+# R144 · 5G 28dBm 显式下发 + 高级后台功率口径（零常驻）
+usr/sbin/nwrt-txpower
+www/luci-static/ubnt/nwrt-txpower.js
