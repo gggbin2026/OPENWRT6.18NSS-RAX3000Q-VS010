@@ -1207,3 +1207,79 @@ body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value
     padding:22px 18px 18px !important}
   body:not(.nw-ui):has(input[name="luci_password"])::before{font-size:15px}}
 /* R147-UBNT-LOGIN  ← 皮段标记：theme-fix / entry-guard / 护栏 / 门禁 / 产物回读防删 */
+
+/* ============== R148-UBNT54-MENU · 5.4 系统图左栏 UBNT 化 ==============
+ * 用户 2026-12-14 贴 5.4 系统图（「WDS Z」品牌 / ← 返回链接 / 状态·系统·服务·网络 /
+ * 退出 / 彩色图标 / 深底大字）点名「多好看你怎么没去参考移植一下」。
+ * 实读 5.4 老仓 r29.13 `cascade.css`（Argon 2.4.3 覆盖片段）与
+ * `www/ubnt/index.html` 的 `.side/.brand/.nav`：满屏左栏 224px、品牌块 16px 大字 +
+ * 10px 副标、菜单 13.5px + 11px 图标间距、`.nav a.on` 蓝底左边框、退出独立成组。
+ * 6.18 是 ucode/Bootstrap 的 `#topmenu/#maincontent`，本段把上述【度量与配色】
+ * 重映射到本仓选择器；R146 的 15rem 左栏与断点阶梯不动，只在本段末尾后写赢观感。
+ * 🔴 不借：5.4 的具体文字（WDS Z / WDS 网桥 · UBNT STYLE / 返回网桥状态页）、
+ *    白色图标/白底/白勾、Argon/Lua 模板、swconfig/HT160/cnss2/常驻 tick；
+ *    品牌用编译期烤死的 --nw-menu-title（WDS 网桥 / AP 接入点），副标是 6.18 真值。
+ *    「← 返回运行界面」由 nwrt-port-status.js 幂等注入（*.ut 零注入），与 5.4 图同位。
+ * 彩色图标用 CSS 伪元素色块 + 符号（蓝/橙/青/紫/绿），淡蓝字，不出现白色图标。
+ */
+:root{--nw-menu-title:"设备管理"}
+body:not(.nw-ui) #topmenu{
+  background:#0b1422 !important;border-right:1px solid #22334b !important;
+  padding:0 .6rem 1rem .6rem !important}
+/* 品牌块：大字 + 6.18 副标（5.4 .brand 度量 6.18 化） */
+body:not(.nw-ui) #topmenu::before{
+  content:var(--nw-menu-title) "\A" "6.18.64 · NSS 12.2-156 LOW";
+  white-space:pre-line;display:block;flex:none;
+  padding:1.35rem .8rem 1.15rem;margin-bottom:.7rem;
+  border-bottom:1px solid #22334b;
+  font-size:1.35rem;font-weight:700;letter-spacing:.5px;line-height:1.45;
+  color:#e8eef7}
+/* 一级菜单：大字 + 彩色图标 + 右侧箭头（5.4 .nav a 度量，字号跟 R146 断点阶梯） */
+body:not(.nw-ui) #topmenu > li > a{
+  font-size:calc(var(--nw-font) + .0625rem) !important;
+  line-height:1.7 !important;font-weight:600 !important;
+  padding:.72rem .8rem !important;margin:.2rem 0 !important;
+  border-radius:10px !important;border:1px solid transparent !important;
+  background:transparent !important;color:#cfe0f5 !important;
+  display:flex !important;align-items:center !important;gap:.7rem !important;
+  white-space:normal !important}
+body:not(.nw-ui) #topmenu > li > a::before{
+  content:"▣";display:inline-flex;align-items:center;justify-content:center;
+  width:1.25rem;height:1.25rem;flex:none;border-radius:5px;
+  background:var(--nw-ic,#2f7bff);color:#0b1422;font-size:.75rem;font-weight:700}
+body:not(.nw-ui) #topmenu > li > a::after{
+  content:"›";margin-left:auto;font-size:1.15rem;color:#8fa3bd;flex:none}
+body:not(.nw-ui) #topmenu > li:nth-child(1) > a{--nw-ic:#2f7bff}
+body:not(.nw-ui) #topmenu > li:nth-child(2) > a{--nw-ic:#4b8dff}
+body:not(.nw-ui) #topmenu > li:nth-child(3) > a{--nw-ic:#ff9d3c}
+body:not(.nw-ui) #topmenu > li:nth-child(4) > a{--nw-ic:#22c8c8}
+body:not(.nw-ui) #topmenu > li:nth-child(5) > a{--nw-ic:#a98bff}
+body:not(.nw-ui) #topmenu > li:nth-child(6) > a{--nw-ic:#3ddc97}
+body:not(.nw-ui) #topmenu > li:nth-child(7) > a{--nw-ic:#8ab4ff}
+body:not(.nw-ui) #topmenu > li > a:hover{
+  background:#1c3559 !important;color:#eaf3ff !important;border-color:#2f7bff !important}
+body:not(.nw-ui) #topmenu > li.active > a,
+body:not(.nw-ui) #topmenu > li > a.active{
+  background:#2f7bff !important;color:#eaf3ff !important;
+  border-color:#4b8dff !important;font-weight:700 !important}
+/* 退出独立成组（5.4 图最后一项上分隔） */
+body:not(.nw-ui) #topmenu > li:last-child{
+  margin-top:1.1rem !important;padding-top:.9rem !important;
+  border-top:1px solid #22334b !important}
+/* 返回运行界面：与 5.4 图「← 返回…」同位，纯前端 DOM 注入、幂等 */
+body:not(.nw-ui) #topmenu > a.nw-backlink,
+body:not(.nw-ui) .nw-backlink{
+  display:flex !important;align-items:center !important;gap:.7rem !important;
+  margin:.85rem 0 .5rem !important;padding:.7rem .8rem !important;
+  border:1px solid #2f7bff !important;border-radius:10px !important;
+  background:#132033 !important;color:#9dc0ff !important;
+  font-size:calc(var(--nw-font) - .0625rem) !important;
+  line-height:1.6 !important;text-decoration:none !important;white-space:normal !important}
+body:not(.nw-ui) .nw-backlink:hover{background:#1c3559 !important;color:#eaf3ff !important}
+@media(max-width:600px){
+  body:not(.nw-ui) #topmenu{padding:0 .35rem .7rem .35rem !important}
+  body:not(.nw-ui) #topmenu::before{font-size:1.05rem;padding:.9rem .45rem .8rem}
+  body:not(.nw-ui) #topmenu > li > a{padding:.6rem .45rem !important;gap:.45rem !important}
+  body:not(.nw-ui) #topmenu > li > a::before{width:1rem;height:1rem;font-size:.65rem}
+  body:not(.nw-ui) #topmenu > li > a::after{display:none}}
+/* R148-UBNT54-MENU  ← 皮段标记：theme-fix / entry-guard / 护栏 / 门禁 / 产物回读防删 */

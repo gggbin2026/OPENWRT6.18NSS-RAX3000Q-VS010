@@ -61,6 +61,18 @@ t('www/luci-static/ubnt/ubnt-dark.css',
   '登录页 profile 文案编译期烤死')
 no('www/luci-static/ubnt/ubnt-dark.css', 'keep_password', '老仓口令口径禁入 6.18 登录页')
 no('www/luci-static/ubnt/ubnt-dark.css', '192.168.1.1', '老仓兼容地址禁入 6.18 登录页')
+
+# R148 · 5.4 系统图左栏 + AP 无线模式固化（src + image 双回读）
+t('www/luci-static/ubnt/ubnt-dark.css', 'R148-UBNT54-MENU', '5.4 系统图菜单皮段')
+t('www/luci-static/ubnt/ubnt-dark.css',
+  '--nw-menu-title:"%s"' % ('WDS 网桥' if P == 'wds' else 'AP 接入点'), '左栏品牌编译期烤死')
+t('www/luci-static/ubnt/nwrt-port-status.js', 'nw-backlink', '返回运行界面同位链接')
+t('usr/sbin/nwrt-apply-mode', 'R148 AP 无线模式归一', '开机归一防旧 overlay wds 残留')
+t('www/cgi-bin/nwrt-state', 'radio_mode_label', '无线模式真值下发')
+if P == 'ap':
+    no('etc/config/wireless', "option wds '1'", 'AP 无线模式禁带 WDS 标志')
+    no('etc/config/wireless', "option mode 'ap-wds'", 'AP 无线模式禁 ap-wds 字面')
+    t('etc/config/wireless', "option mode 'ap'", 'AP 接入点模式')
 # ── ② 固件身份 / 开机默认 AP 或 WDS 界面 ──
 eq('etc/nwrt/profile', P)
 eq('etc/nwrt/cfg-rev', '4')

@@ -2,7 +2,7 @@
 VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大小）
 设备: 联通 VS010 / 移动 RAX3000Q / 移动 MR3000D-CI ｜ 内核: k6.18.64 ｜ 版本: R125
 ====================================================================================================
-登记文件数 : 296 ｜ 生成时间 : 2026-12-14
+登记文件数 : 296 ｜ 生成时间 : 2026-12-15
 字段       : 字节数  sha256前16位  相对路径
 
 ── 逐文件 ──
@@ -11,7 +11,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      10665  3ea1da9a08828479  README.md
       3879  c989520450ab1a29  README.wds-ap.md
       5195  a62d286726e60e8c  UPSTREAM-SYNC.md
-    114004  0fa42b3ed3227b1f  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
+    118622  08ca4f09ef050563  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
      78617  aba120b273e08060  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
      10665  3ea1da9a08828479  nwrt/README.home.md
@@ -116,7 +116,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
       3498  7c741ded4054abfa  nwrt/docs/上游同步.md
       5304  fdee3f1cc36f989b  nwrt/docs/主题与UBNT界面.md
-    295617  de5e6e65241f9540  nwrt/docs/修复日志-全量合并-R1-R147.md
+    298723  132699d180c66521  nwrt/docs/修复日志-全量合并-R1-R148.md
       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
      16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
       2560  52b5da68c8628f22  nwrt/docs/命名口径.md
@@ -161,7 +161,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      10351  c4929123bf48132f  nwrt/files/etc/init.d/luci-fix
        846  d02edf1d7e3b86d7  nwrt/files/etc/init.d/no-firewall
        754  56bdc4f582e0ef7c  nwrt/files/etc/init.d/nwrt-ap-fallback
-     11803  eaf39a3b150038d0  nwrt/files/etc/init.d/nwrt-entry-guard
+     11838  079aa24f3e932eff  nwrt/files/etc/init.d/nwrt-entry-guard
       1304  6c430e7fe1f28d6c  nwrt/files/etc/init.d/nwrt-led
      13294  0b10056b17c89014  nwrt/files/etc/init.d/nwrt-led-color
       7639  49900cc89a6f2af0  nwrt/files/etc/init.d/nwrt-longrun
@@ -189,8 +189,8 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       6370  e9383198266f7464  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/status.htm
        851  44b391f4e953f7e2  nwrt/files/usr/sbin/health-fix
       5395  613ea403c881f806  nwrt/files/usr/sbin/nwrt-ap-fallback
-     17414  9e9cf6c576298d9c  nwrt/files/usr/sbin/nwrt-apply-config
-     20712  76d9c173ea391481  nwrt/files/usr/sbin/nwrt-apply-mode
+     17519  c0e928b713cf154c  nwrt/files/usr/sbin/nwrt-apply-config
+     22333  b58c1ef8ee521868  nwrt/files/usr/sbin/nwrt-apply-mode
       3980  80b0c1ca9f70c328  nwrt/files/usr/sbin/nwrt-boot-check
       2413  6114572009869b2e  nwrt/files/usr/sbin/nwrt-devname
      12448  c201e486ba174f47  nwrt/files/usr/sbin/nwrt-entry-check
@@ -211,24 +211,24 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       3583  a6f957961522a0b7  nwrt/files/usr/sbin/nwrt-rf-check
       2893  31d5d1dfc25ce3e2  nwrt/files/usr/sbin/nwrt-scan
       4377  cc57c3a10e382a2c  nwrt/files/usr/sbin/nwrt-status-snapshot
-      5061  e48c2f053fae4721  nwrt/files/usr/sbin/nwrt-theme-fix
+      5130  733ba5fce14c3885  nwrt/files/usr/sbin/nwrt-theme-fix
       1073  c3db06db3729ab1b  nwrt/files/usr/sbin/nwrt-txpower
       3632  59f6c456c5ec7e0f  nwrt/files/usr/sbin/nwrt-wifi-check
       1780  08de66e8bbcd7a16  nwrt/files/usr/sbin/nwrt-wifi-recover
        853  f5cd9f7465b4d151  nwrt/files/usr/sbin/oem-stack-check
       2019  f6073b955ee3821c  nwrt/files/usr/sbin/wifi-fullspeed
        997  a301d64dbe77f5b6  nwrt/files/www/cgi-bin/nwrt-scan
-     13782  95fe206cfb2aca6f  nwrt/files/www/cgi-bin/nwrt-state
-     57860  ad42cfa9df00e640  nwrt/files/www/index.html
+     14094  97022d7f9190f7b4  nwrt/files/www/cgi-bin/nwrt-state
+     57858  e5ff3473e96c509b  nwrt/files/www/index.html
      17553  c2cd2045b09593a5  nwrt/files/www/luci-static/ubnt/cascade.css
       6164  3d71fc10edb2570e  nwrt/files/www/luci-static/ubnt/login.css
       6164  3d71fc10edb2570e  nwrt/files/www/luci-static/ubnt/main.css
       2357  72add8b7b914ed95  nwrt/files/www/luci-static/ubnt/nwrt-24h.js
-      7133  7fed38615d6cdcb8  nwrt/files/www/luci-static/ubnt/nwrt-port-status.js
+      7570  826ce08bb93f420e  nwrt/files/www/luci-static/ubnt/nwrt-port-status.js
       3538  83bcb6934b17b7e5  nwrt/files/www/luci-static/ubnt/nwrt-traffic.js
        868  5b6d3262aeb176a6  nwrt/files/www/luci-static/ubnt/nwrt-txpower.js
       4576  2917f53cb21cb06f  nwrt/files/www/luci-static/ubnt/r96-dark.css
-     89250  352994ce03cf5e61  nwrt/files/www/luci-static/ubnt/ubnt-dark.css
+     94295  162d38068360108a  nwrt/files/www/luci-static/ubnt/ubnt-dark.css
       9267  c462cdebbbe68fd5  nwrt/patches/README.md
       5542  4ee0e20920928b0e  nwrt/patches/kernel-6.12/0402-mtd-spinand-add-Dosilicon-DS35M1GA.patch
       5043  4d48908c9d3b15c9  nwrt/patches/kernel-6.18/0402-mtd-spinand-add-Dosilicon-DS35M1GA.patch
@@ -241,22 +241,22 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      17124  a0bf957e49d3f4c5  nwrt/scripts/board-sync.py
       2422  649e4aab71f3b09f  nwrt/scripts/check-bdf.py
       5507  2e75e0fa14f40489  nwrt/scripts/check-luci-controller.py
-     28641  341e7b7305d1387f  nwrt/scripts/check-principles.py
+     29506  83de7050086d8643  nwrt/scripts/check-principles.py
       5625  d8746878aeb38508  nwrt/scripts/check-upstream-fixes.py
       1006  aa8305395a1ab127  nwrt/scripts/check-upstream.sh
       5106  ea4a8ab38afc4bbd  nwrt/scripts/check-watchdog-residue.py
       4736  f044c8bdf91bb547  nwrt/scripts/check-workflow-expr-len.py
       6669  9949eaeba1830a5c  nwrt/scripts/check-workflow-paths.py
       6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
-     60206  605291a07a939107  nwrt/scripts/ci-gate.sh
+     60599  ebb56ed643d38830  nwrt/scripts/ci-gate.sh
       2304  010f1550139bbc1b  nwrt/scripts/ci/inject-bdf.sh
       3708  288ab8401dfb9535  nwrt/scripts/ci/inject-dts.sh
       7772  2bc74f5c73e0fc18  nwrt/scripts/ci/inject-pinned-upstream.sh
-     33195  f624d2f0c1b7372f  nwrt/scripts/ci/inject-rootfs.sh
-     16447  3d03f4e5fa929822  nwrt/scripts/ci/inject-ui-profile.py
+     34849  1352cc6204fefded  nwrt/scripts/ci/inject-rootfs.sh
+     16627  10356e9fc307b9fd  nwrt/scripts/ci/inject-ui-profile.py
       1227  2294fd9e63d945e2  nwrt/scripts/ci/make-vendor-dl-manifest.sh
       2780  c5ec66c2f0043c38  nwrt/scripts/ci/stage-vendor-dl.sh
-     17246  9d5388b3e023205d  nwrt/scripts/ci/verify-rootfs.py
+     18096  c0ad6ce73f9114e4  nwrt/scripts/ci/verify-rootfs.py
        253  e8cbd73b5f835f5d  nwrt/scripts/clean-runs.sh
       2849  e0a9d2cda071cf2e  nwrt/scripts/cleanup-all.sh
       4982  592aeea7343e4464  nwrt/scripts/compact-repo.sh
@@ -303,4 +303,4 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
 
-原始总大小: 96,922,363 B / 94650.7 KiB / 92.43 MiB
+原始总大小: 96,941,651 B / 94669.6 KiB / 92.45 MiB

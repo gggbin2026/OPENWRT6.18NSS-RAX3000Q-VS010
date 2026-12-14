@@ -51,7 +51,7 @@ feed_css(){
     # R139：标记再升一级，旧 overlay 强制重建并追加最新版皮
     grep -q 'R139-UI-PASS' "$c" && grep -q 'R144-UBNT-RESPONSIVE' "$c" && \
     grep -q 'R145-UI-FILL-ALIGN' "$c" && grep -q 'R146-UBNT54-LAYOUT' "$c" && \
-    grep -q 'R147-UBNT-LOGIN' "$c" && continue
+    grep -q 'R147-UBNT-LOGIN' "$c" && grep -q 'R148-UBNT54-MENU' "$c" && continue
     RC="/rom$c"
     [ -f "$RC" ] && cp -f "$RC" "$c" 2>/dev/null || true
     [ -f "$DARK" ] && cat "$DARK" >> "$c" 2>/dev/null || true

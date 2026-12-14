@@ -743,6 +743,12 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and 'R146-UBNT54-LAYOUT' in rd('files/etc/init.d/nwrt-entry-guard')
    and '9.19 🔴 R146' in _cl143 and '9.20 🔴 R146' in _cl143
    and 'R147-UBNT-LOGIN' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R148-UBNT54-MENU' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and '_r148_ok' in rd('scripts/check-principles.py')
+   and '--nw-menu-title' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'nw-backlink' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and 'R148 AP 无线模式归一' in rd('files/usr/sbin/nwrt-apply-mode')
+   and '9.22 🔴 R148' in _cl143
    and 'R147' in rd('scripts/ci/inject-rootfs.sh')
    and '9.21 🔴 R147' in _cl143
    and '_r146_ok' in rd('scripts/check-principles.py')

@@ -102,6 +102,32 @@ rm -f openwrt/files/www/app.js \
 rm -rf openwrt/files/www/bridge openwrt/files/www/ap openwrt/files/www/ubnt
 check_after_merge
 
+# ── R148 · 5.4 系统图左栏移植 + AP 无线模式编译期固化 ──────────────────
+#   ① AP 产物 wireless 不许有 wds / ap-wds（LuCI 会显示「接入点AP（WDS）」，
+#      用户改模式触发 wifi reload 死机）；WDS 产物 wds=1 只在 5G iface，不动。
+#   ② --nw-menu-title 按 $P 烤死，左侧菜单只显本方名（不借 5.4 具体文字）。
+LCSS=openwrt/files/www/luci-static/ubnt/ubnt-dark.css
+grep -q 'R148-UBNT54-MENU' "$LCSS" \
+  || { echo "::error::R148 5.4 系统图菜单皮段没进 rootfs"; exit 1; }
+cat >> "$LCSS" <<EOF148
+/* R148 · 左栏品牌（编译期烤死，运行时不注入 *.ut） */
+:root{--nw-menu-title:"$PT"}
+EOF148
+grep -q -- "--nw-menu-title:\"$PT\"" "$LCSS" \
+  || { echo "::error::R148 左栏品牌 $P 文案没烤进 ubnt-dark.css"; exit 1; }
+WL=openwrt/files/etc/config/wireless
+if [ "$P" = ap ]; then
+  ! grep -qE "option wds '1'|option mode 'ap-wds'|option mode 'sta-wds'" "$WL" \
+    || { echo "::error::R148 AP 产物仍带 WDS 模式标志（LuCI 会显示接入点AP（WDS））"; exit 1; }
+  grep -q "option mode 'ap'" "$WL" \
+    || { echo "::error::R148 AP 产物缺接入点AP 模式"; exit 1; }
+fi
+grep -q 'nw-backlink' openwrt/files/www/luci-static/ubnt/nwrt-port-status.js \
+  || { echo "::error::R148 左栏返回运行界面注入缺失"; exit 1; }
+grep -q 'R148 AP 无线模式归一' openwrt/files/usr/sbin/nwrt-apply-mode \
+  || { echo "::error::R148 AP 开机归一缺失（旧 overlay wds 会残留）"; exit 1; }
+echo "[rootfs] R148 PASS：$P 5.4 系统图左栏 + AP 无线模式=接入点AP（无 WDS 标志）"
+
 # ── R147 · 高级后台登录页 UBNT 化（5.4 骨架度量 6.18 化）─────────────────
 #   R69 删掉的「登录页专属段」在 ubnt-dark.css 末尾恢复；这里按 $P 把
 #   --nw-login-title / --nw-login-badge 烤死进 squashfs，AP 与 WDS 各自只显本方名。

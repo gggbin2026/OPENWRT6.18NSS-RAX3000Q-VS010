@@ -262,7 +262,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
         <div class="band">
           <div class="band-hd"><span class="b5">5G</span><span class="ssid" id="r1-ssid">—</span>
             <span class="enc" id="r1-enc">—</span><span id="r1-st">—</span></div>
-          <div class="row"><span class="l">模式</span><span class="r" id="r1-mode">—</span></div>
+          <div class="row"><span class="l">无线模式（固化）</span><span class="r" id="r1-mode">—</span></div>
           <div class="row"><span class="l">信道 / 频宽</span><span class="r" id="r1-ch">—</span></div>
           <div class="row"><span class="l">发射功率 / 国家码</span><span class="r" id="r1-tx">—</span></div>
         </div>
@@ -712,7 +712,7 @@ function render(){
   /* R140:/AP_SIMPLE */
   $('card-wds').style.display=wds?'':'none';
 
-  set('r1-ssid',D.r1_ssid); set('r1-mode',(D.r1_mode||'—')+(D.r1_wds==='1'?' + 4addr WDS':''));
+  set('r1-ssid',D.r1_ssid); set('r1-mode',D.radio_mode_label||'接入点AP');
   set('r1-ch',(D.r1_ch||'—')+' / '+(D.r1_ht||'—'));
   set('r1-tx',(D.r1_tx?D.r1_tx+' dBm':'—')+' / '+(D.r1_country||'—'));
   set('r1-enc',D.r1_enc);

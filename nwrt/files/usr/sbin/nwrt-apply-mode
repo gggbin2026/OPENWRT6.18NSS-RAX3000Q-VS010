@@ -90,6 +90,30 @@ if [ "$ACT" = boot ]; then
     sleep 1; i=$((i+1))
   done
 fi
+
+# ── R148 · AP 固件无线模式归一（KEEP=0/1 都做，早于 wifi 起 VAP）─────────────
+#   实机反馈「AP 模式无线模式是接入点AP（WDS）模式，自己改模式就会死机」：
+#   LuCI 无线页把 UCI `mode=ap` + `wds=1` 显示成 "Access Point (WDS)"（接入点AP（WDS））；
+#   用户去 LuCI 改这个下拉 → wifi reload / VAP 重建 → 6.18 NSS + ath11k 下死机。
+#   根因：R78 的 `.configured == cfg-rev` → KEEP=1 短路会跳过整个 iface 写入段，
+#   升级保留 / 旧 overlay 带来的 `wds=1` 就留在 AP 固件里（编译期静态 wireless 明明没有）。
+#   处置：AP 固件开机一次性把所有 wifi-iface 归一为 `mode=ap`、无 wds/bssid/4addr，
+#   且**不调用 wifi reload**（S24 时 netifd 还没起 VAP，按新值自然起）→ 用户无需改模式。
+if [ "$PROFILE" = ap ]; then
+  APFIX=0
+  for sec in $(uci show wireless 2>/dev/null | grep '=wifi-iface' | cut -d. -f2 | cut -d= -f1); do
+    M=$(uci -q get "wireless.$sec.mode" 2>/dev/null)
+    W=$(uci -q get "wireless.$sec.wds" 2>/dev/null)
+    case "$M" in ap) ;; *) uci -q set "wireless.$sec.mode=ap"; APFIX=1 ;; esac
+    if [ -n "$W" ]; then uci -q delete "wireless.$sec.wds" 2>/dev/null || true; APFIX=1; fi
+    if [ -n "$(uci -q get "wireless.$sec.bssid" 2>/dev/null)" ]; then
+      uci -q delete "wireless.$sec.bssid" 2>/dev/null || true; APFIX=1
+    fi
+  done
+  [ "$APFIX" = 1 ] && { uci commit wireless; NEED_COMMIT=1; }
+  nwrt_qlog nwrt-mode "R148 AP 无线模式归一：接入点AP（mode=ap / 无 wds / 无 4addr）fixed=$APFIX"
+fi
+
 # ── R68 · 结构兜底（KEEP=0/1 都做，只补「不存在的结构」，绝不改已有 option）──
 #   R67 把这段也包进 KEEP=0，导致 WEB 升级若没带回 /etc/config/wireless 时
 #   连 radio / iface 都不生成 → 无线起不来（用户点名的「无线无法启动」回归）。

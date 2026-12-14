@@ -87,7 +87,10 @@ COMMON = [
     ("wds?'对端 MAC / 空闲':'终端 MAC / 空闲'",
      "wds?'终端 MAC / 空闲':'终端 MAC / 空闲'", "wds?'对端 MAC / 空闲':'对端 MAC / 空闲'"),
     ("D.link_24g||'WDS 已关闭'", "D.link_24g||'2.4G 已启用'", "D.link_24g||'WDS 已关闭'"),
-    ("(D.r1_wds==='1'?' + 4addr WDS':'')", "(D.r1_wds==='1'?'':'')", "(D.r1_wds==='1'?' + 4addr WDS':'')"),
+    # R148 · 无线模式真值由 nwrt-state 的 radio_mode_label 下发，产物里不再拼 4addr WDS
+    ("set('r1-mode',D.radio_mode_label||'接入点AP');",
+     "set('r1-mode',D.radio_mode_label||'接入点AP');",
+     "set('r1-mode',D.radio_mode_label||'—');"),
     ("    tip.textContent='已自动切为 WDS 客户端并跟随主端信道 '+ch+'；请填对端密码再点保存';",
      "    tip.textContent='已跟随主端信道 '+ch+'；请填对端密码再点保存';",
      "    tip.textContent='已自动切为 WDS 客户端并跟随主端信道 '+ch+'；请填对端密码再点保存';"),
@@ -155,7 +158,7 @@ AP_FORBID = ['WDS 桥接链路', 'WDS 网桥', 'WDS/AP', '5G 4addr 回程', 'WDS
              # R140 · WDS 复杂诊断块在 AP 产物里一块都不许留
              '① 链路身份', '信号 RSSI / 均值', '协商速率明细', '实际吞吐（真实）',
              '⑤ 已关联客户端', '频宽（iw info 实测）', '⑤ 多客户端逐个列出']
-WDS_FORBID = ['AP 接入点', '双频统一 SSID', 'AP 固件', '已关联终端 · 射频信号',
+WDS_FORBID = ['AP 接入点', '接入点AP', '双频统一 SSID', 'AP 固件', '已关联终端 · 射频信号',
               'AP 双频', '本机 AP', 'LAN 自动获取', 'AP 本机不开 DHCP',
               # R140 · AP 简表不进 WDS 产物
               '已关联终端（简要）', '无线连接用户', 'lc-sta-simple']

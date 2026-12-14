@@ -87,6 +87,12 @@ else
     *)      o mode_role 'wds-master'; o mode_label 'WDS 主' ;;
   esac
 fi
+# R148 · 无线模式真值（AP=接入点AP；WDS 按角色给 4addr 真值，不显对方界面文案）
+case "$PROFV:$ROLEV" in
+  ap:*)     o radio_mode_label '接入点AP' ;;
+  *:client) o radio_mode_label 'STA + 4addr（WDS 客户端）' ;;
+  *)        o radio_mode_label 'AP + 4addr（WDS 主）' ;;
+esac
 
 # ── 内存 / 运行时间（内建）──────────────────────────────────────────
 MA=''

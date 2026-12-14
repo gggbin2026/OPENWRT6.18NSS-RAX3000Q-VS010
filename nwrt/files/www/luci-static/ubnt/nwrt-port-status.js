@@ -112,12 +112,21 @@
       : '当前无低于 1G 的已连接口 · 低于 1G 会标红并提示，已连接恒绿';
     (H.parentNode||document.body).appendChild(al);
   }
+  /* R148 · 5.4 系统图同位「← 返回运行界面」：左栏纯前端幂等注入，不碰 *.ut */
+  function backlink(){
+    var m=document.getElementById('topmenu');
+    if(!m || m.querySelector('.nw-backlink')) return;
+    var a=document.createElement('a');
+    a.className='nw-backlink'; a.href='/'; a.textContent='← 返回运行界面';
+    m.insertBefore(a,m.firstChild);
+  }
   function boot(){
     fetch('/cgi-bin/nwrt-state?light=1',{credentials:'same-origin',cache:'no-store'})
       .then(function(r){ if(!r.ok) throw 0; return r.text(); })
       .then(function(t){ paint(parse(t)); })
       .catch(function(){ /* 端点不可用：保持上游原样，不伪造 */ });
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot,{once:true});
-  else boot();
+  function ready(){ backlink(); boot(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',ready,{once:true});
+  else ready();
 })();

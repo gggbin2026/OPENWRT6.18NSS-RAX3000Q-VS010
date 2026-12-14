@@ -57,7 +57,8 @@ ensure_static(){
      grep -q 'R144-UBNT-RESPONSIVE' "$UD/ubnt-dark.css" 2>/dev/null && \
      grep -q 'R145-UI-FILL-ALIGN' "$UD/ubnt-dark.css" 2>/dev/null && \
      grep -q 'R146-UBNT54-LAYOUT' "$UD/ubnt-dark.css" 2>/dev/null && \
-     grep -q 'R147-UBNT-LOGIN' "$UD/ubnt-dark.css" 2>/dev/null; then
+     grep -q 'R147-UBNT-LOGIN' "$UD/ubnt-dark.css" 2>/dev/null && \
+     grep -q 'R148-UBNT54-MENU' "$UD/ubnt-dark.css" 2>/dev/null; then
     return 0
   fi
   restore_custom

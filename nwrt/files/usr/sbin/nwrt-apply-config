@@ -175,6 +175,7 @@ for sec in $(uci show wireless 2>/dev/null | grep '=wifi-iface' | cut -d. -f2 | 
     uci -q set "wireless.$sec.disabled=0"
     uci -q delete "wireless.$sec.bssid" 2>/dev/null || true
   else
+    # R148 · AP 固件无线模式恒为「接入点AP」：mode 归一 + 清 wds/4addr，不重建 VAP
     uci -q set "wireless.$sec.mode=ap"
     uci -q set "wireless.$sec.disabled=0"
     uci -q delete "wireless.$sec.wds" 2>/dev/null || true
