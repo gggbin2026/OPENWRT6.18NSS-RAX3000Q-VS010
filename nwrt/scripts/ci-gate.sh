@@ -742,6 +742,9 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and 'R146-UBNT54-LAYOUT' in rd('files/usr/sbin/nwrt-theme-fix')
    and 'R146-UBNT54-LAYOUT' in rd('files/etc/init.d/nwrt-entry-guard')
    and '9.19 🔴 R146' in _cl143 and '9.20 🔴 R146' in _cl143
+   and 'R147-UBNT-LOGIN' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R147' in rd('scripts/ci/inject-rootfs.sh')
+   and '9.21 🔴 R147' in _cl143
    and '_r146_ok' in rd('scripts/check-principles.py')
    and 'R146' in rd('scripts/ci/verify-rootfs.py')
    and 'R146' in rd('scripts/ci-gate.sh'))

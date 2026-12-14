@@ -52,6 +52,15 @@ eq('etc/nwrt/patch-rev', REV)
 f('etc/nwrt/DISCLAIMER.txt', '编译成功声明文件')
 t('etc/nwrt/DISCLAIMER.txt', '没有用于商业行为')
 t('etc/nwrt/DISCLAIMER.txt', '没有侵权的意思表示')
+
+# R147 · 登录页 UBNT 深色皮（R69 删段后恢复；src + image 双回读）
+t('www/luci-static/ubnt/ubnt-dark.css', 'R147-UBNT-LOGIN', '登录页专属段 R69 被删后恢复')
+t('www/luci-static/ubnt/ubnt-dark.css', '390px', '5.4 登录卡度量 6.18 化')
+t('www/luci-static/ubnt/ubnt-dark.css',
+  '--nw-login-title:"%s"' % ('WDS 网桥' if P == 'wds' else 'AP 接入点'),
+  '登录页 profile 文案编译期烤死')
+no('www/luci-static/ubnt/ubnt-dark.css', 'keep_password', '老仓口令口径禁入 6.18 登录页')
+no('www/luci-static/ubnt/ubnt-dark.css', '192.168.1.1', '老仓兼容地址禁入 6.18 登录页')
 # ── ② 固件身份 / 开机默认 AP 或 WDS 界面 ──
 eq('etc/nwrt/profile', P)
 eq('etc/nwrt/cfg-rev', '4')

@@ -50,7 +50,8 @@ feed_css(){
     # R138：标记升级，强制旧 overlay 重建并追加新版皮（历史标记仍保留在 CSS 里）
     # R139：标记再升一级，旧 overlay 强制重建并追加最新版皮
     grep -q 'R139-UI-PASS' "$c" && grep -q 'R144-UBNT-RESPONSIVE' "$c" && \
-    grep -q 'R145-UI-FILL-ALIGN' "$c" && grep -q 'R146-UBNT54-LAYOUT' "$c" && continue
+    grep -q 'R145-UI-FILL-ALIGN' "$c" && grep -q 'R146-UBNT54-LAYOUT' "$c" && \
+    grep -q 'R147-UBNT-LOGIN' "$c" && continue
     RC="/rom$c"
     [ -f "$RC" ] && cp -f "$RC" "$c" 2>/dev/null || true
     [ -f "$DARK" ] && cat "$DARK" >> "$c" 2>/dev/null || true

@@ -388,9 +388,22 @@ _r143_ok = ('## 9.16 🔴 R143' in _cl141
             and 'vr.returncode==0' in _cg143
             and 'R143' in _cg143
             and '9.15 🔴' in _cl141)
+
+_cs147 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
+_r147_ok = ('## 9.21 🔴 R147' in _cl141
+            and '登录页 UBNT 皮段禁删（见 9.21）' in _cl141
+            and 'R147-UBNT-LOGIN' in _cs147
+            and '--nw-login-title' in _cs147
+            and '@media(max-width:420px)' in _cs147
+            and 'R147-UBNT-LOGIN' in _tf146
+            and 'R147-UBNT-LOGIN' in _eg146
+            and 'R147' in (R/"scripts/ci/inject-rootfs.sh").read_text(encoding="utf-8")
+            and 'R147' in _vr143
+            and 'R147' in _cg143
+            and 'R147-UBNT-LOGIN' in _cg143)
 ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
-   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and _r138_ok and _r139_ok and _r140_ok and _r141_ok and _r142_ok and _r143_ok and _r146_ok and f"R1 → R{_newest}" in _main,
+   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and _r138_ok and _r139_ok and _r140_ok and _r141_ok and _r142_ok and _r143_ok and _r146_ok and _r147_ok and f"R1 → R{_newest}" in _main,
    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
    + " pyc=" + str(len(_pyc)) + " lists=" + str([p.name for p in _lists]))
 bad = []

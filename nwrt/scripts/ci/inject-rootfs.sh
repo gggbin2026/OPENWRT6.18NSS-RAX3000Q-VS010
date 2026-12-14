@@ -101,6 +101,25 @@ rm -f openwrt/files/www/app.js \
       openwrt/files/etc/nwrt/mode openwrt/files/etc/nwrt/default_mode
 rm -rf openwrt/files/www/bridge openwrt/files/www/ap openwrt/files/www/ubnt
 check_after_merge
+
+# ── R147 · 高级后台登录页 UBNT 化（5.4 骨架度量 6.18 化）─────────────────
+#   R69 删掉的「登录页专属段」在 ubnt-dark.css 末尾恢复；这里按 $P 把
+#   --nw-login-title / --nw-login-badge 烤死进 squashfs，AP 与 WDS 各自只显本方名。
+#   *.ut 一个字节不注入；不搬 5.4 的 Lua sysauth.htm、具体文字与白底图标。
+LCSS=openwrt/files/www/luci-static/ubnt/ubnt-dark.css
+case "$P" in
+  wds) LT='WDS 网桥';  LB='WDS 网桥模式 · 专用固件' ;;
+  *)   LT='AP 接入点'; LB='AP 接入点模式 · 专用固件' ;;
+esac
+grep -q 'R147-UBNT-LOGIN' "$LCSS" \
+  || { echo "::error::R147 登录页 UBNT 皮段没进 rootfs（R69 删段问题回流）"; exit 1; }
+cat >> "$LCSS" <<EOF147
+/* R147 · 登录页 profile 文案（编译期烤死，运行时不注入 *.ut） */
+:root{--nw-login-title:"$LT";--nw-login-badge:"$LB"}
+EOF147
+grep -q -- "--nw-login-title:\"$LT\"" "$LCSS" \
+  || { echo "::error::R147 登录页 $P 文案没烤进 ubnt-dark.css"; exit 1; }
+echo "[rootfs] R147 PASS：$P 登录页 UBNT 深色皮 + profile 文案烤死（R69 删段已恢复）"
 # ── R104-hotfix1 · 开机默认 AP / WDS 界面：把 profile 烤死进 index.html ──
 #   5.4 老仓靠编译期写 /etc/vs010/mode + 静态跳转页；6.18 是单页按 CGI 的
 #   D.profile 渲染。CGI 万一没起来，D.profile 为空就会误显示 WDS。

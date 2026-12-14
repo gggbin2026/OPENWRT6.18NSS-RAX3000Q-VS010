@@ -26,7 +26,7 @@ else
   echo "[出厂密码] （非编译期固化）S19 回执: $(cat /etc/nwrt/passwd-status 2>/dev/null || echo '无回执 → 串口 passwd 设密码')"
 fi
 echo "[主题] mediaurlbase=$(uci -q get luci.main.mediaurlbase 2>/dev/null || echo '（未设 → LuCI 内置默认，最稳）')"
-echo "[主题] R69 仿 UBNT 已内嵌为 LuCI 全站主题：ubnt/cascade.css $([ -f /www/luci-static/ubnt/cascade.css ] && echo '✅ 在（无登录专属段）' || echo '❌ 缺 → 回落 bootstrap')；登录页走原生 sysauth，登录后的后台即本主题"
+echo "[主题] R69 仿 UBNT 已内嵌为 LuCI 全站主题：ubnt/cascade.css $([ -f /www/luci-static/ubnt/cascade.css ] && echo '✅ 在（R147 登录页专属段已恢复，见 9.21）' || echo '❌ 缺 → 回落 bootstrap')；登录页与后台同一套 UBNT 皮"
 for d in /www/luci-static/*; do
   [ -d "$d" ] || continue
   echo "  静态目录 $(basename "$d")$([ -f "$d/cascade.css" ] && echo ' · cascade.css ✅' || echo ' · 无 cascade.css')"
@@ -38,7 +38,7 @@ echo ""
 echo "=== 排查顺序 ==="
 echo "  1) uname -r 是 5.4 → 你现在跑的是老仓另一个系统槽，不是 6.18 固件"
 echo "  2) 密码为空 → passwd 设密码（R64 起编译期已固化 root/admin，正常不会出现），再开 /cgi-bin/luci/"
-echo "  3) 登录页是原生 OpenWrt 白底 → mediaurlbase 没指向 ubnt：/etc/init.d/luci-fix start 无条件设 ubnt + 刷缓存"
+echo "  3) 登录页回到原生白底 → mediaurlbase 没指向 ubnt（R147 登录皮段见 9.21）：/etc/init.d/luci-fix start 无条件设 ubnt + 刷缓存"
 echo "  3b) 登录页能开、进去白屏/500 → 主题资源问题：/etc/init.d/luci-fix start；仍不行跑 /usr/sbin/health-fix"
 echo "  4) probe 404 → luci-compat 没编进来（三界面点保存没反应也是这个）"
 echo "  5) 登录页 427 → named core 'main' 丢了，/usr/sbin/health-fix 会重建"

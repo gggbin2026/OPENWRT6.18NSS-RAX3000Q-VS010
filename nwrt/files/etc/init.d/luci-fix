@@ -2,7 +2,7 @@
 # R78.4 日志分级：OK/INFO 默认静默，WARN/FAILED 照常（详见 /etc/nwrt/log.sh）
 if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
 # START=18：重建 named main + UBNT 主题 + 按实际目录生成主题下拉 + 清缓存（防 427 / 白屏）
-# R69 起：ubnt/cascade.css 是纯全站主题皮肤（登录页专属段已删）。
+# R69 曾删登录页专属段 → R147 恢复（见 9.21），登录页走 UBNT 深色皮；绝不 sed 改 *.ut。
 # R63 起：ubnt/cascade.css 自带完整深色样式（@import bootstrap 只作增强）。
 #    覆盖层存在就【无条件】设 mediaurlbase=/luci-static/ubnt —— 不再要求
 #    bootstrap/cascade.css 同时存在、也不再删 mediaurlbase（旧版这两条会让

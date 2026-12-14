@@ -1113,3 +1113,97 @@ body:not(.nw-ui) .nw-port-panel{min-width:0 !important}
     max-width:calc(100% - var(--nw-side)) !important}}
 @media(max-width:480px){body:not(.nw-ui){--nw-side:6.5rem !important}}
 /* R146-UBNT54-LAYOUT  ← 皮段标记：theme-fix / entry-guard 防旧 overlay 短路 */
+
+/* ================== R147-UBNT-LOGIN · 高级后台登录页 UBNT 化 ==================
+ * 复盘（用户 2026-12-14 指出「你倒好给我删除了这个问题」）：
+ *   R69 把 ubnt/cascade.css 的「登录页专属段」删掉 → 6.18 ucode sysauth.ut
+ *   回落原生登录页；这条需求后来在清单/日志自动整理里又没被登记，
+ *   于是「高级界面登录要改成 5.4 那种」反复被漏。本段恢复并写进 9.21 契约、
+ *   护栏 ⑱ / 门禁 ㉜、产物回读 ⑨：删段即判红，不会再被自动清掉。
+ * 工作方式：只借 5.4 sysauth.htm 的【布局度量】——满屏 flex + 390px 居中卡 +
+ *   42px 品牌块 + 43px 主按钮 + 420px 断点阶梯；色阶用本仓 UBNT 深蓝
+ *   #0b1422 / #132033 / #1c3559 / #2f7bff / #cfe0f5 / #eaf3ff。
+ *   🔴 不借：白色图标、白底卡片/输入框/白勾、5.4 的具体文字与品牌词、
+ *      Argon/Lua 模板、swconfig/HT160/cnss2/常驻 tick；不复制
+ *      老仓内核标识 / 兼容地址 / 口令路径等 5.4 口径（见 9.7·9.20）。
+ *   编译期 inject-rootfs.sh 按 $P 写 --nw-login-title / --nw-login-badge，
+ *   AP 与 WDS 各自只显本方名；*.ut 一个字节不注入（NO_UCODE_TEMPLATE_INJECT）。
+ *   命中条件用 :has(input[name="luci_password"])：不支持 :has 的浏览器整段不作用，
+ *   原生登录功能绝不破坏。
+ */
+:root{
+  --nw-login-title:"设备管理";
+  --nw-login-badge:"专用固件";
+  --nw-login-sub:"6.18.64 · NSS 12.2-156 LOW · aarch64";
+  --nw-login-warn:"⚠ 安全提示：若仍用出厂密码 root / admin，请立即在管理权或 passwd 修改";
+  --nw-login-foot:"默认账号 root / admin   ·   管理地址 172.10.10.241/22";
+}
+body:not(.nw-ui):has(input[name="luci_password"]){
+  height:auto !important;min-height:100vh !important;
+  display:flex !important;flex-direction:column !important;
+  align-items:center !important;justify-content:center !important;
+  padding:24px 16px !important;overflow-x:hidden !important;
+  background:radial-gradient(1100px 600px at 50% -10%,#152744,#0a1220 70%) !important;
+  color:#e8eef7 !important;font-size:14px !important;line-height:1.6 !important}
+/* 品牌行：42px UBNT 蓝方块 + 标题/副标题两行（5.4 .vsBrand/.vsMark 度量） */
+body:not(.nw-ui):has(input[name="luci_password"])::before{
+  content:var(--nw-login-title) "\A" var(--nw-login-sub);
+  white-space:pre-line;display:block;width:100%;max-width:390px;
+  margin:0 auto 22px;padding-left:54px;min-height:42px;
+  font-size:17px;font-weight:600;line-height:1.45;color:#e8eef7;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='42'%3E%3Crect width='42' height='42' rx='11' fill='%232f7bff'/%3E%3Ctext x='21' y='28' font-size='19' font-weight='700' text-anchor='middle' fill='%23eaf3ff'%3EW%3C/text%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:left center;background-size:42px 42px}
+/* 登录卡：390px 居中、UBNT 深底、14px 圆角（5.4 .vsCard 度量） */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]{
+  width:100% !important;max-width:390px !important;margin:0 auto !important;
+  padding:26px 24px 22px !important;box-sizing:border-box !important;
+  display:flex !important;flex-direction:column !important;gap:10px !important;
+  background:#132033 !important;border:1px solid #22334b !important;
+  border-radius:14px !important;
+  box-shadow:0 22px 60px #0008,inset 0 1px 0 #ffffff08 !important}
+/* 卡内标题行 + 本方模式徽章（纯装饰伪元素，不碰任何登录字段） */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]::before{
+  content:"登录设备管理\A" var(--nw-login-badge);
+  white-space:pre-line;display:block;font-size:18px;font-weight:600;
+  line-height:1.7;color:#e8eef7;margin-bottom:2px}
+/* 安全提示 + 底部信息（橙框 UBNT 警示色，不写老仓口令路径口径） */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]::after{
+  content:var(--nw-login-warn) "\A\A" var(--nw-login-foot);
+  white-space:pre-line;display:block;margin-top:8px;padding:12px 14px;
+  background:#3a2a12 !important;border:1px solid #ffc46b !important;
+  border-radius:9px;color:#ffd9a8;font-size:12px;line-height:1.75}
+/* 表单控件：深底淡蓝字输入 + 43px 蓝色主按钮（5.4 .vsField/.vsBtn 度量） */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] select{
+  width:100%;height:42px;box-sizing:border-box;padding:0 13px;
+  background:#0b1422 !important;color:#e8eef7 !important;
+  border:1px solid #2c4262 !important;border-radius:9px !important;
+  font-size:14px;line-height:1.6}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input:focus{
+  border-color:#2f7bff !important;box-shadow:0 0 0 3px #2f7bff33 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input[type="submit"],
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] button[type="submit"],
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-button-apply,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input.cbi-button{
+  width:100% !important;height:43px !important;margin-top:6px !important;
+  background:#2f7bff !important;color:#eaf3ff !important;
+  border:1px solid #4b8dff !important;border-radius:9px !important;
+  font-size:14px !important;font-weight:600 !important;letter-spacing:2px;
+  cursor:pointer;box-shadow:0 8px 22px #2f7bff40}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] label,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-title,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] h1,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] h2,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] legend{
+  color:#cfe0f5 !important;font-size:12.5px;font-weight:600;line-height:1.6}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:transparent}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-field{
+  flex:1 1 100%;min-width:0}
+/* 自适应：420px 断点（5.4 @media(max-width:420px) 6.18 化） */
+@media(max-width:420px){
+  body:not(.nw-ui):has(input[name="luci_password"]){padding:16px 12px !important}
+  body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]{
+    padding:22px 18px 18px !important}
+  body:not(.nw-ui):has(input[name="luci_password"])::before{font-size:15px}}
+/* R147-UBNT-LOGIN  ← 皮段标记：theme-fix / entry-guard / 护栏 / 门禁 / 产物回读防删 */
