@@ -3,14 +3,14 @@
 <%
   local nwdsp = require "luci.dispatcher"
 %>
-<nav class="nw-nav" aria-label="WDS/AP 界面导航">
-  <span class="nw-nav-brand">WDS/AP · UBNT</span>
+<nav class="nw-nav" aria-label="AP 接入点 界面导航">
+  <span class="nw-nav-brand">AP 接入点 · UBNT</span>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','overview')%>">📊 概览</a>
   <a class="nw-nav-a active" href="<%=nwdsp.build_url('admin','nwrt')%>">⚙ 常用设置</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','status')%>">📈 运行状态</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin')%>">🔧 系统后台</a>
-  <a class="nw-nav-a nw-nav-back" href="/" title="返回 WDS/AP 运行界面（自研页）">↩ 返回运行界面</a>
-  <span class="nw-nav-tip">全站一套登录 · 三页互访</span>
+  <a class="nw-nav-a nw-nav-back" href="/" title="返回 AP 接入点 运行界面（自研页）">↩ 返回运行界面</a>
+  <span class="nw-nav-tip">全站一套登录 · 三页互访 · 运行界面 ↔ 高级后台互通</span>
 </nav>
 <%
   local util = require "luci.util"
@@ -100,7 +100,7 @@
   <% if ok then %><p class="nw-ok"><b>✓ 已保存</b> · 配置已写入并应用；WEB 升级会原样保留。</p><% end %>
 
   <div class="nw-hd">
-    <span class="nw-tag ap">AP 接入点</span><b>固件身份只读，不可切到 WDS</b>
+    <span class="nw-tag ap">AP 接入点</span><b>固件身份只读，不可切换</b>
     <small>R69 · UBNT 主题内嵌 · /etc/nwrt/profile</small>
   </div>
   <div class="nw-traffic" data-nwrt-traffic
@@ -116,7 +116,7 @@
     下面的「管理 IP / 子网掩码」两种模式都能改并保存：自动模式下先存着，切到手动静态立即生效。
     设备名填 <code>auto</code> 或留空 = 自动生成；填别的名字则固定用你填的。
     AP 固件只有接入点功能，双频共用一个 SSID 与密码；<b>本机只做 DHCP 客户端</b>，服务端已从界面与配置中彻底删除。
-    本固件的 rootfs 里<b>没有任何 WDS 网桥界面、主 / 客角色或桥接目标字段</b>。</p>
+    本固件的 rootfs 里<b>只有接入点功能，不含主 / 客角色或桥接目标字段</b>。</p>
 
   <form id="nwForm" method="post" action="<%=dsp.build_url('admin','nwrt','save')%>">
     <div class="nw-sec">① 本机网络</div>
@@ -164,7 +164,7 @@
         </select></div></div>
     </div>
     <p class="nw-note">✅ <b>信号提示（R109 对齐 5.4 老仓口径 · 28 dBm）</b>：出厂 <b>5G 自动信道 + HE160（160MHz）</b>、
-       <b>2.4G 自动信道 + HE40（40MHz）</b>；WDS 2.4G 出厂彻底关，不参与回程。
+       <b>2.4G 自动信道 + HE40（40MHz）</b>；出厂双频都可设信道与频宽。
        ⚠ CN + 自动信道 + HE160 可能落在 DFS 段：开机约 60 秒 CAC 期间 5G 不可见、AP 的 2.4G 先起；
        雷达检测会跳信道。这是用户点名要的 5.4 口径，不是故障。
       实际 Tx-Power = min(板级 BDF 的 CTL 表, CN 法规限值, 这里选的 txpower)；本仓用上游

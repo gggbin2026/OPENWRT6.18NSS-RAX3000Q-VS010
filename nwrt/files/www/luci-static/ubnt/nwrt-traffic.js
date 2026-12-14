@@ -1,4 +1,4 @@
-/* R77 · 网络流量 MB/s（WDS / AP 两个固件共用一份，零依赖）
+/* R77/R139 · 网络流量 MB/s（十进制 ÷1e6，与 1 MB/s = 8 Mb/s 一致；共用一份，零依赖）
    设备端：只读端点 admin/nwrt/traffic 每 4 秒一次极轻采样（1 次 sh + 3 行）。
    浏览器端：用相邻两次累计字节差 / 时间差算速率；页面切到后台暂停、离开清除。
    ⚠ 设备端零常驻、零写入、零参数；NSS 硬件卸载报文不进 Linux 计数器，读数偏低。 */
@@ -33,7 +33,7 @@
     cell.appendChild(v); refs[c[2]]=v; grid.appendChild(cell);
   });
   var note=el('div','nw-traffic-note',
-    'MB/s = 兆字节/秒（1 MB/s = 8 Mb/s）。rx≈下行 / tx≈上行，取网口字节增量；'+
+    'MB/s = 兆字节/秒（十进制 10^6 B，1 MB/s = 8 Mb/s）；累计字节与内存另按 MiB（2^20 B）显示。rx≈下行 / tx≈上行，取网口字节增量；'+
     'NSS 硬件卸载的报文不进 Linux 计数器，读数可能偏低，判速以 eth0/eth1 + NSS debugfs 为准。');
   box.appendChild(hd); box.appendChild(grid); box.appendChild(note);
 
@@ -62,8 +62,8 @@
         if(prev){
           var dt=ts-prev.ts;
           if(dt>0.5){
-            var d=Math.max(0,rx-prev.rx)/dt/1048576,
-                u=Math.max(0,tx-prev.tx)/dt/1048576;
+            var d=Math.max(0,rx-prev.rx)/dt/1000000,
+                u=Math.max(0,tx-prev.tx)/dt/1000000;
             refs.nwTotal.textContent=fmt(d+u);
             refs.nwDown.textContent=fmt(d);
             refs.nwUp.textContent=fmt(u);

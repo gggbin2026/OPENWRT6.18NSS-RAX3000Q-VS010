@@ -48,6 +48,76 @@ t('www/index.html', 'f-ht24', 'AP 界面 2.4G 频宽')
 no('www/index.html', '倚频'); no('www/index.html', '&#x5032;')
 t('www/cgi-bin/nwrt-state', 'lan_ip_src', 'AP 实际管理地址回读')
 t('www/cgi-bin/nwrt-state', 'profile_src')
+# ── ②-bis R138 · 时间格式 / 完整时区名 / 界面单模式化 / 皮与内存同口径 ──
+for s in ("option clock_hourcycle 'h23'", "option clock_timestyle '1'"):
+    t('etc/config/system', s, 'LuCI 常规设置 24h + 完整时区名')
+t('etc/init.d/luci-fix', "clock_hourcycle='h23'", 'S18 兜底')
+t('etc/init.d/nwrt-entry-guard', "clock_timestyle='1'", 'S99 兜底')
+t('www/index.html', '高级设置（OpenWrt 后台）', 'AP/WDS 都能进高级后台')
+t('www/index.html', 'mib(', '默认界面内存按 MiB 显示')
+t('www/cgi-bin/nwrt-state', 'mem_avail_kb', 'MemAvailable 精确 kB 真值')
+t('www/cgi-bin/nwrt-state', 'l2guard', '无线侧 DHCP Snooping 实际落表状态')
+t('www/luci-static/ubnt/ubnt-dark.css', 'R138-UBNT-FULL', '5.4 比例压实 + 去白新皮')
+t('usr/sbin/nwrt-theme-fix', "NEWMARK='R138-UBNT-FULL'", '幂等标记升级')
+no('www/index.html', '<!-- R138:', '编译期块标记已清理')
+if P=='ap':
+    for k in ('WDS 桥接链路','WDS 网桥','WDS/AP','WDS 角色','搜索周边 WDS 主端','5G 4addr 回程'):
+        no('www/index.html', k, 'AP 产物不该含 WDS 界面')
+else:
+    for k in ('AP 接入点','双频统一 SSID','AP 固件','已关联终端 · 射频信号'):
+        no('www/index.html', k, 'WDS 产物不该含 AP 界面')
+# ── ②-ter R139 · 全界面梳理产物级回读 ──
+t('www/luci-static/ubnt/ubnt-dark.css', 'R139-UI-PASS', '窄屏让位回归修复新皮')
+t('usr/sbin/nwrt-theme-fix', "NEWMARK='R139-UI-PASS'", '幂等标记 R139')
+t('etc/init.d/nwrt-entry-guard', 'R139-UI-PASS', 'S99 feed_css 判定同步')
+t('www/luci-static/ubnt/nwrt-traffic.js', '/dt/1000000', '速率十进制 MB/s 口径')
+t('www/cgi-bin/nwrt-state', 'v=(n-o)/t/1000000', '主机路径观测速率同口径')
+t('www/index.html', '/dt/1000000', '默认界面速率同口径')
+t('usr/lib/lua/luci/view/admin_nwrt/status.htm', 'string.format("%.1f MiB", n / 1024)', '运行状态 MemAvailable MiB')
+t('usr/lib/lua/luci/view/admin_nwrt/status.htm', '<%=nwname%> · UBNT', '状态页品牌单模式化')
+t('usr/lib/lua/luci/view/admin_nwrt/overview.htm', '<%=nwname%> · UBNT', '概览页品牌单模式化')
+t('www/luci-static/ubnt/nwrt-port-status.js', '状态不可测', '端口 carrier 三态不推测')
+t('usr/lib/lua/luci/view/admin_nwrt/setup.htm', f'aria-label="{"AP 接入点" if P=="ap" else "WDS 网桥"} 界面导航"',
+  '分固件设置页 aria 单模式化')
+
+# ── ②-quater R140 · 界面分家 / 互通 / 网口实际速率（产物级硬回读）──
+t('www/index.html', '高级设置（OpenWrt 后台）', '与高级后台互访入口')
+t('www/index.html', '🔧 在高级设置里改', '设置页高级后台互访入口')
+t('www/index.html', '运行界面 ↔ 高级后台双向互通', '页脚互通声明')
+t('www/index.html', '.port-rate.slow', '低于 1G 速率红色样式')
+t('www/index.html', '低于 1G 标红', '物理接口卡口径')
+t('www/index.html', '<span class="tag t-ok">已连接</span>', '已连接状态')
+t('usr/lib/lua/luci/view/admin_nwrt/overview.htm', '.nw-rate-slow', '高级概览低于 1G 标红')
+t('usr/lib/lua/luci/view/admin_nwrt/overview.htm', '<% if not isap then %>', 'WDS 诊断块按 profile 显隐')
+t('www/luci-static/ubnt/nwrt-port-status.js', 'nw-port-slow', '状态总览端口低于 1G 标红')
+t('usr/lib/lua/luci/view/admin_nwrt/status.htm', '运行界面 ↔ 高级后台互通', '状态页互通声明')
+no('www/index.html', '<!-- R140:', 'R140 块标记必须已被编译期清理')
+no('www/index.html', '/* R140:', 'R140 JS 块标记必须已被编译期清理')
+# ── ②-quinquies R141 · 三界面低于 1G 提示 + 已连接恒绿（产物级硬回读）──
+t('www/index.html', 'port-slow-alert', '默认界面低于 1G 提示条')
+t('www/index.html', '低于 1G 提示', '默认界面提示文案')
+t('www/index.html', '已连接恒绿', '默认界面已连接恒绿口径')
+t('www/index.html', '<span class="tag t-ok">已连接</span>', '已连接绿色徽标')
+t('usr/lib/lua/luci/view/admin_nwrt/overview.htm', 'nw-slow-note', '高级概览低于 1G 提示条')
+t('usr/lib/lua/luci/view/admin_nwrt/overview.htm', '.nw-rate-slow', '高级概览只有速率数值红')
+t('usr/lib/lua/luci/view/admin_nwrt/overview.htm', '已连接恒绿', '高级概览已连接恒绿')
+t('www/luci-static/ubnt/nwrt-port-status.js', 'nw-port-slow-alert', '状态总览整页提示条')
+t('www/luci-static/ubnt/nwrt-port-status.js', 'nw-port-slow-note', '状态总览逐口提示')
+t('www/luci-static/ubnt/ubnt-dark.css', 'nw-port-slow-alert', '主题皮提示条样式')
+no('usr/lib/lua/luci/view/admin_nwrt/overview.htm', '.nw-port.slow{', 'R140 整颗 pill 红已移除')
+
+if P == 'ap':
+    t('www/index.html', 'lc-sta-simple', 'AP 4 列简表')
+    no('www/index.html', 'lc-sta-body', 'AP 不该有 WDS 多客户端大表')
+    no('www/index.html', '信号 RSSI / 均值', 'AP 不该有 WDS 信号质量诊断块')
+    no('www/index.html', '协商速率明细', 'AP 不该有 WDS 协商速率诊断块')
+    no('usr/lib/lua/luci/view/admin_nwrt/setup.htm', '不可切到 WDS', 'AP 设置页不提对方名字')
+else:
+    t('www/index.html', 'lc-sta-body', 'WDS 多客户端大表')
+    t('www/index.html', '③ 速率 · 双向协商 + 吞吐', 'WDS 复杂链路诊断在')
+    no('www/index.html', 'lc-sta-simple', 'WDS 不该有 AP 简表')
+    no('www/index.html', '已关联终端（简要）', 'WDS 不该有 AP 简表标题')
+
 # ── ③ 界面 / 主题 / 根入口 ──
 for c in ('cascade.css','ubnt-dark.css','r96-dark.css','login.css','main.css','nwrt-traffic.js'):
     f('www/luci-static/ubnt/'+c)

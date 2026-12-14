@@ -133,6 +133,9 @@ start() {
   #   zonename=Asia/Shanghai(IANA 全名) + timezone=CST-8 + /etc/TZ=CST-8 三处同源。
   printf 'CST-8\n' > /etc/TZ 2>/dev/null || true
   uci -q set system.@system[0].zonename='Asia/Shanghai' 2>/dev/null || true
+  # R138 · 24 小时制 + 完整时区名（LuCI ucode system.js 真值，S18/S99 双兜底）
+  uci -q set system.@system[0].clock_hourcycle='h23' 2>/dev/null || true
+  uci -q set system.@system[0].clock_timestyle='1' 2>/dev/null || true
   uci -q set system.@system[0].timezone='CST-8' 2>/dev/null || true
   uci -q commit system 2>/dev/null || true
   # R136 · 自研界面挂唯一 24h 真值源（幂等，不新增定时器）

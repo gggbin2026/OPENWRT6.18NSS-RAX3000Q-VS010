@@ -4,6 +4,11 @@ config system 'main'
 	option hostname 'VS010'
 	option timezone 'CST-8'
 	option zonename 'Asia/Shanghai'
+	# R138 · LuCI「常规设置」真值（实读 luci-mod-system ucode system.js）
+	#   clock_hourcycle=h23 → 时间格式「24-Hour Clock」，空值=默认(12h/AM-PM)
+	#   clock_timestyle=1   → 「完整时区名」勾选（不勾只显示 GMT+8 偏移）
+	option clock_hourcycle 'h23'
+	option clock_timestyle '1'
 	option log_size '64'
 	option urandom_seed '0'
 

@@ -2,15 +2,21 @@
 <!-- R91 · 三页统一导航条：概览 / 常用设置 / 运行状态 / 系统后台，全站一套登录 -->
 <%
   local nwdsp = require "luci.dispatcher"
+  -- R139 · 单模式化：品牌栏按只读 profile 出本方界面名，零 fork（io.open 内建读）
+  local pf = io.open("/etc/nwrt/profile", "r")
+  local nwp = "wds"
+  if pf then nwp = pf:read("*l") or "wds"; pf:close() end
+  if nwp ~= "ap" then nwp = "wds" end
+  local nwname = (nwp == "ap") and "AP 接入点" or "WDS 网桥"
 %>
-<nav class="nw-nav" aria-label="WDS/AP 界面导航">
-  <span class="nw-nav-brand">WDS/AP · UBNT</span>
+<nav class="nw-nav" aria-label="<%=nwname%> 界面导航">
+  <span class="nw-nav-brand"><%=nwname%> · UBNT</span>
   <a class="nw-nav-a active" href="<%=nwdsp.build_url('admin','nwrt','overview')%>">📊 概览</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt')%>">⚙ 常用设置</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','status')%>">📈 运行状态</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin')%>">🔧 系统后台</a>
-  <a class="nw-nav-a nw-nav-back" href="/" title="返回 WDS/AP 运行界面（自研页）">↩ 返回运行界面</a>
-  <span class="nw-nav-tip">全站一套登录 · 三页互访</span>
+  <a class="nw-nav-a nw-nav-back" href="/" title="返回 <%=nwname%> 运行界面（自研页）">↩ 返回运行界面</a>
+  <span class="nw-nav-tip">全站一套登录 · 三页互访 · 运行界面 ↔ 高级后台互通</span>
 </nav>
 <%
   local util = require "luci.util"
@@ -57,12 +63,21 @@
     if not sp:match("^%d+$") or sp == "-1" then sp = "" end
     if du ~= "full" and du ~= "half" then du = "" end
     local state = up and "已连接" or ((c == "0") and "未连接" or "— 不可测")
-    local rate = ""
+    local rate, slow = "", false
     if up and sp ~= "" then
-      rate = sp .. "M" .. ((du == "full") and " 全双工" or ((du == "half") and " 半双工" or ""))
-    end
-    ports[#ports + 1] = { n, state, rate, up }
+      local sn = tonumber(sp) or 0
+      rate = (sn >= 1000 and (sn / 1000) .. "G" or sn .. "M")
+             .. ((du == "full") and " 全双工" or ((du == "half") and " 半双工" or ""))
+      slow = (sn > 0 and sn < 1000)
+    elseif up then rate = "速率不可测" end
+    ports[#ports + 1] = { n, state, rate, up, slow }
   end
+  -- R141 · 三界面之一：汇总低于 1G 的已连接口，供提示条与本页 pill 复用
+  local slow_list = {}
+  for _, p in ipairs(ports) do
+    if p[5] then slow_list[#slow_list + 1] = p[1] .. " " .. p[3] end
+  end
+  local slow_txt = table.concat(slow_list, "、")
   local kpi = {
     { "设备名", g("devname"), "固件身份 " .. e(profile) .. "（只读）" },
     { "运行", g("uptime"), "内核 " .. e(g("kernel")) },
@@ -119,6 +134,13 @@
 .nw-port{padding:9px 13px;border-radius:999px;font-size:12px;font-weight:600;
   border:1px solid var(--ubnt-line);background:#0c1726;color:var(--ubnt-tx)}
 .nw-port.up{border-color:rgba(61,220,151,.5);color:#a9f0cf}
+/* R141 · 已连接 pill 恒绿（.nw-port.up）；红色只给速率数值本身 */
+.nw-port .nw-rate-slow{color:#ff7b7b;font-weight:700}
+/* R141 · 三界面之一：高级概览「低于 1G」提示条 */
+.nw-slow-note{margin:9px 0 0;padding:9px 13px;border-radius:10px;font-size:12px;line-height:1.8;
+  border:1px solid rgba(255,123,123,.45);background:rgba(255,123,123,.08);color:#ffd7d7}
+.nw-slow-note b{color:#ff7b7b}
+.nw-slow-note .ok{color:#3ddc97}
 .nw-topo{color:var(--ubnt-mut);font-size:12.5px;line-height:1.9}
 .nw-topo b{color:var(--ubnt-tx)}
 .nw-ovnote{color:var(--ubnt-mut);font-size:11.5px;line-height:1.8;margin:10px 0 0}
@@ -263,13 +285,16 @@
       <span class="nw-port">—（快照未读到网口）</span>
       <% else %>
       <% for _, p in ipairs(ports) do %>
-      <span class="nw-port<%=(p[4]) and " up" or ""%>"><%=e(p[1])%> · <%=e(p[2])%><% if p[3] ~= "" then %> · <%=e(p[3])%><% end %></span>
+      <span class="nw-port<%=(p[4]) and " up" or ""%>"><%=e(p[1])%> · <%=e(p[2])%><% if p[3] ~= "" then %> · <% if p[5] then %><b class="nw-rate-slow"><%=e(p[3])%></b><% else %><%=e(p[3])%><% end %><% end %></span>
       <% end %>
       <% end %>
     </div>
-    <p class="nw-ovnote">4 个 RJ45 显示内核从 PHY 读到的协商速率 / 双工（sysfs 真值）；未连接显「未连接」，读不到显「— 不可测」，不伪造。判速看 <code>eth0/eth1</code> 与 NSS debugfs，不看 <code>br-lan</code>（卸载流量不进 Linux 网桥）。构建时间 <b><%=e(g("build"))%></b>。</p>
+    <p class="nw-slow-note">⚠ <b>低于 1G 提示</b>：<% if slow_txt ~= "" then %><b><%=e(slow_txt)%></b> 协商速率低于 1G，<% else %>当前无低于 1G 的已连接口，<% end %>速率数值标红、<span class="ok">已连接状态恒绿</span>；默认界面 / 高级概览 / 状态总览三界面都会提示。</p>
+    <p class="nw-ovnote">4 个 RJ45 显示内核从 PHY 读到的<b>实际协商速率</b> / 双工（sysfs 真值）：<b style="color:#3ddc97">已连接恒绿</b>且必带速率，<b style="color:#ff7b7b">低于 1G 标红并提示</b>；未连接显「未连接」，读不到显「— 不可测」，不伪造。判速看 <code>eth0/eth1</code> 与 NSS debugfs，不看 <code>br-lan</code>（卸载流量不进 Linux 网桥）。构建时间 <b><%=e(g("build"))%></b>。</p>
   </div>
 </div>
+<!-- R140 · 无线链路 RF LINK 是 WDS 桥接诊断；AP 高级概览只留简洁 6 卡 + 网口，不显对方内容 -->
+<% if not isap then %>
 <!-- R111 · 5.4 老仓同款 WDS 桥接信号值（免登录只读端点，复用本页无定时器） -->
 <div class="nw-panel" id="nwRf" style="margin-top:14px">
   <h3>📡 无线链路 · RF LINK <span id="rfPill" class="nw-tag">读取中</span></h3>
@@ -300,6 +325,7 @@
     }).catch(function(e){document.getElementById('rfGrid').textContent='读取失败：'+e;});
 })();
 </script>
+<% end %>
 <script>
 /* R133 · 5.4 /ubnt/ 概览移植块的 6.18 适配前端（纯浏览器端、零设备常驻）
    · 唯一数据源：/cgi-bin/nwrt-state?r133=1（DSA/thermal/cpufreq/proc.stat/iw 真值）

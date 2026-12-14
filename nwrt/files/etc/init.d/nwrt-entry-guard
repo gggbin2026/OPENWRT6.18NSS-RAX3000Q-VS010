@@ -47,7 +47,9 @@ feed_css(){
     [ -f "$c" ] || continue
     # R119：旧 CSS（只有 R99-UBNT、缺 R119-LUCI-RESET）先从 /rom 干净源重建，
     # 再 append 新版 ubnt-dark.css；否则旧全局裸规则永远留在 LuCI 后台。
-    grep -q 'R127-UNIFORM-DARK' "$c" && continue
+    # R138：标记升级，强制旧 overlay 重建并追加新版皮（历史标记仍保留在 CSS 里）
+    # R139：标记再升一级，旧 overlay 强制重建并追加最新版皮
+    grep -q 'R139-UI-PASS' "$c" && continue
     RC="/rom$c"
     [ -f "$RC" ] && cp -f "$RC" "$c" 2>/dev/null || true
     [ -f "$DARK" ] && cat "$DARK" >> "$c" 2>/dev/null || true
@@ -147,6 +149,9 @@ start(){
   # R136 · 完整时区名 / 24h 最后一道兜底（与 S18 luci-fix 同源，不碰 *.ut）
   printf 'CST-8\n' > /etc/TZ 2>/dev/null || true
   uci -q set system.@system[0].zonename='Asia/Shanghai' 2>/dev/null || true
+  # R138 · 24 小时制 + 完整时区名（LuCI ucode system.js 真值，S18/S99 双兜底）
+  uci -q set system.@system[0].clock_hourcycle='h23' 2>/dev/null || true
+  uci -q set system.@system[0].clock_timestyle='1' 2>/dev/null || true
   uci -q set system.@system[0].timezone='CST-8' 2>/dev/null || true
   uci -q commit system 2>/dev/null || true
   feed_css

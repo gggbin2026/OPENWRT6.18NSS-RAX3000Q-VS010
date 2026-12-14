@@ -183,23 +183,35 @@ o delegate "$(g network.lan.delegate)"
 o mediaurlbase "$(g luci.main.mediaurlbase)"
 o index_page "$(g uhttpd.main.index_page)"
 
-# ── R111 · 内存明细（256MB 机型 · NSS/Q6 预留约 87MB，54MB 可用是正常水位）──
+# ── R138 · 内存明细与高级后台同口径（实读 LuCI 20_memory.js + procd system.c）──
+#   LuCI「可用总数」= ubus system.info.memory.available = /proc/meminfo MemAvailable；
+#   procd system.c: available = 1024 * atoll(MemAvailable)。默认界面旧版把
+#   human() 的 MiB 结果错标成 "MB"，且下面 ${v%% *} 未去前导空格 → 全部解析成
+#   空值，界面显示「0 MB 总量 · 缓存 0 MB」，观感就是「两边内存数不一致」。
+#   修法：set -- $v 去前导空格取数字；新增 mem_avail_kb / mem_total_kb 精确 kB，
+#   界面统一按 MiB 显示，与后台同为 MemAvailable（6s tick 与页面加载允许秒级差异）。
+MT=''; MA=''; MF=''; MC=''; MS=''; MSL=''
 while IFS=: read -r k v; do
+  set -- $v; n=${1:-0}
   case "$k" in
-    MemTotal)      MT=${v%% *} ;;
-    MemAvailable)  MA=${v%% *} ;;
-    MemFree)       MF=${v%% *} ;;
-    Cached)        MC=${v%% *} ;;
-    SReclaimable)  MS=${v%% *} ;;
-    Slab)          MSL=${v%% *} ;;
+    MemTotal)      MT=$n ;;
+    MemAvailable)  MA=$n ;;
+    MemFree)       MF=$n ;;
+    Cached)        MC=$n ;;
+    SReclaimable)  MS=$n ;;
+    Slab)          MSL=$n ;;
   esac
 done < /proc/meminfo
-o mem_total "$(( ${MT:-0}/1024 )) MB"
-o mem_avail_mb "$(( ${MA:-0}/1024 )) MB"
-o mem_free "$(( ${MF:-0}/1024 )) MB"
-o mem_cached "$(( ${MC:-0}/1024 )) MB"
-o mem_slab "$(( ${MSL:-0}/1024 )) MB"
-o mem_note '256MB 机型 · NSS/Q6 硬件预留约 87MB · 页缓存可回收'
+o mem_total_kb "${MT:-0}"
+o mem_avail_kb "${MA:-0}"
+o mem_total "$(( ${MT:-0}/1024 )) MiB"
+o mem_avail_mb "$(( ${MA:-0}/1024 )) MiB"
+o mem_free "$(( ${MF:-0}/1024 )) MiB"
+o mem_cached "$(( ${MC:-0}/1024 )) MiB"
+o mem_slab "$(( ${MSL:-0}/1024 )) MiB"
+o mem_note '256MB 机型 · NSS/Q6 硬件预留约 87MiB · 与高级后台同口径 MemAvailable'
+# R138 · 无线侧 DHCP Snooping 实际落表状态（读 l2-guard 的回读结果，不是配置值）
+o l2guard "$(head -1 /tmp/nwrt-l2guard.status 2>/dev/null || echo '未运行')"
 
 # ── R118 · 主机路径字节差分（唯一允许的吞吐替代，显著标注「非真实吞吐」）──
 #   NSS 卸载报文不进 Linux 计数器，此值仅为主机可见路径，绝不冒充真实吞吐。
@@ -221,7 +233,7 @@ if [ -n "$BN" ]; then
   if [ -r "$PREV" ]; then
     read -r OLD OTS < "$PREV" 2>/dev/null
     DT=$(awk -v a="$ts" -v b="${OTS:-0}" 'BEGIN{d=a-b; printf "%.3f", (d>0?d:1)}')
-    HOSTBPS=$(awk -v n="$NOW" -v o="${OLD:-0}" -v t="$DT" 'BEGIN{v=(n-o)/t/1048576; printf "%.1f", (v>=0?v:0)}')
+    HOSTBPS=$(awk -v n="$NOW" -v o="${OLD:-0}" -v t="$DT" 'BEGIN{v=(n-o)/t/1000000; printf "%.1f", (v>=0?v:0)}')
     [ "$HOSTBPS" = '0.0' ] && HOSTBPS=''
   fi
   printf '%s %s\n' "$NOW" "$ts" > "$PREV" 2>/dev/null || true

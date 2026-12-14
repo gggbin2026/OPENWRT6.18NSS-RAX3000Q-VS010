@@ -13,8 +13,10 @@ TD=/usr/share/ucode/luci/template/themes
 UD=/www/luci-static/ubnt
 RUD=/rom/www/luci-static/ubnt
 MARK=$UD/.r112-base
-NEWMARK='R127-UNIFORM-DARK'
-MARK2=$UD/.r119-css
+# R138：旧 overlay 的 cascade.css 已含 R127 标记 → ensure_static 短路，
+#   新版 ubnt-dark.css 追加不上去，实机看到的仍是旧皮（白底/留白没修）的根因之一。
+NEWMARK='R139-UI-PASS'
+MARK2=$UD/.r139-css
 
 pick_base(){
   # 优先「带 mobile.css 的完整主题」；退而求其次只要 cascade.css

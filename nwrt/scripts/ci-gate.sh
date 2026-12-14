@@ -614,7 +614,7 @@ _e = (ROOT/'files/etc/init.d/nwrt-entry-guard').read_text(encoding='utf-8')
 ck('㉜ DHCP 服务端首启 + 每次开机都 stop+disable',
    all(k in _u for k in ('dnsmasq','odhcpd','disable'))
    and all(k in _e for k in ('dnsmasq','odhcpd','disable')))
-ck('㉜ R137 AP 出厂静态 .241/22 + S99 末道兜底 + DHCP 可选能力仍在',
+ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 + R140 界面分家/网口速率 + R141 三界面提示/已连接恒绿',
    "option proto 'static'\n\toption ipaddr '172.10.10.241'" in rd('files.ap/etc/config/network')
    and "option proto 'static'" in rd('files.ap/etc/config/network')
    and "option ipaddr '172.10.10.241'" in rd('files.ap/etc/config/network')
@@ -627,7 +627,85 @@ ck('㉜ R137 AP 出厂静态 .241/22 + S99 末道兜底 + DHCP 可选能力仍�
    and 'lan_proto=static' in rd('scripts/ci/verify-rootfs.py')
    and "network.lan.proto='dhcp'" in rd('files/etc/init.d/bridge-netfix')
    and "network.lan.proto='dhcp'" in rd('files/usr/sbin/nwrt-apply-config')
-   and "ip addr replace" in _fb)
+   and "ip addr replace" in _fb
+   and "option clock_hourcycle 'h23'" in rd('files/etc/config/system')
+   and "option clock_timestyle '1'" in rd('files/etc/config/system')
+   and "clock_hourcycle='h23'" in rd('files/etc/init.d/luci-fix')
+   and "clock_timestyle='1'" in _e
+   and (ROOT/'scripts/ci/inject-ui-profile.py').is_file()
+   and 'inject-ui-profile.py' in rd('scripts/ci/inject-rootfs.sh')
+   and '<!-- R138:WDS_ONLY -->' in rd('files/www/index.html')
+   and '<!-- R138:AP_ONLY -->' in rd('files/www/index.html')
+   and 'var _nwstub=' in rd('files/www/index.html')
+   and 'R138-UBNT-FULL' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and ("NEWMARK='R138-UBNT-FULL'" in rd('files/usr/sbin/nwrt-theme-fix') or "NEWMARK='R139-UI-PASS'" in rd('files/usr/sbin/nwrt-theme-fix'))
+   and 'R139-UI-PASS' in _e
+   and "NEWMARK='R139-UI-PASS'" in rd('files/usr/sbin/nwrt-theme-fix')
+   and '--nw-side:220px' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'linear-gradient(90deg,#2f7bff,#4b8dff)' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'mib(' in rd('files/www/index.html')
+   and 'mem_avail_kb' in _c
+   and 'l2guard' in _c and 's-snoop' in rd('files/www/index.html')
+   # R139 · 全界面梳理：四视图单模式化 / 单位口径 / 窄屏回归 / 端口三态
+   and '<%=nwname%> · UBNT' in rd('files/usr/lib/lua/luci/view/admin_nwrt/status.htm')
+   and 'aria-label="AP 接入点 界面导航"' in rd('files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm')
+   and 'aria-label="WDS 网桥 界面导航"' in rd('files.wds/usr/lib/lua/luci/view/admin_nwrt/setup.htm')
+   and '出厂静态（可选 DHCP）' in rd('files/usr/lib/lua/luci/view/admin_nwrt/status.htm')
+   and 'string.format("%.1f MiB", n / 1024)' in rd('files/usr/lib/lua/luci/view/admin_nwrt/status.htm')
+   and '/dt/1000000' in rd('files/www/index.html')
+   and '/dt/1000000' in rd('files/www/luci-static/ubnt/nwrt-traffic.js')
+   and 'v=(n-o)/t/1000000' in _c
+   and "' MiB'" in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and '状态不可测' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and 'R139-UI-PASS' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'margin-left:var(--nw-side) !important;margin-right:0 !important' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R139' in rd('scripts/ci-gate.sh')
+   # R140 · 界面分家（AP 简 / WDS 繁）+ 与高级后台互通 + 网口实际速率/<1G 红/已连接
+   and '<!-- R140:WDS_FULL -->' in rd('files/www/index.html')
+   and '<!-- R140:AP_SIMPLE -->' in rd('files/www/index.html')
+   and 'lc-sta-simple' in rd('files/www/index.html')
+   and '/* R140:WDS_FULL */' in rd('files/www/index.html')
+   and '_other140' in rd('scripts/ci/inject-ui-profile.py')
+   and '已关联终端（简要）' in rd('scripts/ci/inject-ui-profile.py')
+   and '① 链路身份' in rd('scripts/ci/inject-ui-profile.py')
+   and '运行界面 ↔ 高级后台双向互通' in rd('files/www/index.html')
+   and '运行界面 ↔ 高级后台互通' in rd('files/usr/lib/lua/luci/view/admin_nwrt/status.htm')
+   and 'class="adv" href="/cgi-bin/luci/"' in rd('files/www/index.html')
+   and '🔧 在高级设置里改' in rd('files/www/index.html')
+   and '.port-rate.slow' in rd('files/www/index.html')
+   and "sp<1000?'slow':'ok'" in rd('files/www/index.html')
+   and '<span class="tag t-ok">已连接</span>' in rd('files/www/index.html')
+   and '状态不可测' in rd('files/www/index.html')
+   and '低于 1G 标红' in rd('files/www/index.html')
+   and '.nw-rate-slow' in rd('files/usr/lib/lua/luci/view/admin_nwrt/overview.htm')
+   and 'slow = (sn > 0 and sn < 1000)' in rd('files/usr/lib/lua/luci/view/admin_nwrt/overview.htm')
+   and '<% if not isap then %>' in rd('files/usr/lib/lua/luci/view/admin_nwrt/overview.htm')
+   and 'nw-port-slow' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and 'slow:(n>0 && n<1000)' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and '不可切到 WDS' not in rd('files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm')
+   and 'R140' in rd('scripts/ci/verify-rootfs.py')
+   and 'R140' in rd('scripts/verify-inject-once.py')
+   # R141 · 三个界面都要「低于 1G」提示 + 已连接恒绿（红只给速率数值）
+   and 'port-slow-alert' in rd('files/www/index.html')
+   and '低于 1G 提示' in rd('files/www/index.html')
+   and '已连接恒绿' in rd('files/www/index.html')
+   and "if(sp<1000) _slow.push" in rd('files/www/index.html')
+   and '_pa.className=_slow.length?' in rd('files/www/index.html')
+   and '.nw-rate-slow' in rd('files/usr/lib/lua/luci/view/admin_nwrt/overview.htm')
+   and 'nw-slow-note' in rd('files/usr/lib/lua/luci/view/admin_nwrt/overview.htm')
+   and 'local slow_txt = table.concat(slow_list' in rd('files/usr/lib/lua/luci/view/admin_nwrt/overview.htm')
+   and '低于 1G 提示' in rd('files/usr/lib/lua/luci/view/admin_nwrt/overview.htm')
+   and 'nw-port-slow-alert' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and 'nw-port-slow-note' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and '已连接状态恒绿' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and 'el.className=st.cls;' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')
+   and 'R141' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'nw-port-slow-alert' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'port-slow-alert' in rd('scripts/ci/inject-ui-profile.py')
+   and 'R141' in rd('scripts/ci/inject-rootfs.sh')
+   and 'R141' in rd('scripts/ci/verify-rootfs.py')
+   and 'R141' in rd('scripts/verify-inject-once.py')
+   and 'R141' in rd('scripts/ci-gate.sh'))
 ck('㉜ WiFi 有数据就 LED 闪烁（多源聚合 + 无线 VAP 晚到自动重扫 + 默认连闪）',
    all(k in rd('files/usr/sbin/nwrt-led-traffic') for k in
        ('rescan','THROTTLE','rx_packets','tx_packets','NWRT_LED_HOLD','NWRT_LED_SCAN_EVERY'))
@@ -636,7 +714,9 @@ ck('㉜ WiFi 有数据就 LED 闪烁（多源聚合 + 无线 VAP 晚到自动重
    and 'NWRT_LED_SCAN_EVERY' in rd('files/etc/init.d/nwrt-led-color'))
 ck('㉜ 运行态验收补 241 / DHCP 服务端 / 默认界面',
    all(k in rd('files/usr/sbin/nwrt-entry-check') for k in
-       ('profile meta','dnsmasq 已 disable','AP 出厂静态 172.10.10.241/22','S28 回落自启链接在')))
+       ('profile meta','dnsmasq 已 disable','AP 出厂静态 172.10.10.241/22','S28 回落自启链接在',
+        'clock_hourcycle','clock_timestyle','R138 界面单模式化','无线侧 DHCP Snooping',
+        'R139 全界面梳理','R140 界面分家 / 网口实际速率','R141 三界面提示 / 已连接恒绿')))
 
 
 # ── ㉚ R103 · 版本可查 / DTS 真进编译树 / 实机认色 / 产物级断言 ──

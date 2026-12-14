@@ -209,9 +209,149 @@ _r137_ok = ('## 9.10 🔴 R137 AP 管理地址契约' in _cl137
             and 'AP=静态管理地址' in (R/"files/usr/sbin/nwrt-factory-check").read_text(encoding="utf-8")
             and '9.5 🔴' in _cl137 and '9.6 🔴' in _cl137 and '9.7 🔴' in _cl137
             and '9.8 🔴' in _cl137 and '9.9 🔴' in _cl137)
+_ui138 = (R/"files/www/index.html").read_text(encoding="utf-8")
+_cg138 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
+_st138 = (R/"files/www/cgi-bin/nwrt-state").read_text(encoding="utf-8")
+_tf138 = (R/"files/usr/sbin/nwrt-theme-fix").read_text(encoding="utf-8")
+_eg138 = (R/"files/etc/init.d/nwrt-entry-guard").read_text(encoding="utf-8")
+_lf138 = (R/"files/etc/init.d/luci-fix").read_text(encoding="utf-8")
+_inj138 = (R/"scripts/ci/inject-rootfs.sh").read_text(encoding="utf-8")
+_uip138 = (R/"scripts/ci/inject-ui-profile.py")
+_cl138 = _cl135
+_r138_ok = ('## 9.11 🔴 R138' in _cl138
+            and 'AP 管理地址契约（见 9.10）' in _cl138
+            and _uip138.is_file() and 'inject-ui-profile.py' in _inj138
+            and '<!-- R138:WDS_ONLY -->' in _ui138
+            and '<!-- R138:AP_ONLY -->' in _ui138
+            and 'var _nwstub=' in _ui138 and 'mib(' in _ui138
+            and '高级设置（OpenWrt 后台）' in _ui138
+            and "option clock_hourcycle 'h23'" in (R/"files/etc/config/system").read_text(encoding="utf-8")
+            and "option clock_timestyle '1'" in (R/"files/etc/config/system").read_text(encoding="utf-8")
+            and "clock_hourcycle='h23'" in _lf138 and "clock_timestyle='1'" in _eg138
+            and 'R138-UBNT-FULL' in _cg138 and '--nw-side:220px' in _cg138
+            and 'linear-gradient(90deg,#2f7bff,#4b8dff)' in _cg138
+            and 'ifacebox-head' in _cg138
+            and ("NEWMARK='R138-UBNT-FULL'" in _tf138 or "NEWMARK='R139-UI-PASS'" in _tf138)
+            and ('R138-UBNT-FULL' in _eg138 or 'R139-UI-PASS' in _eg138)
+            and 'mem_avail_kb' in _st138 and 'l2guard' in _st138
+            and "option enabled '1'" in (R/"files/etc/config/l2guard").read_text(encoding="utf-8")
+            and '9.5 🔴' in _cl138 and '9.6 🔴' in _cl138 and '9.7 🔴' in _cl138
+            and '9.8 🔴' in _cl138 and '9.9 🔴' in _cl138 and '9.10 🔴' in _cl138)
+_ui139 = (R/"files/www/index.html").read_text(encoding="utf-8")
+_cg139 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
+_cl139 = _cl135
+_r139_ok = ('## 9.12 🔴 R139' in _cl139
+            and '界面根治契约（见 9.11）' in _cl139
+            # 四视图单模式化补完（R138 只做了 /www/index.html）
+            and '<%=nwname%> · UBNT' in (R/"files/usr/lib/lua/luci/view/admin_nwrt/status.htm").read_text(encoding="utf-8")
+            and '<%=nwname%> · UBNT' in (R/"files/usr/lib/lua/luci/view/admin_nwrt/overview.htm").read_text(encoding="utf-8")
+            and 'aria-label="AP 接入点 界面导航"' in (R/"files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm").read_text(encoding="utf-8")
+            and 'aria-label="WDS 网桥 界面导航"' in (R/"files.wds/usr/lib/lua/luci/view/admin_nwrt/setup.htm").read_text(encoding="utf-8")
+            and ('三页互访 · 后台互通' in (R/"files/usr/lib/lua/luci/view/admin_nwrt/status.htm").read_text(encoding="utf-8")
+                or '运行界面 ↔ 高级后台互通' in (R/"files/usr/lib/lua/luci/view/admin_nwrt/status.htm").read_text(encoding="utf-8"))
+            and 'data-profile=' not in (R/"files/usr/lib/lua/luci/view/admin_nwrt/overview.htm").read_text(encoding="utf-8")
+            # 单位口径：速率十进制 MB/s；累计与内存二进制 MiB
+            and '/dt/1000000' in _ui139
+            and (R/"files/www/luci-static/ubnt/nwrt-traffic.js").read_text(encoding="utf-8").count('/dt/1000000') >= 2
+            and 'v=(n-o)/t/1000000' in (R/"files/www/cgi-bin/nwrt-state").read_text(encoding="utf-8")
+            and 'string.format("%.1f MiB", n / 1024)' in (R/"files/usr/lib/lua/luci/view/admin_nwrt/status.htm").read_text(encoding="utf-8")
+            and "toFixed(1)+' MiB'" in (R/"files/www/luci-static/ubnt/nwrt-port-status.js").read_text(encoding="utf-8")
+            and '状态不可测' in (R/"files/www/luci-static/ubnt/nwrt-port-status.js").read_text(encoding="utf-8")
+            # 窄屏让位回归修复 + 幂等标记升级
+            and 'R139-UI-PASS' in _cg139
+            # R139：R138 段 + R139 窄屏段各一处让位，缺一不可（防只改一处蒙混）
+            and _cg139.count('margin-left:var(--nw-side) !important;margin-right:0 !important') >= 2
+            and "NEWMARK='R139-UI-PASS'" in _tf138
+            and 'R139-UI-PASS' in _eg138
+            and 'R139' in (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
+            and '9.5 🔴' in _cl139 and '9.6 🔴' in _cl139 and '9.7 🔴' in _cl139
+            and '9.8 🔴' in _cl139 and '9.9 🔴' in _cl139 and '9.10 🔴' in _cl139
+            and '9.11 🔴' in _cl139)
+_ui140 = (R/"files/www/index.html").read_text(encoding="utf-8")
+_ip140 = (R/"scripts/ci/inject-ui-profile.py").read_text(encoding="utf-8")
+_ov140 = (R/"files/usr/lib/lua/luci/view/admin_nwrt/overview.htm").read_text(encoding="utf-8")
+_pj140 = (R/"files/www/luci-static/ubnt/nwrt-port-status.js").read_text(encoding="utf-8")
+_cl140 = _cl139
+_r140_ok = ('## 9.13 🔴 R140' in _cl140
+            and '全界面梳理契约（见 9.12）' in _cl140
+            # 界面分家：母版两类块标记 + 编译期裁块逻辑 + 两边禁词
+            and '<!-- R140:WDS_FULL -->' in _ui140
+            and '<!-- R140:AP_SIMPLE -->' in _ui140
+            and '/* R140:WDS_FULL */' in _ui140
+            and '/* R140:AP_SIMPLE */' in _ui140
+            and '已关联终端（简要）' in _ui140
+            and 'lc-sta-simple' in _ui140
+            and '_other140' in _ip140 and '_p140js' in _ip140
+            and '① 链路身份' in _ip140 and '已关联终端（简要）' in _ip140
+            and "if '<!-- R138:' in s or '<!-- R140:' in s or '/* R140:' in s" in _ip140
+            # 与高级后台互通（双向锚点）
+            and 'class="adv" href="/cgi-bin/luci/"' in _ui140
+            and '🔧 在高级设置里改' in _ui140
+            and '运行界面 ↔ 高级后台双向互通' in _ui140
+            and '运行界面 ↔ 高级后台互通' in _ov140
+            and '↩ 返回运行界面' in _ov140
+            # 网口实际速率 / 低于 1G 红 / 已连接（三处同口径）
+            and '.port-rate.slow' in _ui140
+            and "sp<1000?'slow':'ok'" in _ui140
+            and '<span class="tag t-ok">已连接</span>' in _ui140
+            and '状态不可测' in _ui140
+            and '低于 1G 标红' in _ui140
+            and '.nw-rate-slow' in _ov140
+            and 'slow = (sn > 0 and sn < 1000)' in _ov140
+            and 'nw-port-slow' in _pj140
+            and 'slow:(n>0 && n<1000)' in _pj140
+            # AP 高级设置页不再出现对方名字
+            and '不可切到 WDS' not in (R/"files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm").read_text(encoding="utf-8")
+            and 'R140' in (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
+            and 'R140' in (R/"scripts/ci/verify-rootfs.py").read_text(encoding="utf-8")
+            and 'R140' in (R/"scripts/verify-inject-once.py").read_text(encoding="utf-8")
+            and '9.5 🔴' in _cl140 and '9.6 🔴' in _cl140 and '9.7 🔴' in _cl140
+            and '9.8 🔴' in _cl140 and '9.9 🔴' in _cl140 and '9.10 🔴' in _cl140
+            and '9.11 🔴' in _cl140 and '9.12 🔴' in _cl140)
+_ui141 = (R/"files/www/index.html").read_text(encoding="utf-8")
+_ov141 = (R/"files/usr/lib/lua/luci/view/admin_nwrt/overview.htm").read_text(encoding="utf-8")
+_pj141 = (R/"files/www/luci-static/ubnt/nwrt-port-status.js").read_text(encoding="utf-8")
+_cs141 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
+_cl141 = _cl140
+_r141_ok = ('## 9.14 🔴 R141' in _cl141
+            and '界面分家与网口速率契约（见 9.13）' in _cl141
+            # 界面一：自研默认界面提示条 + 已连接恒绿
+            and 'port-slow-alert' in _ui141
+            and '.port-alert' in _ui141
+            and '低于 1G 提示' in _ui141
+            and '已连接恒绿' in _ui141
+            and "if(sp<1000) _slow.push" in _ui141
+            and '_pa.className=_slow.length?' in _ui141
+            and '<span class="tag t-ok">已连接</span>' in _ui141
+            and "sp<1000?'slow':'ok'" in _ui141
+            # 界面二：高级概览提示条 + pill 恒绿 / 速率值红
+            and '.nw-rate-slow' in _ov141
+            and 'nw-slow-note' in _ov141
+            and 'local slow_txt = table.concat(slow_list' in _ov141
+            and '已连接恒绿' in _ov141
+            and '低于 1G 提示' in _ov141
+            # 界面三：状态总览提示条 + 行恒绿 / 速率片段红
+            and 'nw-port-slow-alert' in _pj141
+            and 'nw-port-slow-note' in _pj141
+            and '已连接状态恒绿' in _pj141
+            and 'el.className=st.cls;' in _pj141
+            and 'class="nw-port-slow"' in _pj141
+            # 主题皮：提示条样式 + 已连接恒绿兜底；R140 整颗红已移除
+            and 'R141 · 三界面' in _cs141
+            and 'nw-port-slow-alert' in _cs141
+            and '.nw-port.slow{' not in _ov141
+            # 编译期 / 产物级 / 自检同步
+            and 'port-slow-alert' in (R/"scripts/ci/inject-ui-profile.py").read_text(encoding="utf-8")
+            and 'R141' in (R/"scripts/ci/inject-rootfs.sh").read_text(encoding="utf-8")
+            and 'R141' in (R/"scripts/ci/verify-rootfs.py").read_text(encoding="utf-8")
+            and 'R141' in (R/"scripts/verify-inject-once.py").read_text(encoding="utf-8")
+            and 'R141' in (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
+            and '9.5 🔴' in _cl141 and '9.6 🔴' in _cl141 and '9.7 🔴' in _cl141
+            and '9.8 🔴' in _cl141 and '9.9 🔴' in _cl141 and '9.10 🔴' in _cl141
+            and '9.11 🔴' in _cl141 and '9.12 🔴' in _cl141 and '9.13 🔴' in _cl141)
 ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
-   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and f"R1 → R{_newest}" in _main,
+   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and _r138_ok and _r139_ok and _r140_ok and _r141_ok and f"R1 → R{_newest}" in _main,
    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
    + " pyc=" + str(len(_pyc)) + " lists=" + str([p.name for p in _lists]))
 bad = []

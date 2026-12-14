@@ -81,10 +81,39 @@ if [ "$P" = ap ]; then
   ck "$(grep -q 'FBIP=172.10.10.241' /usr/sbin/nwrt-ap-fallback 2>/dev/null && echo 1 || echo 0)" "可选 DHCP 回落常量 .241/22 仍在"
   ck "$([ -e /etc/rc.d/S28nwrt-ap-fallback ] && echo 1 || echo 0)" "S28 回落自启链接在（可选 DHCP 兜底）"
   ck "$(grep -q 'feed_mgmt_ip' /etc/init.d/nwrt-entry-guard 2>/dev/null && echo 1 || echo 0)" "S99 管理地址末道兜底在"
+# R139 全界面梳理 / R138 · 24 小时制 / 完整时区名 / 界面单模式化 / 新皮幂等标记 / 防护状态可查
+ck "$(case "$(uci -q get system.@system[0].clock_hourcycle 2>/dev/null)" in h23) echo 1 ;; *) echo 0 ;; esac)" "R138 时间格式=24 小时制（clock_hourcycle=h23）"
+ck "$([ "$(uci -q get system.@system[0].clock_timestyle 2>/dev/null)" = 1 ] && echo 1 || echo 0)" "R138 完整时区名已勾选（clock_timestyle=1）"
+ck "$(grep -q 'R138-UBNT-FULL' /www/luci-static/ubnt/ubnt-dark.css 2>/dev/null && echo 1 || echo 0)" "R138 仿UBNT新皮（5.4 比例压实 + 去白）在"
+ck "$(grep -q '高级设置（OpenWrt 后台）' /www/index.html 2>/dev/null && ! grep -q '<!-- R138:' /www/index.html 2>/dev/null && echo 1 || echo 0)" "R138 界面单模式化 + 互访入口在"
+ck "$(grep -q 'l2guard' /www/cgi-bin/nwrt-state 2>/dev/null && echo 1 || echo 0)" "R138 无线侧 DHCP Snooping 状态界面可查"
+# R139 · 全界面梳理验收（单模式化 / 单位口径 / 窄屏回归 / 幂等标记）
+ck "$(grep -q '<%=nwname%> · UBNT' /usr/lib/lua/luci/view/admin_nwrt/status.htm 2>/dev/null && echo 1 || echo 0)" "R139 四视图品牌单模式化在"
+ck "$(grep -q 'string.format("%.1f MiB", n / 1024)' /usr/lib/lua/luci/view/admin_nwrt/status.htm 2>/dev/null && echo 1 || echo 0)" "R139 运行状态 MemAvailable 按 MiB 显示"
+ck "$(grep -q '/dt/1000000' /www/luci-static/ubnt/nwrt-traffic.js 2>/dev/null && echo 1 || echo 0)" "R139 速率统一十进制 MB/s"
+ck "$(grep -q 'R139-UI-PASS' /www/luci-static/ubnt/ubnt-dark.css 2>/dev/null && echo 1 || echo 0)" "R139 窄屏让位回归修复皮在"
+ck "$(grep -q "NEWMARK='R139-UI-PASS'" /usr/sbin/nwrt-theme-fix 2>/dev/null && echo 1 || echo 0)" "R139 幂等标记升级在"
+# R140 界面分家 / 网口实际速率 / 互通 / <1G 标红
+ck "$(grep -q '高级设置（OpenWrt 后台）' /www/index.html 2>/dev/null && echo 1 || echo 0)" "R140 高级后台互访入口在"
+ck "$(grep -qF '.port-rate.slow' /www/index.html 2>/dev/null && echo 1 || echo 0)" "R140 网口低于 1G 标红在"
+ck "$(grep -qF '低于 1G 标红' /www/index.html 2>/dev/null && echo 1 || echo 0)" "R140 网口实际速率口径在"
+ck "$(grep -qF '运行界面 ↔ 高级后台互通' /usr/lib/lua/luci/view/admin_nwrt/status.htm 2>/dev/null && echo 1 || echo 0)" "R140 高级后台互通声明在"
+ck "$(grep -qF '<!-- R140:' /www/index.html 2>/dev/null && echo 0 || echo 1)" "R140 块标记编译期已清理"
+# R141 三界面提示 / 已连接恒绿（三界面低于 1G 提示 + 已连接恒绿）
+ck "$(grep -qF 'port-slow-alert' /www/index.html 2>/dev/null && echo 1 || echo 0)" "R141 默认界面提示条在"
+ck "$(grep -qF 'nw-slow-note' /usr/lib/lua/luci/view/admin_nwrt/overview.htm 2>/dev/null && echo 1 || echo 0)" "R141 高级概览提示条在"
+ck "$(grep -qF 'nw-port-slow-alert' /www/luci-static/ubnt/nwrt-port-status.js 2>/dev/null && echo 1 || echo 0)" "R141 状态总览提示条在"
+ck "$(grep -qF '已连接恒绿' /www/index.html 2>/dev/null && echo 1 || echo 0)" "R141 已连接恒绿口径在"
+ck "$(grep -qF '<span class="tag t-ok">已连接</span>' /www/index.html 2>/dev/null && echo 1 || echo 0)" "R141 已连接绿色徽标在"
+
+
+
+
 else
   ck "$([ "$LP" = static ] && [ "$(uci -q get network.lan.ipaddr 2>/dev/null)" = 172.10.10.241 ] && echo 1 || echo 0)" "WDS 静态 172.10.10.241/22"
 fi
 
+# R138 界面单模式化 / 完整时区名 / 无线侧 DHCP Snooping 状态验收见上面 [5]
 # [6] LED：DTS 真进固件 + 实机颜色 + WiFi 收发黄绿交替
 A=$(cat /proc/device-tree/aliases/led-running 2>/dev/null | tr -d '\000')
 ck "$(case "$A" in *status*) echo 1 ;; *) echo 0 ;; esac)" "DTS led-running → $A（应含 status=绿；含 power 则是旧 DTS→红灯）"

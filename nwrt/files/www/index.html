@@ -62,6 +62,25 @@ a{color:var(--mut);text-decoration:none}
 .ports{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
 .port{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:12px}
 .port b{display:block;font-size:13px;margin-bottom:5px;color:var(--tx)}
+/* R140 · 网口实际速率：1G 及以上绿、低于 1G 红、不可测灰，全部 sysfs 真值 */
+.port-rate{display:block;margin-top:5px;font-size:11.5px;font-weight:700;line-height:1.5}
+.port-rate.ok{color:var(--ok)}
+.port-rate.slow{color:var(--bad)}
+.port-rate.unk{color:var(--mut)}
+/* R141 · 低于 1G 提示条：三界面都给显式提示；已连接徽标恒绿，红只给速率 */
+.port-alert{margin:10px 0 0;padding:9px 13px;border-radius:10px;font-size:12px;
+  border:1px solid rgba(255,123,123,.45);background:rgba(255,123,123,.08);color:#ffd7d7;line-height:1.7}
+.port-alert[hidden]{display:none}
+.port-alert b{color:#ff7b7b}
+.port-alert.ok{border-color:rgba(61,220,151,.4);background:rgba(61,220,151,.07);color:#a9f0cf}
+.port-alert.ok b{color:#3ddc97}
+/* R141 · 低于 1G 提示条：三界面都给显式提示；已连接徽标恒绿，红只给速率 */
+.port-alert{margin:10px 0 0;padding:9px 13px;border-radius:10px;font-size:12px;
+  border:1px solid rgba(255,123,123,.45);background:rgba(255,123,123,.08);color:#ffd7d7;line-height:1.7}
+.port-alert[hidden]{display:none}
+.port-alert b{color:#ff7b7b}
+.port-alert.ok{border-color:rgba(61,220,151,.4);background:rgba(61,220,151,.07);color:#a9f0cf}
+.port-alert.ok b{color:#3ddc97}
 .topo{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px;
   font-size:13px;line-height:2;color:var(--mut)}
 .topo b{color:var(--tx)}
@@ -264,13 +283,26 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
         <div class="lc-hd">
           <h2><span id="rf-title">WDS 桥接链路</span>
             <span class="tag t-info" id="rf-pill">读取中</span>
+<!-- R138:WDS_ONLY -->
             <span class="tag t-info" id="wds-pill">读取中</span></h2>
+<!-- R138:/WDS_ONLY -->
           <span class="lc-meta">6 秒只读 CGI · 零新增常驻 / 定时器</span>
         </div>
         <div class="lc-grid">
 
+<!-- R138:AP_ONLY -->
+          <section class="lc-sec">
+            <div class="lc-t">① 已关联终端</div>
+            <div class="row"><span class="l">本机 MAC / IP</span><span class="r" id="lc-local-ap">—</span></div>
+            <div class="row"><span class="l">终端数量</span><span class="r" id="lc-sta-count-ap">—</span></div>
+            <div class="row"><span class="l">2.4G / 5G</span><span class="r" id="lc-24g-ap">—</span></div>
+            <div class="row"><span class="l">采样接口 / 桥</span><span class="r" id="lc-br-ap">—</span></div>
+          </section>
+<!-- R138:/AP_ONLY -->
+<!-- R140:WDS_FULL -->
           <section class="lc-sec">
             <div class="lc-t">① 链路身份</div>
+<!-- R138:WDS_ONLY -->
             <div class="row"><span class="l">4addr 状态 / 角色</span><span class="r" id="wds-assoc">—</span></div>
             <div class="row"><span class="l">判定双证据</span><span class="r" id="lc-4addr">—</span></div>
             <div class="row"><span class="l">角色</span><span class="r" id="lc-role">—</span></div>
@@ -280,8 +312,11 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
             <div class="row"><span class="l">对端 MAC</span><span class="r" id="wds-mac">—</span></div>
             <div class="row"><span class="l">采样接口 / 桥</span><span class="r" id="lc-br">—</span></div>
             <div class="row"><span class="l">采样接口</span><span class="r" id="wds-if">—</span></div>
+<!-- R138:/WDS_ONLY -->
           </section>
+<!-- R140:/WDS_FULL -->
 
+<!-- R140:WDS_FULL -->
           <section class="lc-sec">
             <div class="lc-t">② 信号质量</div>
             <div class="row"><span class="l">信号 RSSI / 均值</span><span class="r" id="rf-rssi">—</span></div>
@@ -297,6 +332,9 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
             </div>
           </section>
 
+<!-- R140:/WDS_FULL -->
+
+<!-- R140:WDS_FULL -->
           <section class="lc-sec">
             <div class="lc-t">③ 速率 · 双向协商 + 吞吐</div>
             <div class="row"><span class="l">TX / RX 协商速率</span><span class="r" id="rf-rate">—</span></div>
@@ -307,6 +345,9 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
             <div class="lc-warn" id="lc-tp-note">NSS 卸载报文不进 Linux 计数器，iperf 需常驻且会打断回程；协商速率绝不当吞吐显示。</div>
           </section>
 
+<!-- R140:/WDS_FULL -->
+
+<!-- R140:WDS_FULL -->
           <section class="lc-sec">
             <div class="lc-t">④ 频宽 / 信道 / 中心频率</div>
             <div class="row"><span class="l">频宽（iw info 实测）</span><span class="r" id="lc-width">—</span></div>
@@ -316,8 +357,20 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
             <div class="row"><span class="l">2.4G</span><span class="r" id="lc-24g">—</span></div>
             <div class="lc-cac" id="lc-cac"></div>
           </section>
+<!-- R140:/WDS_FULL -->
         </div>
 
+        <!-- R140:AP_SIMPLE -->
+        <section class="lc-sec">
+          <div class="lc-t">② 已关联终端（简要）</div>
+          <div class="lc-tbl-wrap"><table class="lc-tbl"><thead><tr>
+            <th>#</th><th>MAC</th><th>RSSI</th><th>关联时长</th>
+          </tr></thead><tbody id="lc-sta-simple"></tbody></table></div>
+          <div class="lc-empty" id="lc-sta-simple-empty">暂无已关联终端 · 终端连上本 AP 后自动列出</div>
+        </section>
+        <!-- R140:/AP_SIMPLE -->
+
+        <!-- R140:WDS_FULL -->
         <!-- ⑤ 多客户端逐个列出（旧 card-wds 复用为表格容器） -->
         <section class="lc-sta" id="card-wds">
           <div class="lc-t">⑤ 已关联客户端 · 逐个列出 <span class="lc-tag info" id="lc-sta-count">0</span></div>
@@ -330,6 +383,9 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
           <div class="lc-empty" id="lc-sta-empty">未建立 · 无已关联客户端；客户端那台点「搜索周边 WDS 主端」→ 选用 → 自动跟信道 → 保存</div>
         </section>
 
+<!-- R140:/WDS_FULL -->
+
+        <!-- R140:WDS_FULL -->
         <div class="lc-legend">
           <span class="lc-tag ok">实测 iw</span><span class="lc-tag info">配置 / 推导</span>
           <span class="lc-tag warn">估算</span><span class="lc-tag gray">不可得 —</span>
@@ -337,6 +393,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
           <span class="lc-legend-n">短命只读 CGI · 峰值 RSS 低（研究估算 ≤4 MiB）· 零新增常驻 / 定时器</span>
         </div>
         <div class="hint" id="rf-note">—</div>
+<!-- R140:/WDS_FULL -->
       </div>
     </div>
   </div>
@@ -344,8 +401,9 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
   <!-- 底部全宽：物理接口（R114 已补真实速率 / 双工） -->
   <div class="card wide">
     <div class="wide-hd"><h2>🔌 物理接口</h2>
-      <span class="cnt">4 个实际 RJ45 · 已连接口显示 PHY 协商速率 / 双工（sysfs 真值）；未连接显「未连接」，读不到显「—」，不伪造</span></div>
+      <span class="cnt">4 个实际 RJ45 · <b style="color:var(--ok)">已连接恒绿</b>且必显实际速率 / 双工（sysfs 真值）；<b style="color:var(--bad)">低于 1G 标红并提示</b>；未连接显「未连接」，读不到显「状态不可测」，不伪造</span></div>
     <div class="ports" id="ports">—</div>
+    <div class="port-alert" id="port-slow-alert" hidden></div>
     <div class="hint" id="ports-hint">纯二层桥：4 个 RJ45 平级，随便插；本机不发 DHCP，电脑需手动设 <b id="ipmask">172.10.10.x / 255.255.252.0</b>。</div>
   </div>
 </div>
@@ -397,6 +455,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
         <div class="gt">🛠 管理</div>
         <div class="f"><label>管理 IP</label><input name="ip" id="f-ip"></div>
         <div class="f"><label>子网掩码</label><input name="mask" id="f-mask"></div>
+<!-- R138:WDS_ONLY -->
         <div class="f" id="f-role-row"><label>WDS 角色</label><select name="role" id="f-role">
           <option value="master">主端（.241 · AP + 4addr）</option>
           <option value="client">客户端（.242 · STA + 4addr）</option></select></div>
@@ -410,6 +469,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
             <button class="btn ghost" type="button" id="btn-scan">🔎 搜索周边 WDS 主端</button>
             <span id="scan-tip" style="font-size:12px;opacity:.75"></span></div>
           <div id="scan-out" style="margin-top:8px;max-height:210px;overflow:auto"></div></div>
+<!-- R138:/WDS_ONLY -->
       </div>
 
       <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
@@ -439,7 +499,8 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
       <div class="row"><span class="l">IPv6 委派</span><span class="r" id="s-v6">—</span></div>
       <div class="row"><span class="l">指示灯</span><span class="r" id="s-led">绿常亮 · WiFi 收发时黄绿交替</span></div>
         <div class="row"><span class="l">NTP / 时区</span><span class="r" id="s-ntp">客户端已启用 · Asia/Shanghai (CST-8)</span></div>
-        <div class="row"><span class="l">时间格式</span><span class="r">24 小时制</span></div>
+        <div class="row"><span class="l">时间格式</span><span class="r">24 小时制 · 完整时区名</span></div>
+        <div class="row"><span class="l">无线侧 DHCP Snooping</span><span class="r" id="s-snoop">—</span></div>
         <div class="row"><span class="l">出厂无线</span><span class="r">自动信道 / 5G HE160 · 2.4G HE40 / 28 dBm · 静态固化</span></div>
 <div class="row"><span class="l">主题 / 入口</span><span class="r" id="s-theme">—</span></div>
       <div class="row"><span class="l">射频 phy</span><span class="r" id="s-phy">—</span></div>
@@ -456,19 +517,25 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
 
 <div class="foot">
   WDS/AP（仿 UBNT）· 6.18NSS / NSS 硬件加速 · 全站只读状态免登录，改设置需登录<br>
-  R103 主入口：根路径直达自研界面，OpenWrt 原生后台收进「🔧 高级设置」
+  R103 主入口：根路径直达自研界面，OpenWrt 原生后台收进「🔧 高级设置」· 运行界面 ↔ 高级后台双向互通
 </div>
 </main>
 </div>
 
 <script>
 var D={}, last=null;
-function $(id){return document.getElementById(id)}
+var _nwstub={style:{},classList:{toggle:function(){},add:function(){},remove:function(){},contains:function(){return false}},
+  className:'',textContent:'',innerHTML:'',value:'',options:[],dataset:{},
+  focus:function(){},click:function(){},addEventListener:function(){},appendChild:function(){},
+  querySelectorAll:function(){return []},removeChild:function(){}};
+function $(id){return document.getElementById(id)||_nwstub}
 function esc(s){return String(s==null?'—':s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function set(id,v){var e=$(id); if(e) e.innerHTML=(v==null||v==='')?'—':esc(v)}
 function num(v){var n=parseFloat(v);return isNaN(n)?0:n}
-function human(b){b=num(b);return b>1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB'}
+/* R138 · 与高级后台同口径：/proc/meminfo MemAvailable（MiB，不再错标 MB）*/
+function human(b){b=num(b);return b>1073741824?(b/1073741824).toFixed(2)+' GiB':(b/1048576).toFixed(1)+' MiB'}
+function mib(kb){return (num(kb)/1024).toFixed(1)+' MiB'}
 function uptime(s){s=num(s);var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
   return (d?d+'天 ':'')+(h?h+'时 ':'')+m+'分'}
 
@@ -518,10 +585,11 @@ function render(){
     var _src=D.lan_ip_src==='fallback'?'回落':(D.lan_proto==='dhcp'?'DHCP':'静态');
     _kip.innerHTML=esc(D.lan_ip||'—')+' <small>'+esc(_src)+'</small>';
   }
-  set('k-mem',D.memavail?human(num(D.memavail)*1024):'—');
+  // R138 · 唯一真值 mem_avail_kb（kB）= MemAvailable，与 LuCI ubus system.info 同源
+  set('k-mem',D.mem_avail_kb?mib(D.mem_avail_kb):(D.memavail?mib(D.memavail):'—'));
   // R114：改成固定容器覆盖写，不再每次 6s tick 累加一行（治「日志自动增加」）
-  set('k-mem-note',(D.mem_total||'256 MB')+' 总量 · 缓存 '+(D.mem_cached||'—')
-    +' · NSS/Q6 预留约 87MB');
+  set('k-mem-note',(D.mem_total_kb?mib(D.mem_total_kb):'—')+' 总量 · 缓存 '+(D.mem_cached||'—')
+    +' · 同口径 MemAvailable · NSS/Q6 预留约 87 MiB');
   set('k-nss',D.nssfw);
 
   // ── R111 · RF LINK / WDS 链路卡（复用现有 4s tick，零新增定时器）──
@@ -556,6 +624,10 @@ function render(){
   set('lc-role',D.link_role||'—');
   set('lc-local',(D.link_local_mac||'—')+' / '+(D.link_local_ip||'—'));
   set('lc-br',(D.link_iface||'—')+' / '+(D.link_bridge||'—'));
+  set('lc-local-ap',(D.link_local_mac||'—')+' / '+(D.link_local_ip||'—'));
+  set('lc-sta-count-ap',String(_sc));
+  set('lc-24g-ap',D.link_24g||'5G HE160 / 2.4G HE40');
+  set('lc-br-ap',(D.link_iface||'—')+' / '+(D.link_bridge||'—'));
   set('lc-noise','—');  // 6.18 station dump 协议层无 noise，恒不伪造
   set('lc-snr-src',D.link_snr_src||'—');
   set('lc-time',(D.link_inactive?D.link_inactive+' ms':'—')+' / '+(D.link_connected?D.link_connected+' s':'—'));
@@ -573,6 +645,7 @@ function render(){
   set('lc-cac',D.link_cac||'');
   set('lc-sta-count',String(_sc));
   // 多客户端逐个列出：link_sta_N_* 编号键，根治旧版同名 key 覆盖
+  /* R140:WDS_FULL */
   var _tb=$('lc-sta-body'), _rows='';
   if(_sc>0){
     for(var _i=0;_i<_sc;_i++){
@@ -590,6 +663,22 @@ function render(){
   }
   if(_tb) _tb.innerHTML=_rows;
   var _em=$('lc-sta-empty'); if(_em) _em.style.display=_sc?'none':'';
+  /* R140:/WDS_FULL */
+  /* R140:AP_SIMPLE */
+  // R140 · AP 简表：同一份 link_sta_N_* 真值，只列 4 列；无定时器、无新请求
+  var _ts=$('lc-sta-simple'), _sr='';
+  if(_sc>0){
+    for(var _j=0;_j<_sc;_j++){
+      var _q='link_sta_'+_j+'_';
+      _sr+='<tr><td>#'+(_j+1)+'</td>'
+        +'<td>'+esc(D[_q+'mac']||'—')+'</td>'
+        +'<td>'+esc(D[_q+'rssi']?D[_q+'rssi']+' dBm':'—')+'</td>'
+        +'<td>'+esc(D[_q+'connected']?D[_q+'connected']+' s':'—')+'</td></tr>';
+    }
+  }
+  if(_ts) _ts.innerHTML=_sr;
+  var _se=$('lc-sta-simple-empty'); if(_se) _se.style.display=_sc?'none':'';
+  /* R140:/AP_SIMPLE */
   $('card-wds').style.display=wds?'':'none';
 
   set('r1-ssid',D.r1_ssid); set('r1-mode',(D.r1_mode||'—')+(D.r1_wds==='1'?' + 4addr WDS':''));
@@ -607,20 +696,40 @@ function render(){
     ? 'WDS 固件按口径只用 5G 做回程，2.4G 恒关（不是故障）。'
     : 'AP 固件 2.4G / 5G 共用同一个 SSID 与密码。';
 
-  var ps='';
+  var ps='', _slow=[];
   // R120 · 前端双保险：只认 4 个实际 RJ45，旧 overlay 的 CGI 吐再多也不渲染
   var allow=['lan1','lan2','lan3','lan4'];
   if(D.ports){var arr=D.ports.split(';');
     for(var i=0;i<arr.length;i++){var kv=arr[i].split('=');if(kv.length<2)continue;
       if(allow.indexOf(kv[0])<0)continue;
       // R114：值格式 name=carrier:speed:duplex，已连接口补一行真实速率
-      var f=kv[1].split(':'), c=f[0]==='1', rate='';
-      if(c && f[1]){rate=(f[1]>=1000?(f[1]/1000)+'G':f[1]+'M')
-        +(f[2]==='full'?' / 全双工':f[2]==='half'?' / 半双工':'');}
-      ps+='<div class="port"><b>'+esc(kv[0])+'</b>'+
-        (c?'<span class="tag t-ok">已连接</span>':'<span class="tag t-info">未连接</span>')+
-        (rate?'<small style="display:block;margin-top:5px;opacity:.8">'+esc(rate)+'</small>':'')+'</div>'}}
+      // R140 · 三态 + 实际速率：<1000 Mbps 标红，1G 及以上绿；不可测绝不推测
+      var f=kv[1].split(':'), c=f[0]==='1', sp=num(f[1]), du=f[2]||'', rate='', rc='', badge='';
+      if(c){
+        // R141 · 已连接什么时候都绿色；红色只给速率数值与提示条
+        badge='<span class="tag t-ok">已连接</span>';
+        if(sp>0){
+          rate=(sp>=1000?(sp/1000)+'G':sp+'M')
+            +(du==='full'?' / 全双工':du==='half'?' / 半双工':'');
+          rc='port-rate '+(sp<1000?'slow':'ok');
+          if(sp<1000) _slow.push(esc(kv[0])+' '+esc(rate));
+        }else{ rate='速率不可测'; rc='port-rate unk'; }
+      }else if(f[0]==='0'){ badge='<span class="tag t-info">未连接</span>'; }
+      else { badge='<span class="tag t-warn">状态不可测</span>'; }
+      ps+='<div class="port"><b>'+esc(kv[0])+'</b>'+badge+
+        (rate?'<small class="'+rc+'">'+esc(rate)+'</small>':'')+'</div>'}}
   $('ports').innerHTML=ps||'—';
+  // R141 · 默认界面（三界面之一）必给「低于 1G」提示：有降速口逐口列出，无则常态口径提示
+  var _pa=$('port-slow-alert');
+  if(_pa){
+    _pa.hidden=false;
+    _pa.className=_slow.length?'port-alert':'port-alert ok';
+    _pa.innerHTML=_slow.length
+      ? '⚠ <b>低于 1G 提示</b>：'+_slow.join('、')
+        +' 协商速率低于 1G（<b style="color:#3ddc97">已连接状态保持绿色</b>）；三界面都会提示，速率读数为 sysfs 真值。'
+      : '✅ <b>低于 1G 提示</b>：当前无低于 1G 的已连接口；一旦出现降速口，速率标红并在此提示，'
+        +'<b style="color:#3ddc97">已连接状态始终绿色</b>。';
+  }
   $('ipmask').textContent=D.lan_mask||'255.255.252.0';
   // R117③ · AP 拿到上级 DHCP 租约时不再自相矛盾地叫用户手动设 IP
   var _ph=$('ports-hint');
@@ -643,11 +752,12 @@ function render(){
   $('s-v6').innerHTML = D.delegate==='0'
     ? '<span class="tag t-ok">已关</span>' : '<span class="tag t-warn">未关</span>';
   set('s-theme',(D.mediaurlbase||'—')+' · '+(D.index_page||'—'));
+  set('s-snoop',D.l2guard||'—');
   set('s-phy',D.phy); set('s-net',D.net);
 
   if(last && D.ts){
     var dt=num(D.ts)-num(last.ts), dr=num(D.rx)-num(last.rx), dx=num(D.tx)-num(last.tx);
-    if(dt>0&&dr>=0&&dx>=0) $('rate').textContent=(dr/dt/1048576).toFixed(2)+' / '+(dx/dt/1048576).toFixed(2)+' MB/s';
+    if(dt>0&&dr>=0&&dx>=0) $('rate').textContent=(dr/dt/1000000).toFixed(2)+' / '+(dx/dt/1000000).toFixed(2)+' MB/s';
   }
   $('total').textContent=human(D.rx)+' / '+human(D.tx);
   last={ts:D.ts,rx:D.rx,tx:D.tx};

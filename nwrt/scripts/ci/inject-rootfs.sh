@@ -57,6 +57,11 @@ check_after_merge(){
     || { echo "::error::R104-hotfix1 NTP enabled 被用途/机型层回退"; exit 1; }
   grep -q "option zonename 'Asia/Shanghai'" openwrt/files/etc/config/system \
     || { echo "::error::R104-hotfix1 完整时区名被回退"; exit 1; }
+  # R138 · LuCI「时间格式 / 完整时区名」两字段不能被用途/机型层回退
+  grep -q "option clock_hourcycle 'h23'" openwrt/files/etc/config/system \
+    || { echo "::error::R138 24 小时制 clock_hourcycle=h23 被覆盖层回退"; exit 1; }
+  grep -q "option clock_timestyle '1'" openwrt/files/etc/config/system \
+    || { echo "::error::R138 完整时区名 clock_timestyle=1 被覆盖层回退"; exit 1; }
   grep -q "option index_page[[:space:]]*'index.html'" openwrt/files/etc/config/uhttpd \
     || { echo "::error::R104-hotfix1 根入口被回退成 LuCI"; exit 1; }
   grep -q '^txpower=28' openwrt/files/etc/nwrt/user.cfg \
@@ -103,9 +108,43 @@ check_after_merge
 UI=openwrt/files/www/index.html
 [ -s "$UI" ] || { echo "::error::R104-hotfix1 /www/index.html 没进 rootfs"; exit 1; }
 sed -i "s|<meta name=\"nwrt-profile\" content=\"auto\">|<meta name=\"nwrt-profile\" content=\"$P\">|" "$UI"
+# ── R138 · AP / WDS 界面彻底分离（用户：AP 界面怎么还有 WDS 界面了）─────────
+#   母版是双模式单页，静态文本同时讲 AP 和 WDS、WDS 桥接链路大卡在 AP 里也露出来。
+#   编译期按 profile 裁掉对方专属块 + 全局可见文案单模式化 + 烤死 meta，
+#   产物里连 JS 字面量都不再有对方界面文案；两边都保留「高级设置 / 返回运行界面」互访。
+python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-ui-profile.py" "$P" "$UI" \
+  || { echo "::error::R138 界面单模式化失败"; exit 1; }
 grep -q "content=\"$P\"" "$UI" \
   || { echo "::error::R104-hotfix1 界面 profile meta 没烤成 $P（开机默认界面会错）"; exit 1; }
-echo "[rootfs] R104-hotfix1 PASS：开机默认界面已烤死为 $P（meta + /etc/nwrt/profile 双保险）"
+case "$P" in
+  ap)  ! grep -qE 'WDS 桥接链路|WDS/AP|WDS 网桥|WDS 角色|搜索周边 WDS 主端' "$UI" \
+         || { echo "::error::R138 AP 产物仍含 WDS 界面文案"; exit 1; } ;;
+  wds) ! grep -qE 'AP 接入点|双频统一 SSID|AP 固件|已关联终端 · 射频信号' "$UI" \
+         || { echo "::error::R138 WDS 产物仍含 AP 界面文案"; exit 1; } ;;
+esac
+grep -q '高级设置（OpenWrt 后台）' "$UI" \
+  || { echo "::error::R138 界面缺「高级设置」互访入口"; exit 1; }
+# R140 · 界面分家（AP 简 / WDS 繁）+ 网口实际速率 + 低于 1G 标红 + 已连接
+case "$P" in
+  ap)  grep -q 'lc-sta-simple' "$UI" || { echo "::error::R140 AP 简表没进产物"; exit 1; }
+       ! grep -q 'lc-sta-body' "$UI" || { echo "::error::R140 AP 产物仍含 WDS 多客户端大表"; exit 1; }
+       ! grep -q '③ 速率 · 双向协商 + 吞吐' "$UI" || { echo "::error::R140 AP 产物仍含 WDS 复杂诊断"; exit 1; } ;;
+  wds) grep -q 'lc-sta-body' "$UI" || { echo "::error::R140 WDS 多客户端大表被误裁"; exit 1; }
+       ! grep -q 'lc-sta-simple' "$UI" || { echo "::error::R140 WDS 产物含 AP 简表"; exit 1; } ;;
+esac
+grep -q '<!-- R140:' "$UI" && { echo "::error::R140 块标记未清理"; exit 1; }
+grep -qF '.port-rate.slow' "$UI" || { echo "::error::R140 缺低于 1G 标红样式"; exit 1; }
+grep -qF '低于 1G 标红' "$UI" || { echo "::error::R140 缺网口速率口径"; exit 1; }
+grep -qF '已连接' "$UI" || { echo "::error::R140 缺已连接状态"; exit 1; }
+grep -qF '🔧 在高级设置里改' "$UI" || { echo "::error::R140 缺高级后台互访入口"; exit 1; }
+# R141 · 三界面提示 + 已连接恒绿（编译期产物再查一遍）
+grep -qF 'port-slow-alert' "$UI" || { echo "::error::R141 缺默认界面低于 1G 提示条"; exit 1; }
+grep -qF '低于 1G 提示' "$UI" || { echo "::error::R141 缺低于 1G 提示文案"; exit 1; }
+grep -qF '已连接恒绿' "$UI" || { echo "::error::R141 缺已连接恒绿口径"; exit 1; }
+grep -qF '<span class="tag t-ok">已连接</span>' "$UI" || { echo "::error::R141 已连接绿色徽标丢失"; exit 1; }
+echo "[rootfs] R141 PASS：三界面低于 1G 提示 + 已连接恒绿（红只给速率数值）"
+echo "[rootfs] R140 PASS：$P 界面分家 + 网口实际速率/<1G 红/已连接 + 高级后台互通"
+echo "[rootfs] R138 PASS：开机默认界面已单模式化为 $P（对方块/文案零残留 + 互访入口在）"
 # R104-hotfix1 · 编译期 LED 事件登记（5.4 老仓 99-vs010-zfinalize 的做法） ──
 #    让 LuCI「系统 → LED 配置」能看到两条事件；实际黄绿交替由 S98 守护负责。
 SYSCFG=openwrt/files/etc/config/system

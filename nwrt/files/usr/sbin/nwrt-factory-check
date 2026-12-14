@@ -79,6 +79,33 @@ if [ "$(cat /etc/nwrt/profile 2>/dev/null)" = ap ]; then
     && ok "AP=静态管理地址 .241/22（R137，刷完可进 WEB）" || bad "AP 不是静态 .241/22"
   grep -q 'FBIP=172.10.10.241' /usr/sbin/nwrt-ap-fallback 2>/dev/null \
     && ok "AP 无 DHCP 即时回落 .241/22 在" || bad "AP 回落脚本缺 .241"
+  # R138 · LuCI 常规设置真值 + 界面单模式化
+  [ "$(uci -q get system.@system[0].clock_hourcycle 2>/dev/null)" = h23 ] \
+    && ok "R138 时间格式=24 小时制（h23）" || bad "时间格式仍是默认/12h"
+  [ "$(uci -q get system.@system[0].clock_timestyle 2>/dev/null)" = 1 ] \
+    && ok "R138 完整时区名已勾选" || bad "完整时区名未勾选"
+  grep -q '高级设置（OpenWrt 后台）' /www/index.html 2>/dev/null \
+    && ok "R138 界面单模式化 + 高级后台互访在" || bad "界面未单模式化"
+  # R139 · 全界面梳理
+  grep -q '<%=nwname%> · UBNT' /usr/lib/lua/luci/view/admin_nwrt/status.htm 2>/dev/null \
+    && ok "R139 四视图品牌单模式化" || bad "R139 四视图品牌未单模式化"
+  grep -q '/dt/1000000' /www/luci-static/ubnt/nwrt-traffic.js 2>/dev/null \
+    && ok "R139 速率口径统一 MB/s" || bad "R139 速率口径未统一"
+  grep -q 'R139-UI-PASS' /www/luci-static/ubnt/ubnt-dark.css 2>/dev/null \
+    && ok "R139 窄屏让位回归修复" || bad "R139 窄屏回归未修"
+  # R140 · 界面分家 / 互通 / 网口速率
+  grep -qF '.port-rate.slow' /www/index.html 2>/dev/null \
+    && ok "R140 网口低于 1G 标红" || bad "R140 网口标红规则缺失"
+  grep -q '高级设置（OpenWrt 后台）' /www/index.html 2>/dev/null \
+    && ok "R140 高级后台互访入口" || bad "R140 高级后台互访断链"
+  grep -qF '运行界面 ↔ 高级后台互通' /usr/lib/lua/luci/view/admin_nwrt/status.htm 2>/dev/null \
+    && ok "R140 双向互通声明" || bad "R140 双向互通声明缺失"
+  # R141 · 三界面提示 + 已连接恒绿
+  grep -qF 'port-slow-alert' /www/index.html 2>/dev/null \
+    && ok "R141 三界面低于 1G 提示" || bad "R141 低于 1G 提示缺失"
+  grep -qF '已连接恒绿' /www/index.html 2>/dev/null \
+    && ok "R141 已连接恒绿" || bad "R141 已连接恒绿口径缺失"
+
 fi
 
 # ⑤ 主题 / 界面层

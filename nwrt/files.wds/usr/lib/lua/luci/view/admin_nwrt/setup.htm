@@ -3,14 +3,14 @@
 <%
   local nwdsp = require "luci.dispatcher"
 %>
-<nav class="nw-nav" aria-label="WDS/AP 界面导航">
-  <span class="nw-nav-brand">WDS/AP · UBNT</span>
+<nav class="nw-nav" aria-label="WDS 网桥 界面导航">
+  <span class="nw-nav-brand">WDS 网桥 · UBNT</span>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','overview')%>">📊 概览</a>
   <a class="nw-nav-a active" href="<%=nwdsp.build_url('admin','nwrt')%>">⚙ 常用设置</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','status')%>">📈 运行状态</a>
   <a class="nw-nav-a" href="<%=nwdsp.build_url('admin')%>">🔧 系统后台</a>
-  <a class="nw-nav-a nw-nav-back" href="/" title="返回 WDS/AP 运行界面（自研页）">↩ 返回运行界面</a>
-  <span class="nw-nav-tip">全站一套登录 · 三页互访</span>
+  <a class="nw-nav-a nw-nav-back" href="/" title="返回 WDS 网桥 运行界面（自研页）">↩ 返回运行界面</a>
+  <span class="nw-nav-tip">全站一套登录 · 三页互访 · 运行界面 ↔ 高级后台互通</span>
 </nav>
 <%
   local util = require "luci.util"

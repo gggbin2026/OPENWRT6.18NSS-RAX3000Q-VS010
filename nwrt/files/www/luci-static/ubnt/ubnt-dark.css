@@ -742,3 +742,184 @@ body:not(.nw-ui) input[type=checkbox]:checked::after{color:#eaf3ff !important}
 body:not(.nw-ui) input[type=radio]:checked::after{background:#cfe3ff !important}
 body:not(.nw-ui) label:has(input:checked){color:#dbeaff !important}
 /* R136-UBNT-READABLE  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建 */
+
+
+/* ══ R138 · 高级后台「比例充实 + 白色残留清零」根治（实机 4 张截图点名）════════
+   用户原话：「左手边和右手边的内容中间怎么隔开了那么多？不协调啊，你还是没有
+   参考 5.4 的，她那个显示的比例就很好啊，很充实」「高级后台白色显示还是很多，
+   没有落实仿 UBNT 主题、颜色，再者白色图标等根本看不清字啊」。
+   实读 5.4 老仓 vs010-ubnt/css/cascade.css：左栏 .main-left≈224px，右侧由
+   Argon 原版响应式铺满、卡片紧凑，主题覆盖层【绝不写 display/position/width】。
+   本仓 R119/R126/R132/R136 各写一套固定 px 的 !important 布局，彼此打架 +
+   bootstrap .container 固定宽 + margin:0 auto 居中 → 左栏与内容间大片留白。
+   R138 用单一 --nw-side 变量在【文件末尾】统一收口，后写赢所有历史规则；
+   并把端口状态卡白条 / 进度条白填充 / 白色图标一次染成 UBNT 深蓝。
+   🔴 只作用 body:not(.nw-ui)；自研 AP/WDS 页一行不受影响。
+   🔴 不改 ucode 模板、不写 UCI、不新增常驻/定时器/轮询、不动 build.yml。
+   R138-UBNT-FULL  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 单一变量：5.4 是 224px 左栏，本仓取 220px，四档缩放只改这一个值 */
+body:not(.nw-ui){--nw-side:220px}
+@media(min-width:1600px){body:not(.nw-ui){--nw-side:240px}}
+@media(max-width:1200px){body:not(.nw-ui){--nw-side:200px}}
+@media(max-width:900px){body:not(.nw-ui){--nw-side:168px}}
+@media(max-width:600px){body:not(.nw-ui){--nw-side:120px}}
+
+/* ② 左栏与内容严格相邻：覆盖 R126=196px / R132=212px / R136=216px 的旧固定值 */
+body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+  width:var(--nw-side) !important;max-width:var(--nw-side) !important;
+  left:0 !important;right:auto !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  margin-left:var(--nw-side) !important;margin-right:0 !important;margin-top:0 !important;
+  width:calc(100% - var(--nw-side)) !important;
+  max-width:calc(100% - var(--nw-side)) !important;
+  padding-left:clamp(12px,1.4vw,24px) !important;
+  padding-right:clamp(12px,1.4vw,24px) !important;
+  padding-top:10px !important;box-sizing:border-box !important;
+  float:none !important;position:relative !important}
+/* bootstrap .container 的固定宽 + 居中是「中间大留白」的直接来源 */
+body:not(.nw-ui) .container:not(#maincontent),
+body:not(.nw-ui) #maincontent > .container,
+body:not(.nw-ui) #maincontent > div.container{
+  width:100% !important;max-width:100% !important;min-width:0 !important;
+  margin-left:0 !important;margin-right:0 !important;padding-left:0 !important;
+  padding-right:0 !important;float:none !important;box-sizing:border-box !important}
+body:not(.nw-ui) #maincontent > *,body:not(.nw-ui) .cbi-map,
+body:not(.nw-ui) .cbi-section,body:not(.nw-ui) .cbi-section-node,
+body:not(.nw-ui) .table,body:not(.nw-ui) .panel,body:not(.nw-ui) .card{
+  width:auto !important;max-width:100% !important;min-width:0 !important;
+  box-sizing:border-box !important}
+/* 卡片内部收紧，5.4 那种「充实」的观感 */
+body:not(.nw-ui) .cbi-map,body:not(.nw-ui) .cbi-section,
+body:not(.nw-ui) .panel,body:not(.nw-ui) .card{
+  padding:clamp(10px,1.1vw,18px) !important;
+  margin:0 0 12px !important;border-radius:12px !important}
+body:not(.nw-ui) .cbi-value{padding:3px 0 !important;margin:0 !important;gap:8px !important}
+body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+body:not(.nw-ui) .navbar{padding-left:calc(var(--nw-side) + 12px) !important}
+@media(max-width:600px){
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+    margin-left:0 !important;width:100% !important;max-width:100% !important}
+}
+
+/* ③ 进度条：官方白填充 → UBNT 品牌蓝（截图「可用总数 59.43 MiB」那排白条） */
+body:not(.nw-ui) .cbi-progressbar,body:not(.nw-ui) .progress,body:not(.nw-ui) .bar,
+body:not(.nw-ui) [class*="meter"]{
+  background:#0a1626 !important;border:1px solid #22334b !important;
+  border-radius:999px !important;overflow:hidden !important;
+  box-shadow:none !important;background-image:none !important;height:14px !important}
+body:not(.nw-ui) .cbi-progressbar > div,body:not(.nw-ui) .progress > div,
+body:not(.nw-ui) .bar > div,body:not(.nw-ui) [class*="meter"] > div{
+  background:linear-gradient(90deg,#2f7bff,#4b8dff) !important;
+  background-color:#2f7bff !important;border:0 !important;border-radius:999px !important;
+  box-shadow:none !important;height:100% !important}
+
+/* ④ 端口状态卡：顶部白条 / 白底白字 / 灰白图标 → 全套 UBNT 深蓝 */
+body:not(.nw-ui) .ifacebox,body:not(.nw-ui) .ifacebox-head,
+body:not(.nw-ui) .ifacebox-body,body:not(.nw-ui) .ifacebox span,
+body:not(.nw-ui) .ifacebox div,body:not(.nw-ui) .ifacebadge,
+body:not(.nw-ui) .zonebadge,body:not(.nw-ui) .badge,
+body:not(.nw-ui) [id*="port"],body:not(.nw-ui) [class*="port-status"],
+body:not(.nw-ui) [class*="portstatus"],body:not(.nw-ui) [class*="ifacebox"]{
+  background:#0f1c2e !important;background-image:none !important;
+  color:#cfe0f5 !important;border-color:#22334b !important;
+  box-shadow:none !important;text-shadow:none !important}
+body:not(.nw-ui) .ifacebox-head,body:not(.nw-ui) [class*="ifacebox-head"]{
+  background:#17273c !important;color:#cfe3ff !important;
+  border-bottom:1px solid #22334b !important;font-weight:600 !important}
+body:not(.nw-ui) .ifacebox img,body:not(.nw-ui) .ifacebox svg,
+body:not(.nw-ui) [class*="port-status"] img,body:not(.nw-ui) [id*="port"] img{
+  filter:invert(.82) sepia(.12) saturate(.7) hue-rotate(185deg) !important;
+  opacity:.92 !important;background:transparent !important}
+body:not(.nw-ui) .ifacebox .nw-port-state{color:#3ddc97 !important;font-weight:700 !important}
+body:not(.nw-ui) .ifacebox .nw-port-down{color:#8fa3bd !important}
+
+/* ⑤ 其余白色残留：下拉 option / 表头 / 分割线 / 选中行 / 提示徽章 */
+body:not(.nw-ui) select option,body:not(.nw-ui) .cbi-dropdown > ul > li,
+body:not(.nw-ui) optgroup{background:#0c1726 !important;color:#cfe0f5 !important}
+body:not(.nw-ui) thead th,body:not(.nw-ui) .tr.table-titles th,
+body:not(.nw-ui) .cbi-section-table th,body:not(.nw-ui) table th{
+  background:#17273c !important;color:#cfe3ff !important}
+body:not(.nw-ui) hr,body:not(.nw-ui) .cbi-section-node,
+body:not(.nw-ui) .cbi-value,body:not(.nw-ui) .cbi-map-descr{
+  border-color:#22334b !important;background:transparent !important}
+body:not(.nw-ui) .cbi-dropdown > ul > li[selected],
+body:not(.nw-ui) .cbi-dropdown > ul > li.active,
+body:not(.nw-ui) .cbi-dropdown > ul > li:hover,
+body:not(.nw-ui) select option:checked{
+  background:#1c3559 !important;color:#eaf3ff !important}
+body:not(.nw-ui) .alert-message,body:not(.nw-ui) .cbi-section-descr,
+body:not(.nw-ui) .cbi-value-description,body:not(.nw-ui) .cbi-value-field{
+  background:transparent !important;color:#cfe0f5 !important}
+/* 顶部标题条（实机截图最上方 AP-241 那条）统一 UBNT 深蓝 */
+body:not(.nw-ui) .brand,body:not(.nw-ui) .navbar-brand,
+body:not(.nw-ui) #header .brand,body:not(.nw-ui) header .brand{
+  background:#0b1422 !important;color:#eaf3ff !important;border-color:#22334b !important}
+/* 历史标记一字未删，theme-fix / feed_css 的兼容判定不受影响 */
+
+
+/* ══ R139 · 全界面梳理收口（窄屏布局回归 + 导航协调 + 口径一致性）════════════
+   本轮全量体检 14 个界面文件后发现并修复的真问题：
+   ① R138 末尾 @media(max-width:600px) 把 #maincontent 写成 margin-left:0/width:100%，
+      但 R134 明确要求「窄屏仍是左侧窄栏点按钮」（fixed 104px），R138 又统一左栏为
+      var(--nw-side)=120px → 内容与左栏重叠 120px，是 R138 引入的窄屏回归。
+   ② R136/R126 在 ≤900px 给 header 留 padding-right:180px，窄屏被左侧栏 + 右侧留白
+      两头夹，.nw-nav（≤600px 已 static）几乎无可用宽度。
+   ③ 速率/累计单位、四视图品牌单模式化、MemAvailable 单位见对应文件，此处只管布局。
+   🔴 只作用 body:not(.nw-ui)；自研 AP/WDS 页一行不受影响。
+   🔴 不改 ucode 模板、不写 UCI、不新增常驻/定时器/轮询、不动 build.yml。
+   R139-UI-PASS  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 窄屏内容严格让位左侧窄栏（覆盖 R138 的 margin-left:0 回归，且后写赢） */
+@media(max-width:600px){
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+  body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+    margin-left:var(--nw-side) !important;margin-right:0 !important;
+    width:calc(100% - var(--nw-side)) !important;
+    max-width:calc(100% - var(--nw-side)) !important;
+    padding-left:8px !important;padding-right:8px !important;
+    box-sizing:border-box !important}
+  /* ② header 不再被右侧 180px 留白夹死，nw-nav 自适应剩余宽度 */
+  body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+  body:not(.nw-ui) .navbar{
+    padding-left:calc(var(--nw-side) + 8px) !important;padding-right:8px !important;
+    box-sizing:border-box !important}
+  body:not(.nw-ui) .nw-nav{
+    width:100% !important;max-width:100% !important;
+    box-sizing:border-box !important;position:static !important;
+    margin:0 0 8px !important;overflow-x:auto !important;overflow-y:hidden !important}
+  body:not(.nw-ui) .nw-traffic-grid{grid-template-columns:1fr 1fr}
+  body:not(.nw-ui) .nw-traffic-cell.big{grid-column:1/-1}
+  body:not(.nw-ui) .nw-kv{grid-template-columns:1fr}
+}
+/* ③ 中等屏 header 右侧留白收敛（R136 的 180px 在 600~900px 也偏大） */
+@media(min-width:601px) and (max-width:900px){
+  body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+  body:not(.nw-ui) .navbar{padding-right:12px !important;box-sizing:border-box !important}
+}
+/* ④ 自研页窄屏也不被对方样式误伤（只补一条容器宽度兜底，不改 UBNT 色阶） */
+@media(max-width:600px){
+  body.nw-ui .app,body.nw-ui .main{max-width:100% !important;box-sizing:border-box !important}
+}
+/* 历史标记一字未删，theme-fix / feed_css 的兼容判定不受影响 */
+
+
+/* ══ R141 · 三界面「低于 1G」提示 + 已连接恒绿（颜色归属收口）══════════════
+   R140 把「低于 1G」的红色加到了整颗 pill / 整行状态文本上，导致 100M 的
+   「已连接」也变红。R141 起：已连接状态在三个界面恒绿，红色只给速率数值
+   与提示条；且三个界面都给显式「低于 1G 提示」（有降速口逐口列、无则常态口径）。
+   🔴 只作用 body:not(.nw-ui)；自研页自带 .port-alert，不在本段内。
+   🔴 历史幂等标记 R138-UBNT-FULL / R139-UI-PASS 一字未动。 ══════════════════ */
+body:not(.nw-ui) .ifacebox .nw-port-slow{color:#ff7b7b !important;font-weight:700 !important}
+body:not(.nw-ui) .nw-port-slow-note{margin-top:5px;padding:5px 9px;border-radius:8px;
+  border:1px solid rgba(255,123,123,.45);background:rgba(255,123,123,.08);
+  color:#ffd7d7 !important;font-size:11px;line-height:1.6}
+body:not(.nw-ui) .nw-port-slow-alert{margin:10px 0;padding:10px 14px;border-radius:10px;
+  border:1px solid rgba(255,123,123,.45);background:rgba(255,123,123,.08);
+  color:#ffd7d7 !important;font-size:12px;font-weight:600;line-height:1.7}
+/* 已连接恒绿兜底：任何旧 overlay 都别把 nw-port-state 染红 */
+body:not(.nw-ui) .ifacebox .nw-port-state{color:#3ddc97 !important}

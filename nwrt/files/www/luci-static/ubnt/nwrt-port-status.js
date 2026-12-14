@@ -1,4 +1,4 @@
-/* R126 · LuCI 状态总览「端口状态 / Port status」按 sysfs 真值补连接状态 + 速率 + 上下行字节
+/* R126/R140/R141 · LuCI 状态总览「端口状态 / Port status」按 sysfs 真值补连接状态 + 速率 + 上下行字节
    · 纯前端、零依赖、零定时器、零常驻；只在找到端口卡容器时工作，找不到静默退出。
    · 真值来自 /cgi-bin/nwrt-state?light=1 的 port_detail 字段
      （name=carrier:speed:duplex:rx:tx，内核从 PHY 读的协商真值；-1/非数字留空，绝不推测）。
@@ -12,10 +12,11 @@
       var i=L.indexOf('\t'); if(i>0) o[L.slice(0,i)]=L.slice(i+1);
     }); return o;
   }
+  /* R139 · 累计字节按二进制 MiB/KiB（与 human() / LuCI / meminfo 同口径） */
   function human(n){
     n=Number(n)||0;
-    if(n>=1048576) return (n/1048576).toFixed(1)+' MB';
-    if(n>=1024) return (n/1024).toFixed(1)+' KB';
+    if(n>=1048576) return (n/1048576).toFixed(1)+' MiB';
+    if(n>=1024) return (n/1024).toFixed(1)+' KiB';
     return n+' B';
   }
   function cards(){
@@ -39,10 +40,15 @@
     });
     return all.slice(0,4);
   }
+  /* R139/R140/R141 · 三态 + 实际速率；R141 起整行恒绿，红色只给速率片段 */
   function label(d){
-    if(d.c!=='1') return {cls:'nw-port-down',txt:'未连接'};
-    var s=(d.sp&&d.sp!=='-1')?(d.sp+'M'):'', du=(d.du==='full')?' 全双工':((d.du==='half')?' 半双工':'');
-    return {cls:'nw-port-state',txt:'已连接'+(s?(' · '+s+du):' · 速率不可测')};
+    if(d.c!=='1' && d.c!=='0') return {cls:'nw-port-down',txt:'状态不可测',rate:'',slow:false};
+    if(d.c!=='1') return {cls:'nw-port-down',txt:'未连接',rate:'',slow:false};
+    var n=Number(d.sp)||0, s='', du=(d.du==='full')?' 全双工':((d.du==='half')?' 半双工':'');
+    if(n>0 && d.sp!=='-1') s=(n>=1000?(n/1000)+'G':n+'M');
+    return {cls:'nw-port-state',txt:'已连接',
+            rate:s?(s+du):'速率不可测',
+            slow:(n>0 && n<1000)};
   }
   function paint(o){
     var cs=cards(); if(!cs.length) return;
@@ -53,6 +59,7 @@
       order.push(kv[0]);
     });
     if(!order.length) return;
+    var slowList=[];
     cs.forEach(function(card,idx){
       var name=order[idx]||order[0];
       // 卡片文字里若已写端口名，用名字对齐；否则按 4 口顺序
@@ -63,12 +70,34 @@
       var old=card.querySelector('.nw-port-state,.nw-port-down');
       if(old) old.parentNode.removeChild(old);
       var el=document.createElement('div');
+      // R141 · 行恒绿（nw-port-state），只有速率片段可红；已连接什么时候都绿色
       el.className=st.cls;
       el.style.cssText='margin-top:6px;font-size:11.5px;line-height:1.6';
-      el.textContent=name+' · '+st.txt+' · ▲ '+human(d.rx)+' / ▼ '+human(d.tx);
+      var rateHtml=st.rate
+        ? ' · <span'+(st.slow?' class="nw-port-slow"':'')+'>'+es(st.rate)+'</span>' : '';
+      el.innerHTML=es(name)+' · '+es(st.txt)+rateHtml
+        +' · ▲ '+human(d.rx)+' / ▼ '+human(d.tx);
+      if(st.slow){
+        slowList.push(name+' '+st.rate);
+        var nt=document.createElement('div');
+        nt.className='nw-port-slow-note';
+        nt.textContent='⚠ 低于 1G 提示：'+name+' 实际速率 '+st.rate+'（已连接保持绿色）';
+        el.appendChild(nt);
+      }
       card.appendChild(el);
     });
+    // R141 · 三界面之一：状态总览整页提示条（有降速口逐口列出，无则常态口径提示）
+    var old=document.getElementById('nwPortSlowAlert');
+    if(old && old.parentNode) old.parentNode.removeChild(old);
+    var al=document.createElement('div');
+    al.id='nwPortSlowAlert'; al.className='nw-port-slow-alert';
+    al.textContent=slowList.length
+      ? '⚠ 低于 1G 提示：'+slowList.join('、')+' 协商速率低于 1G（已连接状态恒绿）；三界面都会提示'
+      : '当前无低于 1G 的已连接口 · 低于 1G 会标红并提示，已连接恒绿';
+    (cs[0].parentNode||document.body).appendChild(al);
   }
+  function es(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function boot(){
     fetch('/cgi-bin/nwrt-state?light=1',{credentials:'same-origin',cache:'no-store'})
       .then(function(r){ if(!r.ok) throw 0; return r.text(); })

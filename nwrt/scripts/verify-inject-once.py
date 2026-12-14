@@ -9,7 +9,7 @@
 #   ③ 出厂 network 里 br-lan 定义唯一（有没有多个桥）
 #   ④ 按真实顺序模拟 4 组合注入，验证每个路径最终只有 1 份、且内容符合 profile
 # 另附界面精简与 bridge-netfix 幂等性检查。
-import pathlib, re, shutil, sys, tempfile
+import pathlib, re, shutil, sys, tempfile, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 F = []
@@ -110,6 +110,77 @@ for prof in ('wds','ap'):
         ck(f'{tag}: 只读工具区已删', '只读工具</div>' not in htm and 'data-act="rf"' not in htm)
         ck(f'{tag}: nwOut 仍在（保存回执不空指针）', 'id="nwOut"' in htm)
         ck(f'{tag}: 流量卡 MB/s 仍在', 'data-nwrt-traffic' in htm)
+
+        # R138 · 按真实编译期动作把模拟产物单模式化，验证 AP/WDS 各自没有对方界面
+        #   subprocess 而不是 importlib：不生成 __pycache__/*.pyc（门禁 ㉔ / 护栏 ⑱ 判红）
+        _ui = tree/'www/index.html'
+        _r = subprocess.run([sys.executable, str(ROOT/'scripts/ci/inject-ui-profile.py'),
+                             prof, str(_ui)], capture_output=True, text=True)
+        ck(f'{tag}: R138 单模式化脚本正常退出', _r.returncode==0, (_r.stdout+_r.stderr)[-200:])
+        _s = _ui.read_text(encoding='utf-8')
+        ck(f'{tag}: R138 块标记已清理 + meta 烤死 {prof}',
+           '<!-- R138:' not in _s and f'content="{prof}"' in _s)
+        ck(f'{tag}: R138 保留高级后台互访入口', '高级设置（OpenWrt 后台）' in _s)
+        _forbid = ('WDS 桥接链路','WDS 网桥','WDS/AP','WDS 角色','5G 4addr 回程') if prof=='ap' \
+                  else ('AP 接入点','双频统一 SSID','AP 固件','已关联终端 · 射频信号')
+        ck(f'{tag}: R138 产物零对方界面文案', not any(k in _s for k in _forbid),
+           [k for k in _forbid if k in _s])
+        ck(f'{tag}: R138 两时钟字段进 /etc/config/system',
+           "option clock_hourcycle 'h23'" in sysc and "option clock_timestyle '1'" in sysc)
+        # R139 · 四份视图单模式化与单位口径（模拟产物里直接回读）
+        _st = (tree/'usr/lib/lua/luci/view/admin_nwrt/status.htm').read_text(encoding='utf-8')
+        _ov = (tree/'usr/lib/lua/luci/view/admin_nwrt/overview.htm').read_text(encoding='utf-8')
+        _su = (tree/'usr/lib/lua/luci/view/admin_nwrt/setup.htm').read_text(encoding='utf-8')
+        _want = 'AP 接入点' if prof=='ap' else 'WDS 网桥'
+        ck(f'{tag}: R139 四视图品牌按 profile 单模式化',
+           '<%=nwname%> · UBNT' in _st and '<%=nwname%> · UBNT' in _ov
+           and f'aria-label="{_want} 界面导航"' in _su
+           and 'WDS/AP · UBNT' not in _su)
+        ck(f'{tag}: R139 速率/内存/端口单位口径一致',
+           '/dt/1000000' in (tree/'www/luci-static/ubnt/nwrt-traffic.js').read_text(encoding='utf-8')
+           and 'v=(n-o)/t/1000000' in (tree/'www/cgi-bin/nwrt-state').read_text(encoding='utf-8')
+           and 'string.format("%.1f MiB", n / 1024)' in _st
+           and '状态不可测' in (tree/'www/luci-static/ubnt/nwrt-port-status.js').read_text(encoding='utf-8'))
+        # R140 · 界面分家（AP 简 / WDS 繁）+ 互通 + 网口实际速率/<1G 红/已连接
+        _u = (tree/'www/index.html').read_text(encoding='utf-8')
+        ck(f'{tag}: R140 编译期裁块干净 + 两边界面复杂度分家',
+           '<!-- R140:' not in _u and '/* R140:' not in _u
+           and (('lc-sta-simple' in _u and 'lc-sta-body' not in _u
+                 and '③ 速率 · 双向协商 + 吞吐' not in _u) if prof=='ap'
+                else ('lc-sta-body' in _u and 'lc-sta-simple' not in _u
+                      and '③ 速率 · 双向协商 + 吞吐' in _u)))
+        ck(f'{tag}: R140 网口实际速率 + 低于 1G 标红 + 已连接',
+           '.port-rate.slow' in _u and "sp<1000?'slow':'ok'" in _u
+           and '<span class="tag t-ok">已连接</span>' in _u
+           and '状态不可测' in _u and '低于 1G 标红' in _u
+           and '.nw-rate-slow' in (tree/'usr/lib/lua/luci/view/admin_nwrt/overview.htm').read_text(encoding='utf-8')
+           and 'nw-port-slow' in (tree/'www/luci-static/ubnt/nwrt-port-status.js').read_text(encoding='utf-8'))
+        ck(f'{tag}: R140 与高级后台双向互通',
+           'class="adv" href="/cgi-bin/luci/"' in _u
+           and '🔧 在高级设置里改' in _u
+           and '运行界面 ↔ 高级后台双向互通' in _u
+           and '运行界面 ↔ 高级后台互通' in _st
+           and '↩ 返回运行界面' in _st)
+        # R141 · 三界面都要低于 1G 提示 + 已连接恒绿（红只给速率数值）
+        _ov141 = (tree/'usr/lib/lua/luci/view/admin_nwrt/overview.htm').read_text(encoding='utf-8')
+        _pj141 = (tree/'www/luci-static/ubnt/nwrt-port-status.js').read_text(encoding='utf-8')
+        _cs141 = (tree/'www/luci-static/ubnt/ubnt-dark.css').read_text(encoding='utf-8')
+        ck(f'{tag}: R141 三界面「低于 1G」提示齐 + 已连接恒绿',
+           all(k in _u for k in ('port-slow-alert','低于 1G 提示','已连接恒绿',
+                                 '<span class="tag t-ok">已连接</span>'))
+           and all(k in _ov141 for k in ('nw-slow-note','.nw-rate-slow','已连接恒绿','低于 1G 提示'))
+           and all(k in _pj141 for k in ('nw-port-slow-alert','nw-port-slow-note','已连接状态恒绿'))
+           and 'nw-port-slow-alert' in _cs141
+           and '.nw-port.slow{' not in _ov141)
+        ck(f'{tag}: R141 速率红与已连接绿分离',
+           "sp<1000?'slow':'ok'" in _u and "if(sp<1000) _slow.push" in _u
+           and '_pa.className=_slow.length?' in _u
+           and 'el.className=st.cls;' in _pj141
+           and 'class="nw-port-slow"' in _pj141
+           and 'local slow_txt = table.concat(slow_list' in _ov141)
+        ck(f'{tag}: R139 窄屏让位回归已修 + 幂等标记升级',
+           'R139-UI-PASS' in (tree/'www/luci-static/ubnt/ubnt-dark.css').read_text(encoding='utf-8')
+           and "NEWMARK='R139-UI-PASS'" in (tree/'usr/sbin/nwrt-theme-fix').read_text(encoding='utf-8'))
 
 # ── ⑤ 运行状态页精简 ─────────────────────────────────────────────
 st = (ROOT/'files/usr/lib/lua/luci/view/admin_nwrt/status.htm').read_text()
