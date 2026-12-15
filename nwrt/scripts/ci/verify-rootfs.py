@@ -62,6 +62,29 @@ t('www/luci-static/ubnt/ubnt-dark.css',
 no('www/luci-static/ubnt/ubnt-dark.css', 'keep_password', '老仓口令口径禁入 6.18 登录页')
 no('www/luci-static/ubnt/ubnt-dark.css', '192.168.1.1', '老仓兼容地址禁入 6.18 登录页')
 
+
+
+# R150 · 两模式 5.4 登录页 + 后台彩色图标 + 丝滑前端（src + image 双回读）
+t('www/luci-static/ubnt/ubnt-dark.css', 'R150-UBNT54-LOGIN', '两模式 5.4 登录皮')
+t('www/luci-static/ubnt/ubnt-dark.css', 'R150-UBNT-SMOOTH', '丝滑皮段')
+t('www/luci-static/ubnt/ubnt-dark.css', 'R149-UBNT54-ICONS', '两模式后台 5.4 彩色图标皮')
+t('www/luci-static/ubnt/fonts/argon.woff2', '', '两模式后台图标字体静态资源')
+t('www/luci-static/ubnt/ubnt-dark.css',
+  '--nw-login-mark:"%s"' % ('W' if P == 'wds' else 'A'), '%s 登录页品牌方块按 profile 烤死' % P)
+t('www/luci-static/ubnt/ubnt-dark.css',
+  '--nw-login-title:"%s"' % ('WDS 网桥' if P == 'wds' else 'AP 接入点'),
+  '%s 登录页本方标题' % P)
+t('www/index.html', '_nwInflight', '默认界面请求不堆积')
+t('www/index.html', '_nwHtmlCache', '默认界面渲染不重排')
+t('www/index.html', 'AbortController', '默认界面超时保护')
+t('www/luci-static/ubnt/nwrt-port-status.js', '_busy', '端口面板单次飞行')
+# R149 · 5.4 系统图彩色图标字形（src + image 双回读）
+t('www/luci-static/ubnt/ubnt-dark.css', 'R149-UBNT54-ICONS', '5.4 图标皮段')
+t('www/luci-static/ubnt/ubnt-dark.css', "font-family:'nw-icon'", '图标字体族')
+t('www/luci-static/ubnt/ubnt-dark.css', 'content:"\\e906"', '状态 dashboard 码位')
+t('www/luci-static/ubnt/ubnt-dark.css', 'content:"\\e915"', '退出/返回 app 蓝色立方体码位')
+t('www/luci-static/ubnt/ubnt-dark.css', 'content:"\\e90f"', '右箭头 angle-right 码位')
+t('www/luci-static/ubnt/fonts/argon.woff2', '', '5.4 图标字体静态资源（存在即通过）')
 # R148 · 5.4 系统图左栏 + AP 无线模式固化（src + image 双回读）
 t('www/luci-static/ubnt/ubnt-dark.css', 'R148-UBNT54-MENU', '5.4 系统图菜单皮段')
 t('www/luci-static/ubnt/ubnt-dark.css',

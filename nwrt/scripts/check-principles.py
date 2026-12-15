@@ -416,9 +416,47 @@ _r148_ok = ('## 9.22 🔴 R148' in _cl141
             and 'R148-UBNT54-MENU' in _cg143
             and 'R148' in _vr143
             and '9.21 🔴' in _cl141)
+
+_cs149 = _cs148 if False else (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
+_r149_ok = ('## 9.23 🔴 R149' in _cl141
+            and '5.4 图标字形移植（见 9.23）' in _cl141
+            and 'R149-UBNT54-ICONS' in _cs149
+            and "font-family:'nw-icon'" in _cs149
+            and "content:\"\\e906\"" in _cs149
+            and "content:\"\\e915\"" in _cs149
+                        and "content:\"\\e90f\"" in _cs149
+            and (R/"files/www/luci-static/ubnt/fonts/argon.woff2").is_file()
+            and 'R149-UBNT54-ICONS' in _tf146
+            and 'R149-UBNT54-ICONS' in _eg146
+            and 'R149' in _cg143
+            and 'R149' in _vr143
+            and '9.22 🔴' in _cl141)
+
+_cs150 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
+_ui150 = (R/"files/www/index.html").read_text(encoding="utf-8")
+_ps150 = (R/"files/www/luci-static/ubnt/nwrt-port-status.js").read_text(encoding="utf-8")
+_r150_ok = ('## 9.24 🔴 R150' in _cl141
+            and '5.4 登录页两模式（见 9.24）' in _cl141
+            and 'R150-UBNT54-LOGIN' in _cs150
+            and 'R150-UBNT-SMOOTH' in _cs150
+            and '--nw-login-mark' in _cs150
+            and 'contain:layout style' in _cs150
+            and '_nwInflight' in _ui150
+            and 'if(_nwInflight || document.hidden) return;' in _ui150
+            and '_nwInflight=false;' in _ui150
+            and '_nwHtmlCache' in _ui150
+            and 'AbortController' in _ui150
+            and 'requestAnimationFrame' in _ui150
+            and 'visibilitychange' in _ui150
+            and '_busy' in _ps150
+            and 'R150-UBNT54-LOGIN' in _tf146
+            and 'R150-UBNT54-LOGIN' in _eg146
+            and 'R150' in _cg143
+            and 'R150' in _vr143
+            and '9.23 🔴' in _cl141)
 ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
-   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and _r138_ok and _r139_ok and _r140_ok and _r141_ok and _r142_ok and _r143_ok and _r146_ok and _r147_ok and _r148_ok and f"R1 → R{_newest}" in _main,
+   and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and _r138_ok and _r139_ok and _r140_ok and _r141_ok and _r142_ok and _r143_ok and _r146_ok and _r147_ok and _r148_ok and _r149_ok and _r150_ok and f"R1 → R{_newest}" in _main,
    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
    + " pyc=" + str(len(_pyc)) + " lists=" + str([p.name for p in _lists]))
 bad = []

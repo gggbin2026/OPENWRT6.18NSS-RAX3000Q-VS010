@@ -120,11 +120,17 @@
     a.className='nw-backlink'; a.href='/'; a.textContent='← 返回运行界面';
     m.insertBefore(a,m.firstChild);
   }
+  /* R150 · 丝滑：单次飞行 + 超时 + rAF 合并绘制，与默认界面同口径；零新增定时器 */
+  var _busy=false;
   function boot(){
-    fetch('/cgi-bin/nwrt-state?light=1',{credentials:'same-origin',cache:'no-store'})
+    if(_busy) return; _busy=true;
+    var ac=window.AbortController?new AbortController():null, opt={credentials:'same-origin',cache:'no-store'};
+    if(ac){ opt.signal=ac.signal; setTimeout(function(){try{ac.abort()}catch(e){}},4000); }
+    fetch('/cgi-bin/nwrt-state?light=1',opt)
       .then(function(r){ if(!r.ok) throw 0; return r.text(); })
-      .then(function(t){ paint(parse(t)); })
-      .catch(function(){ /* 端点不可用：保持上游原样，不伪造 */ });
+      .then(function(t){ requestAnimationFrame(function(){ paint(parse(t)); }); })
+      .catch(function(){ /* 端点不可用：保持上游原样，不伪造 */ })
+      .then(function(){ _busy=false; });
   }
   function ready(){ backlink(); boot(); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',ready,{once:true});

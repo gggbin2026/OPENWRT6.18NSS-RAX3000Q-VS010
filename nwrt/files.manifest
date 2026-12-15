@@ -88,3 +88,5 @@ www/luci-static/ubnt/nwrt-24h.js
 # R144 · 5G 28dBm 显式下发 + 高级后台功率口径（零常驻）
 usr/sbin/nwrt-txpower
 www/luci-static/ubnt/nwrt-txpower.js
+# R149 · 5.4 系统图彩色图标字形（Argon 图标字体，4804 B，只借字形不搬模板）
+www/luci-static/ubnt/fonts/argon.woff2

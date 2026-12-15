@@ -1283,3 +1283,108 @@ body:not(.nw-ui) .nw-backlink:hover{background:#1c3559 !important;color:#eaf3ff 
   body:not(.nw-ui) #topmenu > li > a::before{width:1rem;height:1rem;font-size:.65rem}
   body:not(.nw-ui) #topmenu > li > a::after{display:none}}
 /* R148-UBNT54-MENU  ← 皮段标记：theme-fix / entry-guard / 护栏 / 门禁 / 产物回读防删 */
+
+/* ============== R149-UBNT54-ICONS · 5.4 系统图彩色图标字形移植 ==============
+ * 用户 2026-12-15 再贴 5.4 系统图点名「把这图标也借鉴移植过来，多好看啊」。
+ * 实读 5.4 老仓 vendor/argon-2.4.3：图标来自 `fonts/argon.woff2` 图标字体，
+ *   `@font-face{font-family:'argon'}` + `[class^="icon-"]::before{content:"\e9xx"}`，
+ *   码位表：dashboard \e906（四格方块=状态）/ system \e90a（齿轮=系统）/
+ *   services \e909（齿轮扳手=服务）/ Network \e908（交换机节点=网络）/
+ *   app \e915（蓝色立方体=退出与返回行，Argon 菜单默认图标）/ angle-right \e90f（箭头）。
+ *   Argon 原版 `.main .main-left .nav>li>a:first-child::before` 用 \e915 + --primary，
+ *   5.4 图是逐菜单不同码位 + 不同品牌色（蓝/橙/青/紫/蓝）。
+ * 6.18 落点：把 4804 B 字体作【静态资源】放进 /luci-static/ubnt/fonts/，
+ *   本段用 @font-face 自定义 'nw-icon'，按 #topmenu > li 顺序把码位打到 ::before，
+ *   颜色沿用 R148 已定义的 --nw-ic（蓝/橙/青/紫），箭头 ::after 用 \e90f，
+ *   返回链接与退出 ::before 用 \e915（蓝色立方体）。后写覆盖 R148 的「色块 + ▣ 占位」。
+ * 🔴 不借：Argon cascade.css 体系 / Lua header.htm 模板 / 5.4 具体文字
+ *   （WDS Z、UBNT STYLE、返回网桥状态页）/ 白色图标白底白勾 / 常驻进程；
+ *   只借【图标字形与码位 + 彩色映射】这一种静态资源。*.ut 零注入、零新增常驻。
+ * 皮段标记 R149-UBNT54-ICONS：theme-fix / entry-guard / 编译期 / 产物回读 /
+ *   门禁 ㉜ / 护栏 ⑱ 全线防删（清单 9.23）。
+ */
+@font-face{
+  font-family:'nw-icon';
+  src:url('../fonts/argon.woff2') format('woff2');
+  font-weight:normal;font-style:normal;font-display:block}
+/* 覆盖 R148 的色块占位：改为真正的 5.4 图标字形 */
+body:not(.nw-ui) #topmenu > li > a::before,
+body:not(.nw-ui) .nw-backlink::before{
+  font-family:'nw-icon' !important;
+  font-size:1.2rem !important;line-height:1 !important;font-weight:400 !important;
+  width:1.25rem;height:1.25rem;flex:none;border-radius:0 !important;
+  background:transparent !important;
+  color:var(--nw-ic,#2f7bff) !important;
+  display:inline-flex;align-items:center;justify-content:center;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+/* 逐菜单码位（顺序与 5.4 系统图一致：状态 / 系统 / 服务 / 网络 / … / 退出） */
+body:not(.nw-ui) #topmenu > li:nth-child(1) > a::before{content:"\e906"} /* 状态 · 四格方块 */
+body:not(.nw-ui) #topmenu > li:nth-child(2) > a::before{content:"\e90a"} /* 系统 · 齿轮 */
+body:not(.nw-ui) #topmenu > li:nth-child(3) > a::before{content:"\e909"} /* 服务 · 齿轮扳手 */
+body:not(.nw-ui) #topmenu > li:nth-child(4) > a::before{content:"\e908"} /* 网络 · 交换机节点 */
+body:not(.nw-ui) #topmenu > li:nth-child(5) > a::before{content:"\e90b"} /* 其余一级 · vpn */
+body:not(.nw-ui) #topmenu > li:nth-child(6) > a::before{content:"\e90c"} /* 其余一级 · storage */
+body:not(.nw-ui) #topmenu > li:nth-child(7) > a::before{content:"\e90d"} /* 其余一级 · statistics */
+/* 退出：立方体（特异性高于 nth-child，5.4 图同款） */
+body:not(.nw-ui) #topmenu > li:last-child > a::before{content:"\e915"} /* 退出 · 蓝色立方体（5.4 图同款） */
+/* 返回运行界面：蓝色立方体（与 5.4 图返回行同位） */
+body:not(.nw-ui) .nw-backlink{--nw-ic:#2f7bff}
+body:not(.nw-ui) .nw-backlink::before{content:"\e915"}
+/* 右侧箭头换成图标字体码位，颜色仍淡蓝灰 */
+body:not(.nw-ui) #topmenu > li > a::after{
+  content:"\e90f";font-family:'nw-icon' !important;
+  font-size:1.15rem;line-height:1;-webkit-font-smoothing:antialiased}
+/* 激活态：图标跟随淡蓝文字，不出现白色图标 */
+body:not(.nw-ui) #topmenu > li.active > a::before,
+body:not(.nw-ui) #topmenu > li > a.active::before,
+body:not(.nw-ui) #topmenu > li > a:hover::before{color:#eaf3ff !important}
+@media(max-width:600px){
+  body:not(.nw-ui) #topmenu > li > a::before,
+  body:not(.nw-ui) .nw-backlink::before{width:1.05rem;height:1.05rem;font-size:1.05rem !important}}
+/* R149-UBNT54-ICONS  ← 皮段标记：六道防删锚点（见 9.23） */
+
+/* ============== R150-UBNT54-LOGIN · 两模式都要 5.4 那种登录界面 ==============
+ * 用户 2026-12-15 贴 5.4 登录图点名「登录界面两个模式都要改成 5.4 那种登录界面；
+ * 两个模式后台都要这个图标」。R147 已恢复 5.4 骨架（390px 卡 / 42px 品牌块 /
+ * 43px 蓝按钮 / 橙框 / 420px 断点），本段收口三处：
+ *   ① 品牌方块按 profile 烤死字母（WDS=W / AP=A），编译期 inject-rootfs.sh
+ *      追加覆盖 SVG，两个模式都出现同一颗 UBNT 蓝方块图标；
+ *   ② R147 把 form 内 h1/label 一律压成 12.5px，5.4 的「登录设备管理」是 18px
+ *      标题 → 后写修回 18px，副行/标签保持 12.5px，层次即 5.4 同款；
+ *   ③ 登录卡与表单只做合成层友好的 contain，不碰任何 ucode 登录字段。
+ * 🔴 不借：老仓的版本标识 / 兼容地址 / 口令路径等具体文字口径，
+ *    白色组件、Lua sysauth.htm 模板、常驻进程；*.ut 一个字节不注入。
+ */
+:root{--nw-login-mark:"W"}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] h1{
+  font-size:18px !important;font-weight:600 !important;line-height:1.5 !important;
+  color:#e8eef7 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]::before{
+  font-size:18px !important;line-height:1.65 !important;letter-spacing:.3px}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]{
+  contain:layout style;scrollbar-gutter:stable;overflow-anchor:auto}
+/* R150-UBNT54-LOGIN  ← 皮段标记：编译期 / 产物回读 / 门禁 / 护栏 防删 */
+
+/* ============== R150-UBNT-SMOOTH · 点击与刷新丝滑（前端层） ==============
+ * 实读卡顿根因：index.html 的 load() 无 in-flight 去重 / 无 AbortController 超时 /
+ *   无 document.hidden 暂停，6s tick + 保存后 1.5s full + 扫描会并发堆到
+ *   /cgi-bin/nwrt-state（fork iw/thermal/cpufreq/DSA/NSS）；render() 每轮对
+ *   十余个容器无条件 innerHTML 重写，6s 一次强制重排，点击/输入时发涩。
+ * 借 nwrt-traffic.js 已有的 visibilitychange/pagehide 正面样板（R77/R139），
+ *   把同样的口径补到默认界面与端口面板；CSS 只做合成层友好，不加动画不闪。
+ * 零新增设备端常驻 / 零新增定时器 / 零新增轮询端点（仍复用 1s/4s/6s tick）。
+ */
+body:not(.nw-ui){text-rendering:auto;scrollbar-gutter:stable}
+body:not(.nw-ui) .cbi-section,
+body:not(.nw-ui) .nw-port-panel,
+body:not(.nw-ui) .nw-traffic-cell,
+body:not(.nw-ui) .card{contain:layout style}
+/* 长表离屏不参与布局/绘制，滚回来即显（不白屏、不跳行） */
+body:not(.nw-ui) .cbi-section-table,
+body:not(.nw-ui) .table[width="100%"]{
+  content-visibility:auto;contain-intrinsic-size:auto 320px}
+/* 过渡只给合成属性，禁止 transition:all 引发整页重排 */
+body:not(.nw-ui) a,body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn,
+body:not(.nw-ui) #topmenu > li > a{
+  transition:transform .12s ease,opacity .12s ease,background-color .12s ease !important}
+/* R150-UBNT-SMOOTH  ← 皮段标记：编译期 / 产物回读 / 门禁 / 护栏 防删 */

@@ -544,7 +544,11 @@ var _nwstub={style:{},classList:{toggle:function(){},add:function(){},remove:fun
 function $(id){return document.getElementById(id)||_nwstub}
 function esc(s){return String(s==null?'—':s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function set(id,v){var e=$(id); if(e) e.innerHTML=(v==null||v==='')?'—':esc(v)}
+/* R150 · 丝滑：KPI/状态文本只在变化时写，避免每 6s 无谓重排 */
+var _nwHtmlCache={};
+function sh(id,v){ if(_nwHtmlCache[id]===v)return; _nwHtmlCache[id]=v;
+  var e=$(id); if(e)e.innerHTML=v; }
+function set(id,v){ sh(id,(v==null||v==='')?'—':esc(v)) }
 function num(v){var n=parseFloat(v);return isNaN(n)?0:n}
 /* R138 · 与高级后台同口径：/proc/meminfo MemAvailable（MiB，不再错标 MB）*/
 function human(b){b=num(b);return b>1073741824?(b/1073741824).toFixed(2)+' GiB':(b/1048576).toFixed(1)+' MiB'}
@@ -805,13 +809,23 @@ function render(){
     window.__filled=1;
   }
 }
+/* R150 · 丝滑：同一时刻只飞一个 nwrt-state（6s tick / 保存后 full / 扫描不堆积），
+   AbortController 超时防挂起，页面隐藏不请求，rAF 合并渲染不抢点击帧；
+   set() 走 _nwHtmlCache 差异写。零新增定时器。 */
+var _nwInflight=false, _nwAbort=null, _nwRaf=0;
 async function load(full){
+  if(_nwInflight || document.hidden) return;
+  _nwInflight=true;
+  if(window.AbortController){ _nwAbort=new AbortController();
+    setTimeout(function(){ try{_nwAbort.abort()}catch(e){} }, full?8000:4000); }
   try{
-    var r=await fetch('/cgi-bin/nwrt-state'+(full?'':'?light=1'),{cache:'no-store'});
+    var opt={cache:'no-store'}; if(_nwAbort) opt.signal=_nwAbort.signal;
+    var r=await fetch('/cgi-bin/nwrt-state'+(full?'':'?light=1'),opt);
     var t=await r.text(); var o=parse(t);
     for(var k in o)D[k]=o[k];
-    render();
-  }catch(e){ /* 设备忙时静默，下一轮再试 */ }
+    if(!_nwRaf) _nwRaf=requestAnimationFrame(function(){_nwRaf=0;render()});
+  }catch(e){ /* 设备忙/超时静默，下一轮再试，不卡界面 */ }
+  finally{ _nwInflight=false; _nwAbort=null; }
 }
 function showTab(t){
   var tabs=document.querySelectorAll('.nav [data-tab]');
@@ -910,6 +924,7 @@ $('form').addEventListener('submit',async function(ev){
   }catch(e){m.className='msg err';m.textContent='请求失败：'+e}
 });
 function r97tick(){
+  if(document.hidden)return;
   var e=document.getElementById('r97-clock'); if(!e)return;
   var d=new Date(),p=function(x){return x<10?'0'+x:''+x};
   e.textContent=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+
@@ -917,6 +932,9 @@ function r97tick(){
 }
 r97tick(); setInterval(r97tick,1000);
 load(true); setInterval(function(){load(false)},6000);
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden) load(false);
+},false);
 </script>
 </body>
 </html>

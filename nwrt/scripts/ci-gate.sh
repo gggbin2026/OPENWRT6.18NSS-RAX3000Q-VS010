@@ -744,6 +744,15 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and '9.19 🔴 R146' in _cl143 and '9.20 🔴 R146' in _cl143
    and 'R147-UBNT-LOGIN' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
    and 'R148-UBNT54-MENU' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R149-UBNT54-ICONS' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R150-UBNT54-LOGIN' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R150-UBNT-SMOOTH' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and '_nwInflight' in rd('files/www/index.html')
+   and 'if(_nwInflight || document.hidden) return;' in rd('files/www/index.html')
+   and '_nwInflight=false;' in rd('files/www/index.html')
+   and '9.24 🔴 R150' in _cl143
+   and os.path.isfile('files/www/luci-static/ubnt/fonts/argon.woff2')
+   and '9.23 🔴 R149' in _cl143
    and '_r148_ok' in rd('scripts/check-principles.py')
    and '--nw-menu-title' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
    and 'nw-backlink' in rd('files/www/luci-static/ubnt/nwrt-port-status.js')

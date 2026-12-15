@@ -128,6 +128,46 @@ grep -q 'R148 AP 无线模式归一' openwrt/files/usr/sbin/nwrt-apply-mode \
   || { echo "::error::R148 AP 开机归一缺失（旧 overlay wds 会残留）"; exit 1; }
 echo "[rootfs] R148 PASS：$P 5.4 系统图左栏 + AP 无线模式=接入点AP（无 WDS 标志）"
 
+# ── R149 · 5.4 系统图彩色图标字形（静态资源 + 皮段）编译期断言 ──────────
+ICF=openwrt/files/www/luci-static/ubnt/fonts/argon.woff2
+[ -s "$ICF" ] || { echo "::error::R149 图标字体 argon.woff2 未进 rootfs"; exit 1; }
+[ "$(wc -c < "$ICF")" -ge 4000 ] || { echo "::error::R149 图标字体体积异常（非 5.4 同款字形）"; exit 1; }
+grep -q 'R149-UBNT54-ICONS' "$LCSS" || { echo "::error::R149 图标皮段没进 rootfs"; exit 1; }
+for _c in e906 e90a e909 e908 e915 e90f; do
+  grep -q "content:\"\\\\$_c\"" "$LCSS" || { echo "::error::R149 缺 5.4 图标码位 $_c"; exit 1; }
+done
+echo "[rootfs] R149 PASS：5.4 系统图图标字形（4804 B）+ 6 个唯一码位（e915 复用两处）+ 彩色映射齐"
+
+# ── R150 · 两模式 5.4 登录页品牌方块 + 双模式彩色图标 + 丝滑前端 ──────────
+case "$P" in wds) LM='W'; LMT='WDS 网桥' ;; *) LM='A'; LMT='AP 接入点' ;; esac
+cat >> "$LCSS" <<EOF150
+/* R150 · 登录页品牌方块按 profile 烤死（5.4 那种 UBNT 蓝方块，两模式各显本方字母） */
+:root{--nw-login-mark:"$LM"}
+body:not(.nw-ui):has(input[name="luci_password"])::before{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='42'%3E%3Crect width='42' height='42' rx='11' fill='%232f7bff'/%3E%3Ctext x='21' y='28' font-size='19' font-weight='700' text-anchor='middle' fill='%23eaf3ff'%3E$LM%3C/text%3E%3C/svg%3E") !important}
+EOF150
+grep -q -- "--nw-login-mark:\"$LM\"" "$LCSS" \
+  || { echo "::error::R150 $P 登录页品牌方块没烤进 ubnt-dark.css"; exit 1; }
+grep -q 'R150-UBNT54-LOGIN' "$LCSS" || { echo "::error::R150 两模式 5.4 登录皮没进 rootfs"; exit 1; }
+grep -q 'R150-UBNT-SMOOTH' "$LCSS" || { echo "::error::R150 丝滑皮没进 rootfs"; exit 1; }
+# 两个模式后台都要 5.4 彩色图标：R149 皮段 + 字体在三视图共用，按 P 复核
+grep -q 'R149-UBNT54-ICONS' "$LCSS" \
+  || { echo "::error::R150 $P 后台缺 5.4 彩色图标皮段"; exit 1; }
+[ -s openwrt/files/www/luci-static/ubnt/fonts/argon.woff2 ] \
+  || { echo "::error::R150 $P 后台缺 5.4 图标字体"; exit 1; }
+# 丝滑前端字面锚点（编译期即拦，避免刷完才发现点击发涩）
+grep -q '_nwInflight' openwrt/files/www/index.html \
+  || { echo "::error::R150 默认界面缺 in-flight 去重"; exit 1; }
+grep -q '_nwHtmlCache' openwrt/files/www/index.html \
+  || { echo "::error::R150 默认界面缺 HTML 缓存渲染"; exit 1; }
+grep -q 'AbortController' openwrt/files/www/index.html \
+  || { echo "::error::R150 默认界面缺请求超时"; exit 1; }
+grep -q '_busy' openwrt/files/www/luci-static/ubnt/nwrt-port-status.js \
+  || { echo "::error::R150 端口面板缺单次飞行"; exit 1; }
+echo "[rootfs] R150 PASS：$P 5.4 登录页（方块 $LM）+ 左栏彩色图标 + 丝滑前端齐"
+
+
+
 # ── R147 · 高级后台登录页 UBNT 化（5.4 骨架度量 6.18 化）─────────────────
 #   R69 删掉的「登录页专属段」在 ubnt-dark.css 末尾恢复；这里按 $P 把
 #   --nw-login-title / --nw-login-badge 烤死进 squashfs，AP 与 WDS 各自只显本方名。
