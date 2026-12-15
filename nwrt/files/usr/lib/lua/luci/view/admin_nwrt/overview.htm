@@ -98,10 +98,14 @@
   local rf = {
     { "5G 信道", uc.ch5g or "auto" },
     { "5G 频宽", uc.htmode or "HE160" },
-    { "发射功率", (uc.txpower or "28") .. " dBm" },
+    -- R151 · 出厂配置 / iw 实测双值，CN regdb 钳制时不再只剩 23 一个数
+    { "发射功率", (uc.txpower or "28") .. " dBm（出厂） / " ..
+        (e(g("r1_tx_iw")) ~= "" and e(g("r1_tx_iw")) or "—") .. " dBm（iw 实测）" },
     { "出厂 SSID", ssid },
     { "射频 phy", g("phy", "—") },
     { "国家码", "CN · 自动信道" },
+    { "EIRP 口径", "min(BDF CTL, CN 法规, 配置值)；以 iw 实测为准" },
+    { "2.4G 功率", (uc.txpower or "28") .. " dBm（AP 双频 / WDS 出厂 2.4G 恒关）" },
   }
   -- R104-hotfix5 · 默认密码安全提示：与 CGI 同源实时判定，改完密码即消失
   -- 保守口径：只有明确返回 0 才关闭提示；判不出来 / 脚本缺失 / 报错一律提示，绝不漏

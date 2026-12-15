@@ -747,6 +747,10 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and 'R149-UBNT54-ICONS' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
    and 'R150-UBNT54-LOGIN' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
    and 'R150-UBNT-SMOOTH' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R151-UBNT-RESPONSIVE-FIX' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'R151' in rd('files/www/luci-static/ubnt/nwrt-txpower.js')
+   and 'nwrt-txpower.js' in rd('files/etc/init.d/luci-fix')
+   and '9.25 🔴 R151' in _cl143
    and '_nwInflight' in rd('files/www/index.html')
    and 'if(_nwInflight || document.hidden) return;' in rd('files/www/index.html')
    and '_nwInflight=false;' in rd('files/www/index.html')

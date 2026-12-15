@@ -435,10 +435,15 @@ _r149_ok = ('## 9.23 🔴 R149' in _cl141
 _cs150 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
 _ui150 = (R/"files/www/index.html").read_text(encoding="utf-8")
 _ps150 = (R/"files/www/luci-static/ubnt/nwrt-port-status.js").read_text(encoding="utf-8")
+_lf151 = (R/"files/etc/init.d/luci-fix").read_text(encoding="utf-8")
+_tx151 = (R/"files/www/luci-static/ubnt/nwrt-txpower.js").read_text(encoding="utf-8")
 _r150_ok = ('## 9.24 🔴 R150' in _cl141
             and '5.4 登录页两模式（见 9.24）' in _cl141
             and 'R150-UBNT54-LOGIN' in _cs150
             and 'R150-UBNT-SMOOTH' in _cs150
+            and 'R151-UBNT-RESPONSIVE-FIX' in _cs150
+            and 'nwrt-txpower.js' in _lf151
+            and 'R151' in _tx151
             and '--nw-login-mark' in _cs150
             and 'contain:layout style' in _cs150
             and '_nwInflight' in _ui150

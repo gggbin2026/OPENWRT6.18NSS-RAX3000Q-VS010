@@ -67,6 +67,12 @@ no('www/luci-static/ubnt/ubnt-dark.css', '192.168.1.1', '老仓兼容地址禁�
 # R150 · 两模式 5.4 登录页 + 后台彩色图标 + 丝滑前端（src + image 双回读）
 t('www/luci-static/ubnt/ubnt-dark.css', 'R150-UBNT54-LOGIN', '两模式 5.4 登录皮')
 t('www/luci-static/ubnt/ubnt-dark.css', 'R150-UBNT-SMOOTH', '丝滑皮段')
+t('www/luci-static/ubnt/ubnt-dark.css', 'R151-UBNT-RESPONSIVE-FIX', 'R151 自适应与零白控件皮段')
+t('www/luci-static/ubnt/nwrt-txpower.js', 'R151', 'R151 中文兜底/白色/5G双值 JS')
+t('etc/init.d/luci-fix', 'nwrt-txpower.js', 'R151 功率与中文 JS 注入点')
+t('etc/init.d/luci-fix', "luci.@core[0].lang", 'R151 中文双写')
+t('www/cgi-bin/nwrt-state', 'r1_tx_iw', 'R151 iw 实测功率真值')
+t('usr/lib/lua/luci/view/admin_nwrt/overview.htm', 'iw 实测', 'R151 功率双值卡')
 t('www/luci-static/ubnt/ubnt-dark.css', 'R149-UBNT54-ICONS', '两模式后台 5.4 彩色图标皮')
 t('www/luci-static/ubnt/fonts/argon.woff2', '', '两模式后台图标字体静态资源')
 t('www/luci-static/ubnt/ubnt-dark.css',

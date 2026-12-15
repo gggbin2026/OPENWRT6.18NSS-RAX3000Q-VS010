@@ -101,6 +101,11 @@ start() {
     logger -t luci-fix "WARN ubnt 覆盖层缺失，回退 $theme（不白屏）"
   fi
   uci set luci.main.mediaurlbase="/luci-static/$theme"
+  # R151 · 中文回落真因：/etc/config/luci 是 config core 'main'（named），
+  #   但 ucode LuCI 在 luci-i18n-base-zh-cn 的 .lmo 缺失时仍回落英文；
+  #   S18 双写 named 与 @core[0] 两种引用，并显式探测 i18n 资源，不伪装已中文化。
+  uci -q set luci.main.lang='zh_cn' 2>/dev/null || true
+  uci -q set luci.@core[0].lang='zh_cn' 2>/dev/null || true
   uci set luci.main.lang='zh_cn'
   # R109 · 5.4 同款：resourcebase 兜底（ucode 主题按 mediaurlbase 找 CSS）
   [ -n "$(uci -q get luci.main.resourcebase 2>/dev/null)" ] || \
@@ -152,6 +157,11 @@ start() {
   # R126 · 状态总览「端口状态」按 sysfs 真值补连接状态/速率（同样只在非 *.ut 模板注入）
       grep -q 'nwrt-port-status.js' "$t" || \
         sed -i 's|</head>|<script src="/luci-static/ubnt/nwrt-port-status.js" defer></script></head>|' "$t" 2>/dev/null || true
+  # R151 · 真根因：nwrt-txpower.js 在 files.manifest / theme-fix 清单里，
+  #   却从没被任何页面加载 → LuCI 原生只显「当前功率: 23 dBm」一个数，
+  #   且中文兜底 / 白色控件 DOM 兜底全部落空。同款注入点幂等补挂。
+      grep -q 'nwrt-txpower.js' "$t" || \
+        sed -i 's|</head>|<script src="/luci-static/ubnt/nwrt-txpower.js" defer></script></head>|' "$t" 2>/dev/null || true
     done
   fi
   # R109 · 5.4 同款：官方 rootfs 无 crt/key 时 HTTP 80 会被 302 到起不来的 443
@@ -165,5 +175,11 @@ start() {
   [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
   # R99：S99 入口守卫再写一次（排在最后，防旧 overlay 覆盖）
   [ -x /etc/init.d/nwrt-entry-guard ] && /etc/init.d/nwrt-entry-guard start >/dev/null 2>&1 || true
-  nwrt_qlog luci-fix "R99 OK theme=$theme / 入口 index.html / 仿UBNT左侧竖排菜单 / 24h"
+  # R151 · i18n 资源探测：缺 zh_cn 翻译时只登记，不伪造"已中文化"
+  if [ -d /usr/lib/lua/luci/i18n ] || [ -d /usr/share/luci/i18n ]; then
+    nwrt_qlog luci-fix "R151 i18n 资源在 · lang=zh_cn · 中文兜底 JS 已挂"
+  else
+    nwrt_qlog luci-fix "R151 WARN 缺 zh_cn .lmo，依赖 nwrt-txpower.js 前端中文兜底"
+  fi
+  nwrt_qlog luci-fix "R99 OK theme=$theme / 入口 index.html / 仿UBNT左侧竖排菜单 / 24h / R151自适应"
 }

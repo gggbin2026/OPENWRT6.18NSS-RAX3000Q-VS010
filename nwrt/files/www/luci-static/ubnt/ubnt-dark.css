@@ -1388,3 +1388,86 @@ body:not(.nw-ui) a,body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn,
 body:not(.nw-ui) #topmenu > li > a{
   transition:transform .12s ease,opacity .12s ease,background-color .12s ease !important}
 /* R150-UBNT-SMOOTH  ← 皮段标记：编译期 / 产物回读 / 门禁 / 护栏 防删 */
+
+
+/* ============== R151-UBNT-RESPONSIVE-FIX  ← 皮段标记：六道防删锚点（见 9.25） ==============
+ * 实机 4 张截图的 5 个真根因，全部只改"看得见的层"：
+ *  ① 横向裁切：R146 用 width:calc(100% - var(--nw-side)) + margin-left 双占位，
+ *     与 fixed 左栏的 padding/border/滚动条宽度不重合 → 内容比可用区宽一截，
+ *     右边 System/Hostname/Model 等值全被裁；中间露出白色滚动条条。
+ *  ② 不自适应：满屏 flex 链只写 body:not(.nw-ui)，自研 index.html 是另一套
+ *     216px + max-width:1240px，两套断点各走各的 → 窄屏必溢出。
+ *  ③ 白色控件：ucode 的 .cbi-value-field input / .cbi-dropdown 内层 /
+ *     checkbox / ::placeholder 没被 R136 后写命中，白底浅字看不见。
+ *  ④ 左栏旷：品牌块 4 行大字撑高，窄屏剩余内容被推到下方。
+ *  ⑤ 5G 只有 23 dBm：iw 实测被 CN regdb 钳制，界面只显一个数。
+ * 🔴 零 #fff；不改 *.ut、不写 UCI、不增常驻/定时器/轮询端点。
+ */
+/* ① 取消双占位，改 flex 自然分配：主区只占自己那一份 */
+body:not(.nw-ui) #maincontent,
+body:not(.nw-ui) #maincontent.container{
+  flex:1 1 auto !important;min-width:0 !important;width:auto !important;
+  max-width:100% !important;margin-left:0 !important;margin-right:0 !important;
+  overflow-x:hidden !important}
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,
+body:not(.nw-ui) #maincontent > .container,body:not(.nw-ui) .cbi-map{
+  min-width:0 !important;max-width:100% !important;width:auto !important}
+html,body:not(.nw-ui),body:not(.nw-ui) *{box-sizing:border-box !important}
+body:not(.nw-ui) #maincontent *,body:not(.nw-ui) .cbi-section *{
+  min-width:0 !important;overflow-wrap:anywhere !important;word-break:normal !important}
+/* 长表横向自滚，绝不撑破页面（不再出现右侧被裁的 System/Hostname 值） */
+body:not(.nw-ui) .cbi-section-table,body:not(.nw-ui) .table[width="100%"],
+body:not(.nw-ui) table{display:block !important;max-width:100% !important;
+  overflow-x:auto !important;content-visibility:visible !important}
+body:not(.nw-ui) .cbi-value,body:not(.nw-ui) .cbi-value-field{
+  min-width:0 !important;flex-wrap:wrap !important}
+body:not(.nw-ui) .cbi-value > label,body:not(.nw-ui) .cbi-value-title{
+  min-width:0 !important;max-width:100% !important;line-height:1.6 !important}
+/* ③ 白色控件全套染 UBNT 深蓝（零 #fff） */
+body:not(.nw-ui) input,body:not(.nw-ui) select,body:not(.nw-ui) textarea,
+body:not(.nw-ui) .cbi-input-text,body:not(.nw-ui) .cbi-input-select,
+body:not(.nw-ui) .cbi-input-password,body:not(.nw-ui) .cbi-dynlist,
+body:not(.nw-ui) .cbi-dropdown,body:not(.nw-ui) .cbi-dropdown > ul,
+body:not(.nw-ui) .cbi-dropdown > ul > li,body:not(.nw-ui) .cbi-value-field input{
+  background:#132033 !important;background-color:#132033 !important;
+  color:#e8eef7 !important;border:1px solid #2b4a70 !important}
+body:not(.nw-ui) .cbi-input-text,body:not(.nw-ui) .cbi-input-select,
+body:not(.nw-ui) .cbi-value-field input{border:1px solid #2b4a70 !important}
+body:not(.nw-ui) input::placeholder,body:not(.nw-ui) textarea::placeholder{
+  color:#8fa3bd !important;opacity:1 !important}
+body:not(.nw-ui) select option{background:#132033 !important;color:#e8eef7 !important}
+body:not(.nw-ui) input[type="checkbox"],body:not(.nw-ui) input[type="radio"],
+body:not(.nw-ui) .cbi-input-checkbox,body:not(.nw-ui) .cbi-input-radio{
+  appearance:none !important;-webkit-appearance:none !important;
+  width:16px !important;height:16px !important;min-width:16px !important;
+  background:#132033 !important;border:1px solid #2f7bff !important;
+  border-radius:4px !important;vertical-align:middle !important}
+body:not(.nw-ui) input[type="radio"],body:not(.nw-ui) .cbi-input-radio{border-radius:50% !important}
+body:not(.nw-ui) input[type="checkbox"]:checked,body:not(.nw-ui) .cbi-input-checkbox:checked{
+  background:#2f7bff !important;box-shadow:inset 0 0 0 3px #132033,inset 0 0 0 12px #eaf3ff33}
+body:not(.nw-ui) input[type="radio"]:checked{background:#2f7bff !important;
+  box-shadow:inset 0 0 0 4px #132033,inset 0 0 0 12px #cfe3ff}
+body:not(.nw-ui) .cbi-dropdown > .open,body:not(.nw-ui) .cbi-dropdown > .close,
+body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn,body:not(.nw-ui) .cbi-button-add{
+  background:#1c3559 !important;color:#cfe0f5 !important;border:1px solid #2f7bff !important}
+/* 白色滚动条条 → UBNT 深蓝 */
+body:not(.nw-ui){scrollbar-color:#2f7bff #0b1422;scrollbar-width:thin}
+body:not(.nw-ui) ::-webkit-scrollbar{width:9px;height:9px;background:#0b1422}
+body:not(.nw-ui) ::-webkit-scrollbar-thumb{background:#2f7bff;border-radius:6px}
+body:not(.nw-ui) ::-webkit-scrollbar-track{background:#0b1422}
+/* ④ 品牌块不撑 4 行大字；左栏窄屏更紧凑 */
+body:not(.nw-ui) .brand,body:not(.nw-ui) .navbar-brand,
+body:not(.nw-ui) #topmenu > li > a{overflow-wrap:anywhere !important;line-height:1.45 !important}
+body:not(.nw-ui) .brand{font-size:1rem !important;white-space:normal !important}
+/* 登录卡窄屏不裁（图 67 右半截被切） */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]{
+  width:min(390px,calc(100vw - 32px)) !important;max-width:calc(100vw - 32px) !important;
+  margin:0 auto !important;overflow-x:hidden !important}
+/* 四档断点：所有容器随视口收，不靠固定 px 硬算 */
+@media(max-width:1152px){body:not(.nw-ui) #maincontent{padding:1rem !important}}
+@media(max-width:900px){body:not(.nw-ui) #maincontent{padding:.75rem !important}
+  body:not(.nw-ui) .cbi-value{flex-direction:column !important;align-items:stretch !important}}
+@media(max-width:600px){body:not(.nw-ui) #maincontent{padding:.5rem !important}
+  body:not(.nw-ui) .cbi-section-table,body:not(.nw-ui) table{font-size:.8rem !important}}
+@media(max-width:420px){body:not(.nw-ui) #maincontent{padding:.4rem !important}}
+/* R151-UBNT-RESPONSIVE-FIX  ← 皮段标记：编译期/产物回读/门禁/护栏 防删 */

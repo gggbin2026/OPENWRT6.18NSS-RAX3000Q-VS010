@@ -294,6 +294,14 @@ o r1_ssid     "$(g wireless.default_radio1.ssid)"
 o r1_mode     "$(g wireless.default_radio1.mode)"
 o r1_wds      "$(g wireless.default_radio1.wds)"
 o txpower_eff "$(rd /etc/nwrt/txpower-state)"
+# R151 · iw 实测功率（CN regdb / BDF CTL 钳制后的真值），与出厂配置值并列，不伪装
+r1_iw=''
+for _v in /sys/class/net/phy1* /sys/class/ieee80211/phy1; do
+  [ -e "$_v" ] || continue
+  _iw=$(iw dev "${_v##*/}" info 2>/dev/null | sed -n 's/^[[:space:]]*txpower[[:space:]]*\([0-9.]*\).*/\1/p' | head -n 1)
+  [ -n "$_iw" ] && { r1_iw=$_iw; break; }
+done
+o r1_tx_iw "$r1_iw"
 o r1_enc      "$(g wireless.default_radio1.encryption)"
 
 # user.cfg 出厂值：整份内建读出，零 fork，供「常用设置」表单回填
