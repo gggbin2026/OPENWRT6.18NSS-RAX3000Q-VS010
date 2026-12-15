@@ -91,6 +91,19 @@ else
   printf '%s\n' "$ROLE" > /etc/nwrt/role.applied 2>/dev/null || true
   printf '%s\n' "$ROLE" > /tmp/nwrt-role 2>/dev/null || true
 fi
+# 🔴 R152 · role↔IP 一致性兜底（稳态也要生效）：
+#   上面只在「PREV != ROLE」那一瞬间纠正，但界面切角色与保存常分两次调用，
+#   或旧 overlay 把 role.applied 写成了当前 role 而覆盖文件仍是对方自动值，
+#   else 分支不纠正 → 切到 client 仍停在 .241（用户实机现象）。
+#   这里补一条恒等检查：覆盖文件若恰等于「另一个 role 的自动值」就归位；
+#   任何自定义地址（非 .241/.242）一律保留，口径与 r29 注释完全一致。
+case "$ROLE" in client) OTHERIP=172.10.10.241 ;; *) OTHERIP=172.10.10.242 ;; esac
+if [ "$CUR" = "$OTHERIP" ]; then
+  mkdir -p /etc/nwrt 2>/dev/null || true
+  printf '%s\n' "$AUTOIP" > /etc/nwrt/ipaddr 2>/dev/null || true
+  CUR="$AUTOIP"
+  echo "[ok] R152 role=$ROLE 但管理 IP 仍是对方自动值 $OTHERIP → 归位 $AUTOIP（自定义值不受影响）"
+fi
 /usr/sbin/nwrt-apply-mode boot 2>/dev/null || true
 
 # ② 射频参数：只改既有 wifi-device / wifi-iface
@@ -227,6 +240,15 @@ uci -q set network.lan.ipv6='0' 2>/dev/null || true
 uci -q set network.br_lan.stp="$STP" 2>/dev/null || true
 uci -q commit network 2>/dev/null || true
 /etc/init.d/network reload >/dev/null 2>&1 || true
+# R152 · reload 对已 up 的 br-lan 偶发不刷新地址，显式对齐一次（不重启、不重建桥）
+if [ "$LANP" != dhcp ] && [ -d /sys/class/net/br-lan ]; then
+  RUNTIME=$(ip -4 addr show dev br-lan 2>/dev/null | sed -n 's/^[[:space:]]*inet \([0-9.]*\).*/\1/p' | head -n 1)
+  if [ -n "$RUNTIME" ] && [ "$RUNTIME" != "$IP" ]; then
+    ip addr flush dev br-lan scope global 2>/dev/null || true
+    ip addr add "$IP"/22 dev br-lan 2>/dev/null || true
+    echo "[ok] R152 br-lan 运行时地址对齐 $RUNTIME → $IP（不重启网络服务）"
+  fi
+fi
 # R63：内核侧也硬关，避免 netifd 未按 UCI 生效时出现转发慢 / 成环告警
 printf '0\n' > /sys/class/net/br-lan/bridge/stp_state 2>/dev/null || true
 echo "[ok] 管理 IP=$IP 掩码=$MASK role=$ROLE（自动值 $AUTOIP；用户自定义值永不被改回）"

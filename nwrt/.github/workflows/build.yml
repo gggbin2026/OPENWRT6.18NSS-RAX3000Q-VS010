@@ -304,6 +304,36 @@ jobs:
           echo "::error::R104 feeds 三次都失败且本仓无可用离线快照（看上面 [diag] 定位缺哪个包）"
           exit 1
 
+
+      # ── R152 · 拉取 AP-WDS-ZTJM 主题 feed（适合自己内核的主题与界面）─────────
+      #   用户专门建了主题仓，定调「以后编译拉取该地址中适合内核的主题及界面到固件里」。
+      #   6.18/25.12 SDK 出 .apk、5.4/24.10 SDK 出 .ipk，同一份 Makefile 两代通用；
+      #   主题包 DEFAULT:=y，make defconfig 自动选，无需 menuconfig 手勾。
+      #   🔴 完全容错：主题仓网络异常只 ::warning:: 继续编译（固件自带 UBNT 皮兜底），
+      #      绝不因主题问题让固件编译报错；也不改 nwrt/feeds.conf.default 对照记录。
+      - name: Theme feed (AP-WDS-ZTJM)
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -uo pipefail
+          cd openwrt
+          if grep -q '^src-git ztjm ' feeds.conf.default; then
+            echo "[theme] feeds.conf.default 已含 ztjm"
+          elif printf '%s\n' 'src-git ztjm https://github.com/gggbin2026/AP-WDS-ZTJM.git' >> feeds.conf.default; then
+            echo "[theme] 已追加 ztjm feed 行"
+          else
+            echo "::warning::R152 无法追加 ztjm feed 行，跳过主题拉取（不拦编译）"; exit 0
+          fi
+          if ./scripts/feeds update ztjm 2>&1 | tail -20; then
+            if ./scripts/feeds install -a -p ztjm 2>&1 | tail -20; then
+              echo "[theme] PASS：AP-WDS-ZTJM 主题已进编译树（DEFAULT:=y，defconfig 自动选）"
+            else
+              echo "::warning::R152 ztjm feeds install 未成功，跳过（不拦编译）"
+            fi
+          else
+            echo "::warning::R152 ztjm feeds update 未成功（主题仓不可达），用固件自带 UBNT 皮继续（不拦编译）"
+          fi
+          exit 0
+
       # 上游第 5 步：cat 片段 → make defconfig → 动态校验（零硬编码 MUST）
       - name: Assemble .config
         if: steps.gate.outputs.go == 'true'

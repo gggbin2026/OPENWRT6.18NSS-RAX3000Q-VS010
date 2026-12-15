@@ -442,6 +442,9 @@ _r150_ok = ('## 9.24 🔴 R150' in _cl141
             and 'R150-UBNT54-LOGIN' in _cs150
             and 'R150-UBNT-SMOOTH' in _cs150
             and 'R151-UBNT-RESPONSIVE-FIX' in _cs150
+            and 'R152-UBNT-LOGIN-FIELD' in _cs150
+            and 'nwSyncRoleIp' in _ui150
+            and 'AP-WDS-ZTJM' in (R.parent/'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md').read_text(encoding='utf-8')
             and 'nwrt-txpower.js' in _lf151
             and 'R151' in _tx151
             and '--nw-login-mark' in _cs150

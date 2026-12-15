@@ -158,6 +158,20 @@ function action_save()
     --    开机脚本 bridge-netfix / nwrt-apply-config 只读取、绝不删改这两个文件。
     local ip_form   = http.formvalue("ip")
     local mask_form = http.formvalue("mask")
+    -- 🔴 R152 · 真根因：R29 注释声称「前端会联动 .242」，但前端从未实现；
+    --    用户切 client 后表单仍提交 .241，sync_override 又把它写成覆盖文件，
+    --    apply-config 稳态（PREV==ROLE）走 else 分支不再纠正 → 永远 .241。
+    --    这里在后端做同样口径的兜底：仅当「role 变了」且提交的 ip 仍是
+    --    上一个 role 的自动值时归一；用户自定义 IP（非 .241/.242）一律保留。
+    local prev_role_f = io.open("/etc/nwrt/role.applied","r")
+    local prev_role = prev_role_f and (prev_role_f:read("*l") or "") or ""
+    if prev_role_f then prev_role_f:close() end
+    local new_role = cfg.role or "master"
+    if prev_role ~= "" and prev_role ~= new_role and ip_form ~= nil and ip_form ~= "" then
+        local other_auto = (prev_role == "client") and "172.10.10.242" or "172.10.10.241"
+        local auto_ip    = (new_role == "client") and "172.10.10.242" or "172.10.10.241"
+        if ip_form == other_auto then ip_form = auto_ip; cfg.ip = auto_ip end
+    end
     local function sync_override(path, v)
         if v ~= nil and v ~= "" then
             local o = io.open(path,"w")

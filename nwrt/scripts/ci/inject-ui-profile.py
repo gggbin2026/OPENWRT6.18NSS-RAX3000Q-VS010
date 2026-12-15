@@ -91,9 +91,10 @@ COMMON = [
     ("set('r1-mode',D.radio_mode_label||'接入点AP');",
      "set('r1-mode',D.radio_mode_label||'接入点AP');",
      "set('r1-mode',D.radio_mode_label||'—');"),
-    ("    tip.textContent='已自动切为 WDS 客户端并跟随主端信道 '+ch+'；请填对端密码再点保存';",
+    # R152 · 扫码切角色时同步联动 .242；AP 值不含「WDS 客户端」字面（AP_FORBID）
+    ("    tip.textContent='已自动切为 WDS 客户端并跟随主端信道 '+ch+'，管理 IP 已联动 172.10.10.242；请填对端密码再点保存';",
      "    tip.textContent='已跟随主端信道 '+ch+'；请填对端密码再点保存';",
-     "    tip.textContent='已自动切为 WDS 客户端并跟随主端信道 '+ch+'；请填对端密码再点保存';"),
+     "    tip.textContent='已自动切为 WDS 客户端并跟随主端信道 '+ch+'，管理 IP 已联动 172.10.10.242；请填对端密码再点保存';"),
     # R138 · 连可见注释也单模式化，编译期 shell 断言不会被历史叙述误伤
     ("  // ── R111 · RF LINK / WDS 链路卡（复用现有 4s tick，零新增定时器）──",
      "  // ── R111 · 射频 / 终端链路卡（复用现有 4s tick，零新增定时器）──",

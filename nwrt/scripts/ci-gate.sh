@@ -102,6 +102,7 @@ finally:
 # ── ⑧ 运行时红线（决定「不卡顿 / 不死机 / 配置在」）─────────────────
 def rd(p): return (ROOT/p).read_text(errors='ignore') if (ROOT/p).exists() else ''
 _cl143 = (ROOT.parent/'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md').read_text(errors='ignore')
+_cl152 = (ROOT.parent/'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md').read_text(errors='ignore')
 frag=rd('config/wds-ap.fragment'); seed=rd('config/common.seed')
 seed618=rd('config/flyfish-6.18-nss.seed')
 ck('⑧ NSS 12.2-156 + LOW 红线（防长跑 OOM 杀 hostapd）',
@@ -751,6 +752,10 @@ ck('㉜ R137 AP 出厂静态 .241/22 + R138 界面根治 + R139 全界面梳理 
    and 'R151' in rd('files/www/luci-static/ubnt/nwrt-txpower.js')
    and 'nwrt-txpower.js' in rd('files/etc/init.d/luci-fix')
    and '9.25 🔴 R151' in _cl143
+   and 'R152-UBNT-LOGIN-FIELD' in rd('files/www/luci-static/ubnt/ubnt-dark.css')
+   and 'nwSyncRoleIp' in rd('files/www/index.html')
+   and '9.26 🔴 R152' in _cl143
+   and 'AP-WDS-ZTJM' in _cl152
    and '_nwInflight' in rd('files/www/index.html')
    and 'if(_nwInflight || document.hidden) return;' in rd('files/www/index.html')
    and '_nwInflight=false;' in rd('files/www/index.html')

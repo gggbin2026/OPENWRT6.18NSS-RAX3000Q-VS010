@@ -1471,3 +1471,47 @@ body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]{
   body:not(.nw-ui) .cbi-section-table,body:not(.nw-ui) table{font-size:.8rem !important}}
 @media(max-width:420px){body:not(.nw-ui) #maincontent{padding:.4rem !important}}
 /* R151-UBNT-RESPONSIVE-FIX  ← 皮段标记：编译期/产物回读/门禁/护栏 防删 */
+
+
+/* ============== R152-UBNT-LOGIN-FIELD  ← 皮段标记：六道防删锚点（见 9.26） ==============
+ * 用户实机：「登录界面那个输入处太短了」（Username 右侧只剩一小截框，root 挤在里面）。
+ * 真根因（与主题仓 docs/满屏自适应不缩放-原则与清单.md 第二节实读结论一致）：
+ *   R147 给 `form input` 写了 width:100%;height:42px 但【没有 !important】，
+ *   6.18 ucode sysauth.ut 的原生两列 .cbi-value（label 右对齐 + input 固定窄宽）
+ *   特异性/加载顺序压过它 → 输入框被挤成短截。R151 的 body:not(.nw-ui) 通用
+ *   深色控件段虽带 !important，却不覆盖登录页两列布局本身。
+ * 处置：只在本皮段末尾后写，把登录作用域内的 .cbi-value 改列布局、
+ *   label 左上对齐、字段区与 input 一律 !important 铺满；零 #fff，*.ut 零注入。
+ */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value{
+  display:flex !important;flex-direction:column !important;align-items:stretch !important;
+  flex-wrap:nowrap !important;gap:6px !important;width:100% !important;
+  min-width:0 !important;max-width:100% !important;background:transparent !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value > *,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-field,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-title{
+  width:100% !important;min-width:0 !important;max-width:100% !important;
+  flex:1 1 auto !important;text-align:left !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input:not([type="submit"]):not([type="checkbox"]):not([type="radio"]),
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] select,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-input-text,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-input-password,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-input-select{
+  width:100% !important;min-width:0 !important;max-width:100% !important;
+  height:42px !important;box-sizing:border-box !important;
+  flex:1 1 auto !important;display:block !important;
+  padding:0 13px !important;background:#0b1422 !important;color:#e8eef7 !important;
+  border:1px solid #2c4262 !important;border-radius:9px !important;
+  font-size:14px !important;line-height:1.6 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] label,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-title{
+  color:#cfe0f5 !important;font-size:13px !important;font-weight:600 !important;
+  line-height:1.6 !important;text-align:left !important}
+/* 登录卡略放宽，给两行字段更舒展的横向空间（仍是 5.4 度量族，不缩放） */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]{
+  width:min(420px,calc(100vw - 32px)) !important;max-width:calc(100vw - 32px) !important;
+  padding:26px 26px 22px !important}
+@media(max-width:420px){
+  body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"]{
+    padding:22px 18px 18px !important}}
+/* R152-UBNT-LOGIN-FIELD  ← 皮段标记：编译期 / 产物回读 / 门禁 / 护栏 防删 */

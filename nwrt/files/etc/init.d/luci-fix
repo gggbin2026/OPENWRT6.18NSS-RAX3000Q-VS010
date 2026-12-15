@@ -100,6 +100,16 @@ start() {
     done
     logger -t luci-fix "WARN ubnt 覆盖层缺失，回退 $theme（不白屏）"
   fi
+  # ── R152 · 主题 feed 优先（完全容错，主题仓不可达时不拦开机）─────────────
+  #   用户专门建 AP-WDS-ZTJM 主题仓，编译期由 feeds 拉进固件；其 uci-defaults
+  #   首启设 mediaurlbase=/luci-static/ztjm，但 S18 这段随后会按 ubnt 覆盖层设回。
+  #   若编译产物里确有 ztjm/cascade.css 就优先用它（主题仓侧已同步 R152 登录段）；
+  #   没有就维持本仓 ubnt 皮，零报错、零新增常驻、零 UCI 之外的写入。
+  if [ -s /www/luci-static/ztjm/cascade.css ]; then
+    theme=ztjm
+    uci -q set luci.themes.ZTJM="/luci-static/ztjm" 2>/dev/null || true
+    nwrt_qlog luci-fix "R152 检测到 AP-WDS-ZTJM 主题，mediaurlbase 优先 /luci-static/ztjm"
+  fi
   uci set luci.main.mediaurlbase="/luci-static/$theme"
   # R151 · 中文回落真因：/etc/config/luci 是 config core 'main'（named），
   #   但 ucode LuCI 在 luci-i18n-base-zh-cn 的 .lmo 缺失时仍回落英文；
