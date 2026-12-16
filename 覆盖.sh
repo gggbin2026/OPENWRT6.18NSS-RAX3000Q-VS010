@@ -1,14 +1,9 @@
 #!/bin/sh
-# 最小改动覆盖：只更新 4 个编译代码文件，绝不删 board/UBOOT/vendor/files*/docs
-set -eu
-REPO="${1:-.}"; H=$(dirname "$0")
-[ -d "$REPO/nwrt" ] || { echo "✗ $REPO 下没找到 nwrt/，请在固件仓根目录执行"; exit 1; }
-cp "$H/.github/workflows/build.yml"             "$REPO/.github/workflows/build.yml"
-cp "$H/nwrt/scripts/ci/assemble-config.sh"      "$REPO/nwrt/scripts/ci/"
-cp "$H/nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh" "$REPO/nwrt/scripts/ci/"
-cp "$H/nwrt/config/gen-config.sh"               "$REPO/nwrt/config/"
-mkdir -p "$REPO/nwrt/files/etc"
-cp "$H/nwrt/files/etc/ztjm-release"             "$REPO/nwrt/files/etc/" 2>/dev/null || true
-chmod +x "$REPO/nwrt/scripts/ci/"*.sh
-echo "✅ 已更新 4 个编译代码文件；板级/UBOOT/vendor/files*/docs 未动"
-echo "下一步： bash $REPO/nwrt/scripts/ci-gate.sh   然后  git add -A && commit && push"
+# 用法: sh 覆盖.sh <固件仓根目录>
+D="${1:-.}"; S="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$D/nwrt/vendor/ztjm-theme" "$D/nwrt/scripts/ci"
+cp -r "$S/nwrt/vendor/ztjm-theme/." "$D/nwrt/vendor/ztjm-theme/"
+cp "$S/nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh" "$D/nwrt/scripts/ci/"
+[ -f "$S/nwrt/scripts/ci/ztjm-fetch-by-kernel.sh" ] && cp "$S/nwrt/scripts/ci/ztjm-fetch-by-kernel.sh" "$D/nwrt/scripts/ci/"
+chmod +x "$D/nwrt/scripts/ci/"*.sh
+echo "✅ 已覆盖。主题资源自带在 nwrt/vendor/ztjm-theme/ (编译期零联网)"
