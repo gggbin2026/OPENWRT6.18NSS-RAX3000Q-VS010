@@ -1,0 +1,8 @@
+# 插到两份 .github/workflows/build.yml：Feeds 之后、Assemble .config 之前
+# 编译期按内核拉取 AP-WDS-ZTJM 主题直落 luci-static/ztjm；失败只 warning，不拦编译
+      - name: Pull AP-WDS-ZTJM theme (kernel-matched · live)
+        continue-on-error: true
+        run: |
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-theme-sync.sh" \
+             "$GITHUB_WORKSPACE/openwrt" "${{ env.KERNEL_VER || '6.18' }}" \
+             "https://github.com/gggbin2026/AP-WDS-ZTJM.git"

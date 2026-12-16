@@ -138,6 +138,7 @@ jobs:
 
       - name: Assemble .config
         run: |
+<<<<<<< HEAD
           ASSEM="$GITHUB_WORKSPACE/nwrt/scripts/ci/assemble-config.sh"
           if [ ! -f "$ASSEM" ]; then
             echo "::error::缺 assemble-config.sh（适配层），无法组装 .config"
@@ -176,6 +177,36 @@ jobs:
             find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
             exit 1
           fi
+=======
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/assemble-config.sh" \
+            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" \
+            --image "${{ matrix.image }}" 2>&1 | tail -60
+
+      - name: 编译
+        run: |
+          make defconfig 2>&1 | tail -30
+          make -j$(nproc) V=s 2>&1 | tail -400
+
+      - name: 定位产物并改名（factory=UBOOT / sysupgrade=SYS）
+        id: art
+        run: |
+          set -e
+          IMG="${{ matrix.image }}"
+          DEV="${{ matrix.device }}"
+          PRO="${{ matrix.profile }}"
+          ROOT="$(cd .. && pwd)"
+          case "$IMG" in
+            factory)    PAT='*-factory.bin';     PRE='UBOOT' ;;
+            sysupgrade) PAT='*-sysupgrade.bin';  PRE='SYS' ;;
+            *)          PAT='*-factory.bin';     PRE='FW' ;;
+          esac
+          F=$(find bin/targets -type f -name "$PAT" 2>/dev/null | sort | head -5)
+          if [ -z "$F" ]; then
+            echo "::error::未找到 $IMG 产物（$PAT）"
+            find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
+            exit 1
+          fi
+>>>>>>> 2f66117c8ec8e0aa55d4ae4645c46ab19a3dd942
           TAG="VS010-6.18-R161-${DEV}-${PRO}-${IMG}"
           mkdir -p "$ROOT/out"
           i=0
