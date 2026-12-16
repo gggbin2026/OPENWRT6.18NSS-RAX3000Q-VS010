@@ -32,6 +32,8 @@ fi
                echo '# CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cmcc_rax3000q is not set' ;;
     rax3000q)  echo 'CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cmcc_rax3000q=y'
                echo '# CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cucc_vs010 is not set' ;;
+    mr3000d-ci) echo 'CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci=y'
+               echo '# CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cucc_vs010 is not set' ;;
     *) echo "::error::未知机型 $D"; exit 1 ;;
   esac
 } >> "$OUT"
@@ -114,6 +116,7 @@ if [ "$BASE" = "flyfish-6.18-nss" ]; then
   case "$D" in
     vs010)     DEV=cucc_vs010 ;;
     rax3000q)  DEV=cmcc_rax3000q ;;
+    mr3000d-ci) DEV=cmcc_mr3000d-ci ;;
     *) echo "::error::未知机型 $D"; exit 1 ;;
   esac
   echo "CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_${DEV}=y" >> "$OUT"
