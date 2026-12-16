@@ -73,7 +73,7 @@ jobs:
           exit 0
 
       # ========== R158 主题：从主题仓按内核拉取（取代 R152 feeds 方式）==========
-      - name: 拉取主题仓界面（按内核 · R158）
+      - name: 拉取主题仓界面（按内核 · R159）
         if: always()
         shell: bash
         run: |
@@ -82,6 +82,9 @@ jobs:
           echo "[ztjm] kernel=$KV profile=${{ inputs.profile }}"
           export ZTJM_REPO="${{ inputs.theme_repo }}"
           export ZTJM_BRANCH="${{ inputs.theme_branch }}"
+          # R159: 供同步脚本写 /etc/ztjm-release 内核+大小标识
+          export OPENWRT_DIR="${GITHUB_WORKSPACE}/openwrt"
+          export ZTJM_FIRMWARE_VARIANT="VS010-6.18-${KV}"
           [ -n "$ZTJM_REPO" ]     || unset ZTJM_REPO
           [ -n "$ZTJM_BRANCH" ]   || unset ZTJM_BRANCH
           if [ -x ../nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh ]; then
