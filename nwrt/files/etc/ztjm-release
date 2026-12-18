@@ -1,0 +1,7 @@
+# 此文件由 nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh 在编译期覆盖写入真实值。
+# 仓内保留仅为占位；刷机后本文件内容形如：
+# ZTJM_KERNEL=6.18
+# ZTJM_LINUX_FULL=6.18.64
+# ZTJM_THEME_RES=resources-6.18
+# ZTJM_PKG_FMT=apk
+# ZTJM_THEME_SIZE_KB=60

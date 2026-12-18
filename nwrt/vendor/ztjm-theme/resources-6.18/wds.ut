@@ -1,0 +1,132 @@
+<link rel="stylesheet" href="/luci-static/ztjm/cascade.css">
+{# nwrt / ztjm - WDS 页面 (LuCI 6.18 / ucode) #}
+{%+ include("themes/ztjm/header.ut", { title: "WDS", mode: ztjm.mode }) %}
+
+<script>
+/* 角色切换：主 <-> 客，提交后刷新 */
+(function(){
+  var Q=document.querySelector.bind(document);
+  function ready(fn){ document.addEventListener('DOMContentLoaded', fn); }
+  ready(function(){
+    document.querySelectorAll('[data-role]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var r=b.getAttribute('data-role');
+        if(!confirm(r==='main' ? '切换为 WDS 主 AP？将重载无线。' : '切换为 WDS 客户端？将重载无线。')) return;
+        b.disabled=true;
+        fetch('/cgi-bin/nwrt-mode',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({mode:r})}).then(function(x){return x.json();})
+          .then(function(){ location.reload(); })
+          .catch(function(){ alert('切换失败'); b.disabled=false; });
+      });
+    });
+  });
+})();
+</script>
+
+<div class="ztjm-page" data-ztjm-mode="wds" data-ztjm-title="WDS 网桥控制台">
+
+  <!-- 顶部 KPI：桥接模式 / 两端 IP / 网桥两端距离 -->
+  <div class="ztjm-kpi">
+    <div class="kpi"><span class="k">桥接模式</span><b>WDS 桥接</b><i>{{ ztjm.role_text }}</i></div>
+    <div class="kpi"><span class="k">本端 IP</span><b>{{ ztjm.local_ip }}</b></div>
+    <div class="kpi"><span class="k">对端 IP</span><b>{{ ztjm.peer_ip }}</b></div>
+    <div class="kpi"><span class="k">网桥两端距离</span><b>{{ ztjm.distance }}</b><i>方位 {{ ztjm.azimuth }}</i></div>
+  </div>
+
+  <!-- 主/客切换胶囊 -->
+  <div class="ztjm-seg">
+    <button class="{{ ztjm.mode=='main'?'on':'' }}" data-role="main">主</button>
+    <button class="{{ ztjm.mode=='client'?'on':'' }}" data-role="client">客</button>
+    <span class="hint">当前：{{ ztjm.mode_text }}</span>
+  </div>
+
+  <!-- 本端 / 对端卡 -->
+  <div class="ztjm-pair">
+    <div class="card">
+      <h4>本端</h4>
+      <div class="row"><span>主机名</span><b>{{ ztjm.local_host }}</b></div>
+      <div class="row"><span>型号</span><b>{{ ztjm.local_model }}</b></div>
+      <div class="row"><span>IP / MAC</span><b>{{ ztjm.local_ip }} · {{ ztjm.local_mac }}</b></div>
+      <div class="row"><span>速率</span><b>{{ ztjm.local_rate }}</b>
+        <em class="ql {{ ztjm.ql_class }}">链路质量 {{ ztjm.ql }}</em></div>
+      <div class="row"><span>运行时长</span><b>{{ ztjm.local_uptime }}</b></div>
+    </div>
+    <div class="card">
+      <h4>对端</h4>
+      <div class="row"><span>主机名</span><b>{{ ztjm.peer_host }}</b></div>
+      <div class="row"><span>型号</span><b>{{ ztjm.peer_model }}</b></div>
+      <div class="row"><span>IP / MAC</span><b>{{ ztjm.peer_ip }} · {{ ztjm.peer_mac }}</b></div>
+      <div class="row"><span>连接速率</span><b>{{ ztjm.peer_rate }}</b></div>
+      <div class="row"><span>已连接</span><b>{{ ztjm.peer_uptime }}</b></div>
+      <div class="row sig"><span>信号</span>
+        <i class="dot {{ ztjm.sig_class }}"></i><b>{{ ztjm.signal }} dBm</b>
+        <em>SNR {{ ztjm.snr }} dB</em></div>
+    </div>
+  </div>
+
+  <!-- 桥接状态：只留四格（去重后两端卡没有的） -->
+  <div class="ztjm-grid4">
+    <div class="cell"><span>状态</span><b>{{ ztjm.state }}</b></div>
+    <div class="cell"><span>频段 / 信道</span><b>{{ ztjm.band }} / {{ ztjm.chan }}</b></div>
+    <div class="cell"><span>带宽</span><b>{{ ztjm.bw }}</b></div>
+    <div class="cell"><span>菲涅尔余隙</span><b>{{ ztjm.fresnel }}</b></div>
+  </div>
+
+  <!-- 链路地理信息 -->
+  <div class="ztjm-geo">
+    <h4>链路地理信息</h4>
+    <div class="g">
+      <div><span>本端坐标</span><b>{{ ztjm.local_ll }}</b></div>
+      <div><span>对端坐标</span><b>{{ ztjm.peer_ll }}</b></div>
+      <div><span>本端高度</span><b>{{ ztjm.local_alt }}</b></div>
+      <div><span>对端高度</span><b>{{ ztjm.peer_alt }}</b></div>
+      <div><span>网桥两端距离</span><b>{{ ztjm.distance }}</b></div>
+      <div><span>方位角</span><b>{{ ztjm.azimuth }}</b></div>
+      <div><span>高差</span><b>{{ ztjm.delta_h }}</b></div>
+      <div><span>菲涅尔半径</span><b>{{ ztjm.fresnel_r }}</b></div>
+      <div><span>俯仰角</span><b>{{ ztjm.pitch }}</b></div>
+    </div>
+    <p class="note">无 GPS 时显示“未获取”；余隙 &lt; 0.6 视为遮挡风险。</p>
+  </div>
+
+  <!-- Ping：目标 IP 可改 + 手动启停 + 可滚动 -->
+  <div class="ztjm-ping">
+    <h4>Ping 对端</h4>
+    <div class="bar">
+      <label>目标 IP</label>
+      <input id="pingIp" type="text" value="{{ ztjm.ping_target }}" placeholder="对端 IP">
+      <button id="pingStart">▶ 开始</button>
+      <button id="pingStop">■ 停止</button>
+      <button id="pingClear">清空</button>
+    </div>
+    <div class="log" id="pingLog">
+      <table>
+        <thead><tr><th>时间</th><th>IP</th><th>延迟</th><th>结果</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 射频 + 网口：按物理数量渲染 -->
+  <div class="ztjm-hw">
+    <h4>射频 <em>{{ ztjm.radio_note }}</em></h4>
+    <div class="radios">
+      {% for r in ztjm.radios: %}
+      <div class="radio"><b>{{ r.ifname }}</b><span>{{ r.band }}</span><i>{{ r.channel }}</i></div>
+      {% endfor %}
+    </div>
+    <h4>网口 <em>按物理数量</em></h4>
+    <div class="ports cols-{{ ztjm.port_n }}">
+      {% for p in ztjm.ports: %}
+      <div class="port">
+        <b>{{ p.n }}</b>
+        <span class="sp {{ p.sp_class }}">{{ p.speed }}</span>
+        <i class="lk {{ p.link_class }}">{{ p.link }}</i>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+{%+ include("themes/ztjm/footer.ut") %}
