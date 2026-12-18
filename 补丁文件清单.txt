@@ -1,28 +1,15 @@
-# R170 补丁：相对线上 R169 的差异
+# VS010-6.18 R171 补丁：相对线上 d614bed(R170) 的差异
 
-## 覆盖修改 (12)
+## 覆盖修改 (6)
 .github/workflows/build.yml
 CHECKSUMS.sha256
 ci-gate.sh
 nwrt/.github/workflows/build.yml
-nwrt/VERSION
-nwrt/files.manifest
-nwrt/files/etc/config/uhttpd
-nwrt/files/etc/init.d/luci-fix
 nwrt/scripts/ci-gate.sh
-nwrt/scripts/ci/inject-rootfs.sh
 nwrt/scripts/ci/verify-rootfs.py
-nwrt/scripts/ci/verify-runtime-contract.sh
 
-## 新增 (8)
-nwrt/files/www/luci-static/ztjm/css/cascade.css
-nwrt/files/www/luci-static/ztjm/js/ztjm.js
-nwrt/files/www/ztjm.html
-nwrt/files/www/ztjm/admin.htm
-nwrt/files/www/ztjm/ap.htm
-nwrt/files/www/ztjm/wds.htm
-nwrt/scripts/ci/ztjm-entry.sh
-nwrt/scripts/ci/ztjm-fetch-apk.sh
+## 新增 (0)
+（无）
 
 ## 删除 (0)
 （无）

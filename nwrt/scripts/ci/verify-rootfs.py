@@ -196,7 +196,7 @@ else:
 for c in ('cascade.css','ubnt-dark.css','r96-dark.css','login.css','main.css','nwrt-traffic.js'):
     f('www/luci-static/ubnt/'+c)
 t('etc/config/uhttpd', "'ztjm.html'", 'IP 根入口 R170 直达 ZTJM 主题界面')
-t('etc/config/luci', '/luci-static/ubnt')
+t('etc/config/luci', '/luci-static/ztjm', 'R171 默认主题 ZTJM（R69 起已非 ubnt）')
 f('usr/lib/lua/luci/controller/admin/nwrt.lua')
 f('usr/lib/lua/luci/view/admin_nwrt/setup.htm', '本模式设置页')
 t('usr/lib/lua/luci/view/admin_nwrt/setup.htm', f'data-profile="{P}"')

@@ -101,10 +101,32 @@ ck('⑪ luci-fix 不再写回 index.html',"index_page='index.html'" not in lf)
 ck('⑪ 主题下拉注册 ZTJM','luci.themes.ZTJM' in lf and 'grep -q "luci.themes.ZTJM"' in ir)
 ck('⑪ 原主题资源完整保留（不删 ubnt）',(REPO/'nwrt/files/www/index.html').is_file() and (REPO/'nwrt/files/www/luci-static/ubnt/cascade.css').is_file())
 ck('⑪ 原主题全部硬断言仍在',all(k in ir for k in ('R148 左栏品牌','R149 图标皮段','R150 默认界面缺 in-flight','R141 缺默认界面')) and 'R103-UBNT' in vr)
-ck('⑪ build.yml 三个 R170 step',all(k in y for k in ('拉取主题仓安装包并落地（R170','生成 ZTJM 根入口（R170）','核验主题/界面/实时数据/配置（R170）')))
+ck('⑪ build.yml 三个 R170 step',all(k in y for k in ('拉取主题仓安装包并落地（R170','生成 ZTJM 根入口（R170）','核验主题/界面/实时数据/配置（R170')))
 ck('⑪ apk 脚本按三包取最新Release',all(k in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh') for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role','releases')))
 ck('⑪ apk 脚本不写 mediaurlbase/不装standalone','不装 30_luci-theme-ap-wds-ztjm' in (REPO/'nwrt/scripts/ci/ztjm-fetch-apk.sh').read_text())
 ck('⑪ 契约脚本查入口链','index_page=' in rd('nwrt/scripts/ci/verify-runtime-contract.sh'))
+# ⑫ R171 · #35 根因（fromJSON 空输入）+ 下一层失败预防 + 保留5仍在
+import re as _re
+_gen=[x for x in d['jobs']['matrix']['steps'] if x.get('name')=='生成矩阵']
+_gr=_gen[0].get('run','') if _gen else ''
+ck('⑫ R171 生成矩阵用 os.environ[GITHUB_OUTPUT]',"os.environ['GITHUB_OUTPUT']" in _gr)
+ck('⑫ R171 不再写 \"$GITHUB_OUTPUT\"','open("$GITHUB_OUTPUT"' not in _gr)
+_bad=[]
+for _m in _re.finditer(r"<<'([A-Za-z0-9_]+)'",_gr):
+    _tag=_m.group(1); _seg=_gr[_m.end():]
+    _e=_re.search(r'^'+_re.escape(_tag)+r'\s*$',_seg,_re.M)
+    _body=_seg[:_e.start()] if _e else ''
+    _bad+=_re.findall(r'\$[A-Za-z_][A-Za-z0-9_]*',_body)
+ck('⑫ R171 quoted heredoc 内无 shell 变量',not _bad,_bad[:3])
+_ctr=[x for x in d['jobs']['build']['steps'] if '核验主题/界面/实时数据/配置' in str(x.get('name'))]
+ck('⑫ R171 契约 step 带 NWRT_PROFILE',bool(_ctr) and 'NWRT_PROFILE' in str(_ctr[0].get('env',{})),str(_ctr[0].get('env')) if _ctr else '缺step')
+ck('⑫ R171 产物命名对齐','VS010-6.18-R171-' in y)
+ck('⑫ 保留5·编译时清理 step 在','编译时只留5条编译条目' in str(d['jobs']['matrix']['steps']))
+ck('⑫ 保留5·keep-five job 在','keep-five' in d['jobs'] and "needs.build.result == 'success'" in str(d['jobs']['keep-five'].get('if','')))
+ck('⑫ 保留5·keep-five.sh 在且可跑',ex('nwrt/scripts/ci/keep-five.sh') and subprocess.run(['sh','-n',str(REPO/'nwrt/scripts/ci/keep-five.sh')],capture_output=True).returncode==0)
+ck('⑫ 保留5·产物 head -5','head -5' in y)
+ck('⑫ R171 verify-rootfs 主题断言对齐 ztjm',"t('etc/config/luci', '/luci-static/ztjm'" in rd('nwrt/scripts/ci/verify-rootfs.py'))
+ck('⑫ R171 verify-rootfs 不再硬要 ubnt','t(\'etc/config/luci\', \'/luci-static/ubnt\')' not in rd('nwrt/scripts/ci/verify-rootfs.py'))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY
