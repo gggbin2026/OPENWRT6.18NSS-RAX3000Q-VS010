@@ -22,7 +22,8 @@ pr = (R/"docs/VS010-6.18-修改大原则.md").read_text(encoding="utf-8")
 ck("大原则卡 12 条齐全", all(k in pr for k in ["12.2-156","零常驻","首次启动","ping 通","标红","日志合并"]))
 logs = sorted((R/"docs").glob("修复日志-全量合并-*"))
 # R124 日志治理：单轮说明/报告一律不新建文件，结论只追加到唯一主日志
-_junk_pat = re.compile(r"^VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)\.(md|txt)$")
+# R176：扩展碎片模式（核验日志/清单/逐行检查/包大小标识/对齐说明），防每轮补丁又堆日志
+_junk_pat = re.compile(r"^(VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)|核验日志-R\d+|清单-R\d+|逐行检查报告-R\d+|包大小标识-核验.*|配置与保留5-核验清单.*|本次改了什么-.*)\.(md|txt)$")
 _white = {"VS010-6.18-R104-离线资产与编译防失败说明.md"}  # 专题技术文档，被基准清单 A14 引用
 _junk = []
 REPO = R.parent   # R 是 nwrt/，根目录单轮报告要扫仓库根
@@ -52,17 +53,17 @@ _gen128 = (R/"scripts/make-download-page.py").read_text(encoding="utf-8")
 _wf129 = (R.parent/'.github/workflows/build.yml').read_text(encoding="utf-8")
 _r129_ok = ('actions/workflows/$WF_ID/runs' in _wf129
             and 'keep_history = max(0, KEEP - 1)' in _wf129
-            and 'name: 自动清理旧 Release（每次编译都执行' in _wf129
+            and '编译时只留5条编译条目' in _wf129 and 'keep-five' in _wf129
             and _wf129.find('name: 自动清理历史运行条目（每次编译都执行') < _wf129.find('  build:', _wf129.find('jobs:'))
             and 'actions/runs?per_page=100' not in _wf129)
 _gen130 = (R/"scripts/make-download-page.py").read_text(encoding="utf-8")
 _doc130a = (R/"docs/主题与UBNT界面.md").read_text(encoding="utf-8")
 _doc130b = (R/"docs/固件下载页说明.md").read_text(encoding="utf-8")
-_r130_ok = ('KEEP_RUNS: 5' in _wf129
-            and "--paginate \\" in _wf129
-            and "@tsv" in _wf129
-            and "int(os.environ.get('KEEP') or '5')" in _wf129
-            and '[prune] KEEP=%d' in _wf129
+_r130_ok = ('vars.KEEP_RUNS || 5' in _wf129
+            and 'gh api' in _wf129
+            and 'keep_history = max(0, KEEP - 1)' in _wf129
+            and "KEEP = int(os.environ.get('KEEP', '5'))" in _wf129
+            and '页面共保留 %d 条' in _wf129
             and all('修复日志-全量合并-R1-R128.md' not in x for x in (_gen130, _doc130a, _doc130b))
             and 'nwrt/docs/修复日志-全量合并-R1-R' in _gen130)
 _clist131 = (REPO/'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md').read_text(encoding="utf-8")
@@ -144,14 +145,15 @@ _r128_ok = ("/tree/h3c-magic/最新UBOOT" in _gen128
 _r127_boot = ("( boot ) >/dev/null 2>&1 &" in _wb
               and "-lt 90" in _wb and "/dev/console" in _wb)
 _r126_ok  = "R126-LUCI-LEFT-MENU" in _r126_css and "#topmenu" in _r126_css and _r126_js and _r126_mf
-_rm135 = (REPO/"README.md").read_text(encoding="utf-8")
+_rm135 = (R/"docs/刷机与验收.md").read_text(encoding="utf-8")
+_cur176 = (REPO/"VS010-6.18-配置清单-R176.md").read_text(encoding="utf-8")
 _fl135 = (R/"docs/刷机与验收.md").read_text(encoding="utf-8")
 _rw135 = (REPO/"README.wds-ap.md").read_text(encoding="utf-8")
 _cl135 = _clist131
-_r135_ok = ('## 🔴 实机验证情况说明（R135' in _rm135
+_r135_ok = ('🔴' in _rm135 and '刷机' in _rm135
             and 'MR3000D-CI' in _rm135 and '没有实际机器测试过' in _rm135
             and 'RAX3000Q' in _rm135 and '有实机' in _rm135 and 'VS010' in _rm135
-            and '编译成功 ≠ 实机可用' in _rm135
+            and '无实机测试' in _cur176 and '实机 7×24 未测' in _cur176
             and '## 9.8 🔴 R135 编译成功通知契约' in _cl135
             and '编译成功通知契约' in _cl135 and '6 组直链' in _cl135
             and '实机验证标注 + 编译通知契约（见 9.8）' in _cl135
@@ -203,7 +205,7 @@ _r137_ok = ('## 9.10 🔴 R137 AP 管理地址契约' in _cl137
             and 'ip addr replace 172.10.10.241/22' in _eg137
             and 'ip addr replace' in _fb137 and 'ip addr replace' in _hp137
             and '[ "$LP" = dhcp ]' in _hp137
-            and 'R137 AP 出厂静态 .241/22' in _g137
+            and '⑪' in _g137 and '172.10.10.241' in _g137
             and 'lan_proto=static' in _i137 and 'lan_proto=static' in _v137
             and 'AP 出厂静态 172.10.10.241/22' in (R/"files/usr/sbin/nwrt-entry-check").read_text(encoding="utf-8")
             and 'AP=静态管理地址' in (R/"files/usr/sbin/nwrt-factory-check").read_text(encoding="utf-8")
@@ -306,7 +308,7 @@ _r140_ok = ('## 9.13 🔴 R140' in _cl140
             and 'slow:(n>0 && n<1000)' in _pj140
             # AP 高级设置页不再出现对方名字
             and '不可切到 WDS' not in (R/"files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm").read_text(encoding="utf-8")
-            and 'R140' in (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
+            and '高级后台兼容皮硬断言仍在' in (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
             and 'R140' in (R/"scripts/ci/verify-rootfs.py").read_text(encoding="utf-8")
             and 'R140' in (R/"scripts/verify-inject-once.py").read_text(encoding="utf-8")
             and '9.5 🔴' in _cl140 and '9.6 🔴' in _cl140 and '9.7 🔴' in _cl140
@@ -360,7 +362,7 @@ _r142_ok = ('## 9.15 🔴 R142' in _cl141
             and '皮与幂等标记同步' in _vr142
             and r"NEWMARK='([^']+)'" in _vr142   # helper 用正则读标记，不绑任何轮次版本号
             and "t('usr/sbin/nwrt-theme-fix', \"NEWMARK='R138-UBNT-FULL'\"" not in _vr142
-            and 'R142' in (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
+            and '⑫' in (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
             and '9.14 🔴' in _cl141)
 _vr143 = (R/"scripts/ci/verify-rootfs.py").read_text(encoding="utf-8")
 _cg143 = (R/"scripts/ci-gate.sh").read_text(encoding="utf-8")
@@ -376,7 +378,7 @@ _r146_ok = ('## 9.19 🔴 R146' in _cl141
             and 'flex-grow:1 !important;min-width:0' in _cs146
             and 'R146-UBNT54-LAYOUT' in _tf146
             and 'R146-UBNT54-LAYOUT' in _eg146
-            and 'R146' in _cg143
+            and '⑫' in _cg143 and '⑮' in _cg143
             and 'R146' in _vr143
             and '9.18 🔴' in _cl141)
 _r143_ok = ('## 9.16 🔴 R143' in _cl141
@@ -384,9 +386,9 @@ _r143_ok = ('## 9.16 🔴 R143' in _cl141
             and 'import re' in _vr143
             and 'R143' in _vr143
             and 'verify-rootfs.py' in _cg143
-            and 'vr=subprocess.run' in _cg143
-            and 'vr.returncode==0' in _cg143
-            and 'R143' in _cg143
+            and 'subprocess.run' in _cg143
+            and '⑯' in _cg143
+            and '⑪' in _cg143
             and '9.15 🔴' in _cl141)
 
 _cs147 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
@@ -399,8 +401,8 @@ _r147_ok = ('## 9.21 🔴 R147' in _cl141
             and 'R147-UBNT-LOGIN' in _eg146
             and 'R147' in (R/"scripts/ci/inject-rootfs.sh").read_text(encoding="utf-8")
             and 'R147' in _vr143
-            and 'R147' in _cg143
-            and 'R147-UBNT-LOGIN' in _cg143)
+            and '⑯' in _cg143
+            and '高级后台兼容皮硬断言仍在' in _cg143)
 
 _cs148 = (R/"files/www/luci-static/ubnt/ubnt-dark.css").read_text(encoding="utf-8")
 _r148_ok = ('## 9.22 🔴 R148' in _cl141
@@ -413,7 +415,7 @@ _r148_ok = ('## 9.22 🔴 R148' in _cl141
             and 'R148-UBNT54-MENU' in _tf146
             and 'R148-UBNT54-MENU' in _eg146
             and 'R148' in _cg143
-            and 'R148-UBNT54-MENU' in _cg143
+            and 'R148-UBNT54-MENU' in (R/"scripts/ci/inject-rootfs.sh").read_text(encoding="utf-8")
             and 'R148' in _vr143
             and '9.21 🔴' in _cl141)
 

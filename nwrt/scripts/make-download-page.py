@@ -440,7 +440,7 @@ def main():
               ' · 同一份声明也写入固件 <code>/etc/nwrt/DISCLAIMER.txt</code>、Release 正文与本次 Run 摘要。</div></div>')
     H.append('<div class="foot">本页由 <code>scripts/make-download-page.py</code> 在 CI 汇总 job 里生成；'
              '各 build job 的固件与日志合并到同一个 Release（<code>' + html.escape(a.tag) + '</code>）。'
-             '历史 <code>fw-*-dual</code> 属旧版双模式时代，见 <code>nwrt/docs/修复日志-全量合并-R1-R143.md</code>。</div>')
+             '历史 <code>fw-*-dual</code> 属旧版双模式时代，见 <code>nwrt/docs/修复日志-全量合并-R1-R176.md</code>。</div>')
     H.append('</div></body></html>')
     (rel / '固件下载页.html').write_text('\n'.join(H) + '\n', encoding='utf-8')
 

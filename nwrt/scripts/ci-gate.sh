@@ -81,7 +81,7 @@ ck('⑨ 根 CHECKSUMS 全自洽',not bad,bad[:3])
 orph=sorted({q.relative_to(REPO).as_posix() for q in REPO.rglob('*') if q.is_file() and q!=(REPO/'CHECKSUMS.sha256') and '.git' not in q.relative_to(REPO).parts}-listed)
 ck('⑨ 仓内无未登记文件',not orph,orph[:3])
 # ⑩ 大小标识 / 离线包 / UBOOT / BDF
-ck('⑩ 包大小标识文档在',ex('包大小标识-核验-R169.md'))
+ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R176.md'))
 ck('⑩ 86MB离线包在',(REPO/'nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst').is_file())
 ck('⑩ 三机型UBOOT在',len(list((REPO/'最新UBOOT-RAX3000Q-VS010X64').rglob('*.mbn')))>=3)
 ck('⑩ 三机型BDF在',len(list((REPO/'nwrt/board').rglob('board-*')))>=6)
@@ -161,6 +161,21 @@ ck('⑮ 无原生 sysupgrade 时复制兜底（照 5.4 如实写明）',bool(_ar
 ck('⑮ 上传名不含 image',bool(_up) and 'matrix.image' not in str(_up[0].get('with',{})) and 'VS010-6.18-R175-' in str(_up[0].get('with',{})))
 ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j') for x in _bs)==1)
 ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
+# ⑯ R176 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
+_logs=sorted((REPO/'nwrt/docs').glob('修复日志-全量合并-*.md'))
+_main=rd('nwrt/docs/修复日志-全量合并-R1-R176.md')
+_cur=rd('VS010-6.18-配置清单-R176.md')
+import re as _re16
+_frag=[p.name for p in list(REPO.glob('*'))+list((REPO/'nwrt/docs').glob('*'))
+       if p.is_file() and _re16.search(r'^(核验日志-|清单-R\d|逐行检查报告-|包大小标识-核验|配置与保留5-核验清单|本次改了什么-)|上传逐字核验报告|主题集成修复说明',p.name)]
+ck('⑯ docs 日志类恰好 1 份',len(_logs)==1,[p.name for p in _logs])
+ck('⑯ 主日志文件名到 R176',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R176.md')
+ck('⑯ 主日志标题到最新轮','R1 → R176' in _main)
+ck('⑯ 主日志逐轮追加 R153–R176 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176)))
+ck('⑯ 主日志含大小标识溯源','包大小标识' in _main or 'sha256' in _main)
+ck('⑯ 仓根零日志/核验碎片',not _frag,_frag[:5])
+ck('⑯ 唯一现行配置清单在且含现行真值',all(k in _cur for k in ('6.18.64','12.2-156 LOW','172.10.10.241','6 套','12 份','/luci-static/ztjm','日志合并精简')))
+ck('⑯ 两份 ci-gate 一致',open(str(REPO/'ci-gate.sh'),'rb').read()==open(str(REPO/'nwrt/scripts/ci-gate.sh'),'rb').read())
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

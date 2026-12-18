@@ -86,10 +86,10 @@ t('www/luci-static/ubnt/ubnt-dark.css', 'R152-UBNT-LOGIN-FIELD', 'R152 登录输
 def _ztjm_present():
     if os.path.isdir(os.path.join(ROOT, 'www/luci-static/ztjm')):
         return True
-    return os.path.exists(os.path.join(ROOT, 'www/luci-static/ztjm/cascade.css'))
+    return os.path.exists(os.path.join(ROOT, 'www/luci-static/ztjm/css/cascade.css'))
 
 if _ztjm_present():
-    t('www/luci-static/ztjm/cascade.css', '', 'R153 ztjm 主题在场：cascade.css 必须存在')
+    t('www/luci-static/ztjm/css/cascade.css', '', 'R176 ztjm 主题在场：cascade.css 必须存在（子目录布局）')
     print('[R153] THEME_OK=ztjm：ztjm 在场，ubnt 断言继续生效（兜底皮不被移除）')
 else:
     print('[R153] THEME_OK=ubnt：无 ztjm，走固件自带 UBNT 皮')

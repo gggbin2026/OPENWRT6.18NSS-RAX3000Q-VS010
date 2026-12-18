@@ -17,7 +17,8 @@
 """
 import pathlib,re,sys,hashlib,datetime,argparse,shutil
 
-JUNK = re.compile(r"^VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)\.(md|txt)$")
+# R176：与 check-principles.py 同一套碎片模式（每轮 --apply 自动合并）
+JUNK = re.compile(r"^(VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)|核验日志-R\d+|清单-R\d+|逐行检查报告-R\d+|包大小标识-核验.*|配置与保留5-核验清单.*|本次改了什么-.*)\.(md|txt)$")
 WHITE = set()   # R125：专题技术文档已去单轮前缀，不再需要白名单豁免
 KEEP_NAME = ("配置优化清单","全仓文件清单","免责声明与使用说明")
 CURRENT_LIST = "VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md"
