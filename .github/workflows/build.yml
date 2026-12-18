@@ -1,4 +1,4 @@
-# VS010-6.18 · R171 —— 3 机型 × 2 模式 × 2 类型 = 12 包
+# VS010-6.18 · R172 —— 3 机型 × 2 模式 × 2 类型 = 12 包
 # device(vs010/rax3000q/mr3000d-ci) × profile(wds/ap) × image(factory=UBOOT, sysupgrade=SYS)
 # 修复：①主题脚本路径（工作目录统一 openwrt/）②Feeds exit 0 + pipefail ③OWD 未绑定
 name: Build WDS / AP 分固件（本仓定制 · 6.18NSS）
@@ -44,92 +44,84 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  matrix:
-    name: 展开 3×2×2
+  meta:
+    name: 批次与编译条目清理（只留5条 · 5.4 运行方式）
     runs-on: ubuntu-latest
-    outputs:
-      list: ${{ steps.gen.outputs.list }}
     steps:
-      - name: 生成矩阵
-        id: gen
-        # R171 · quoted heredoc(<<'PY') 内 shell 变量不展开！
-        # 旧版写 "$GITHUB_OUTPUT" → Python 打开字面文件名的文件，steps.gen.outputs.list 为空
-        # → build job 的 fromJSON('') 报错（run #35）。全部改走 os.environ。
-        env:
-          DEV: ${{ inputs.device }}
-          PRO: ${{ inputs.profile }}
-          IMG: ${{ inputs.image }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          dev = os.environ.get('DEV','both') or 'both'
-          pro = os.environ.get('PRO','both') or 'both'
-          img = os.environ.get('IMG','both') or 'both'
-          devices = ["vs010", "rax3000q", "mr3000d-ci"] if dev == "both" else [dev]
-          profs   = ["wds", "ap"] if pro == "both" else [pro]
-          imgs    = ["factory", "sysupgrade"] if img == "both" else [img]
-          out = [{"device": d, "profile": p, "image": i}
-                 for d in devices for p in profs for i in imgs]
-          with open(os.environ['GITHUB_OUTPUT'], "a") as f:
-              f.write("list=" + json.dumps(out, ensure_ascii=False) + "\n")
-          print("矩阵 %d 组:" % len(out))
-          for t in out:
-              print("   ", "-".join(t.values()))
-          PY
-
+      # ★ 参考 5.4 仓 r29.65a：清理放第一个 job（总在跑、continue-on-error），
+      #   publish/keep-five 失败被 skipped 也照样清理；KEEP-1 历史 + 当前 run = 页面共 5 条。
       - name: 编译时只留5条编译条目
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KEEP: ${{ vars.KEEP_RUNS || 5 }}
-          RUN_ID: ${{ github.run_id }}
         run: |
+          set -u
+          WF_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id') || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF_ID/runs?per_page=100" > /tmp/runs.json || exit 0
           python3 - <<'PY'
-          import json,os,urllib.request
-          repo=os.environ['GITHUB_REPOSITORY']; token=os.environ.get('GH_TOKEN','')
-          keep=int(os.environ.get('KEEP','5') or 5); me=os.environ.get('RUN_ID','')
-          h={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','User-Agent':'vs010-keep5'}
-          def get(page):
-              u='https://api.github.com/repos/%s/actions/runs?per_page=100&page=%d'%(repo,page)
-              try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers=h),timeout=30)).get('workflow_runs',[])
-              except Exception: return []
-          runs=[]
-          for pg in range(1,11):
-              r=get(pg); runs+=r
-              if len(r)<100: break
-          runs.sort(key=lambda x:x.get('created_at',''),reverse=True)
-          keepids={str(x['id']) for x in runs[:keep]}
-          if me and me not in keepids: keepids.add(me)
-          for x in runs:
-              i=str(x['id'])
-              if i==me or i in keepids: continue
-              u='https://api.github.com/repos/%s/actions/runs/%s'%(repo,i)
-              try: urllib.request.urlopen(urllib.request.Request(u,headers=h,method='DELETE'),timeout=30)
-              except Exception: pass
-          print('[keep5] 编译时编译条目只留 %d 条'%keep)
+          import json, os, subprocess
+          KEEP = int(os.environ.get('KEEP', '5'))
+          cur = int(os.environ['GITHUB_RUN_ID'])
+          d = json.load(open('/tmp/runs.json'))
+          rs = [r for r in d.get('workflow_runs', [])
+                if r.get('status') == 'completed' and r['id'] != cur]
+          rs.sort(key=lambda r: r.get('created_at', ''), reverse=True)
+          keep_history = max(0, KEEP - 1)
+          drop = rs[keep_history:]
+          for r in drop:
+              print('[meta] 删除旧 run #%s (%s)' % (r['run_number'], r['id']))
+              subprocess.run(['gh', 'api', '--method', 'DELETE',
+                              'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + str(r['id'])],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          print('[meta] 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d 条'
+                % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), len(drop)))
           PY
 
   build:
-    needs: matrix
+    needs: meta
     name: ${{ matrix.device }} · ${{ matrix.profile }} · ${{ matrix.image }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 2
+      # ★ R172 参考 5.4 仓 r29.64 运行方式：静态写死 3×2×2，不再 fromJSON 动态矩阵
+      #   （#35 就是 fromJSON 空输入导致 12 个 build job 一个没起来）。
+      #   表单筛选交给 Gate step 的 go 输出 + 各步 if，与 5.4 仓完全一致。
       matrix:
-        include: ${{ fromJSON(needs.matrix.outputs.list) }}
+        device: [vs010, rax3000q, mr3000d-ci]
+        profile: [wds, ap]
+        image: [factory, sysupgrade]
     defaults:
       run:
         shell: bash
         working-directory: openwrt
     steps:
+      - name: Gate（按 Run 表单过滤 · 5.4 运行方式）
+        id: gate
+        working-directory: ${{ github.workspace }}
+        env:
+          DEV_IN: ${{ inputs.device }}
+          PRO_IN: ${{ inputs.profile }}
+          IMG_IN: ${{ inputs.image }}
+        run: |
+          set -eu
+          GO=true
+          [ "$DEV_IN" = both ] || [ "$DEV_IN" = '${{ matrix.device }}' ] || GO=false
+          [ "$PRO_IN" = both ] || [ "$PRO_IN" = '${{ matrix.profile }}' ] || GO=false
+          [ "$IMG_IN" = both ] || [ "$IMG_IN" = '${{ matrix.image }}' ] || GO=false
+          printf 'go=%s\n' "$GO" >> "$GITHUB_OUTPUT"
+          echo "[gate] ${{ matrix.device }}/${{ matrix.profile }}/${{ matrix.image }} → $GO"
       - name: Checkout 本仓定制层（nwrt/）
+        if: steps.gate.outputs.go == 'true'
         uses: actions/checkout@v4
         with:
           path: nwrt-src
           fetch-depth: 1
 
       - name: 摆放定制层
+        if: steps.gate.outputs.go == 'true'
         working-directory: ${{ github.workspace }}
         run: |
           set -e
@@ -146,6 +138,7 @@ jobs:
           fi
 
       - name: Checkout 上游源码树
+        if: steps.gate.outputs.go == 'true'
         uses: actions/checkout@v4
         with:
           repository: FlyFish-go/H3C-Magic-NSS
@@ -154,18 +147,21 @@ jobs:
           fetch-depth: 1
 
       - name: 环境信息
+        if: steps.gate.outputs.go == 'true'
         run: |
           echo "matrix: ${{ matrix.device }} / ${{ matrix.profile }} / ${{ matrix.image }}"
           echo "strict_theme: ${{ inputs.strict_theme }}"
           df -h . | tail -2
 
       - name: Feeds（上游 feeds，失败仅警告）
+        if: steps.gate.outputs.go == 'true'
         continue-on-error: true
         run: |
           ./scripts/feeds update -a 2>&1 | tail -30 || echo "::warning::feeds update 报错，继续"
           ./scripts/feeds install -a 2>&1 | tail -20 || echo "::warning::feeds install 报错，继续"
 
       - name: 合并 rootfs（配置/界面/实时数据/板级）
+        if: steps.gate.outputs.go == 'true'
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
@@ -179,6 +175,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-pinned-upstream.sh" || true
 
       - name: 拉取主题仓界面（按内核 · R169）
+        if: steps.gate.outputs.go == 'true'
         run: |
           STRICT=""
           if [ "${{ inputs.strict_theme }}" = "true" ]; then STRICT="--strict"; fi
@@ -186,25 +183,36 @@ jobs:
             --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" $STRICT 2>&1 | tail -40
 
       - name: 拉取主题仓安装包并落地（R170 · apk 解包）
+        if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NWRT_PROFILE: ${{ matrix.profile }}
         run: |
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
 
+      - name: 主题仓三路兜底补齐（R172 · 参考 5.4 运行方式）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          NWRT_PROFILE: ${{ matrix.profile }}
+        run: |
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fill-vendor.sh"
+
       - name: 生成 ZTJM 根入口（R170）
+        if: steps.gate.outputs.go == 'true'
         env:
           NWRT_PROFILE: ${{ matrix.profile }}
         run: |
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-entry.sh"
 
       - name: 核验主题/界面/实时数据/配置（R170 · R171 补 profile）
+        if: steps.gate.outputs.go == 'true'
         env:
           NWRT_PROFILE: ${{ matrix.profile }}
         run: |
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/verify-runtime-contract.sh"
 
       - name: 固件内容回读（编译前 · src）
+        if: steps.gate.outputs.go == 'true'
         run: |
           chkg(){ f="files/$1"; n="$2"; [ -f "$f" ] || { echo "::error::缺 $f"; exit 1; }; [ -z "$n" ] || grep -Fq "$n" "$f" || { echo "::error::$f 缺 $n"; exit 1; }; }
           chkg etc/config/network '172.10.10.241'
@@ -212,6 +220,7 @@ jobs:
           chkg etc/config/luci '/luci-static/ztjm'
           chkg etc/init.d/luci-fix 'luci.@core[0].lang'
           chkg www/cgi-bin/ztjm-data ''
+          chkg www/www/cgi-bin/ztjm-data ''
           chkg etc/uci-defaults/30_ztjm-rpcd ''
           chkg www/luci-static/ubnt/cascade.css ''
           chkg www/ztjm.html ''
@@ -219,10 +228,12 @@ jobs:
           python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/verify-rootfs.py" files "${{ matrix.profile }}" src
 
       - name: Download sources
+        if: steps.gate.outputs.go == 'true'
         run: |
           make download -j8 2>&1 | tail -80 || echo "::warning::make download 有告警继续"
 
       - name: Assemble .config
+        if: steps.gate.outputs.go == 'true'
         run: |
           ASSEM="$GITHUB_WORKSPACE/nwrt/scripts/ci/assemble-config.sh"
           if [ ! -f "$ASSEM" ]; then
@@ -239,11 +250,13 @@ jobs:
           grep -n 'luci-theme' .config | head -10 || true
 
       - name: 编译
+        if: steps.gate.outputs.go == 'true'
         run: |
           make defconfig 2>&1 | tail -30
           make -j$(nproc) V=s 2>&1 | tail -400
 
       - name: 定位产物并改名（factory=UBOOT / sysupgrade=SYS）
+        if: steps.gate.outputs.go == 'true'
         id: art
         run: |
           set -e
@@ -262,7 +275,7 @@ jobs:
             find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
             exit 1
           fi
-          TAG="VS010-6.18-R171-${DEV}-${PRO}-${IMG}"
+          TAG="VS010-6.18-R172-${DEV}-${PRO}-${IMG}"
           mkdir -p "$ROOT/out"
           i=0
           for f in $F; do
@@ -278,9 +291,10 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: 上传本包（12 选 1）
+        if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: VS010-6.18-R161-${{ matrix.device }}-${{ matrix.profile }}-${{ matrix.image }}
+          name: VS010-6.18-R172-${{ matrix.device }}-${{ matrix.profile }}-${{ matrix.image }}
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30

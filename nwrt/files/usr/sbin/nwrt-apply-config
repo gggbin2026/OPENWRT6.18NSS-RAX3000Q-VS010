@@ -269,14 +269,14 @@ uci -q commit dhcp 2>/dev/null || true
 /etc/init.d/dnsmasq disable >/dev/null 2>&1 || true
 echo "[ok] 本机 DHCP 服务端恒关（无开关；AP 仅作 udhcpc 客户端；上级透传，零常驻）"
 
-# ⑤ 主题：user.cfg 的 theme 真正落到 /etc/config/luci（目录存在才切，绝不指向空气）
-THEME=$(cfg theme); case "$THEME" in ubnt|bootstrap) ;; *) THEME=ubnt ;; esac
+# ⑤ R174 主题：ZTJM 唯一真值源（旧 UBNT 皮不再抢回；目录存在才切，绝不指向空气）
+THEME=$(cfg theme); case "$THEME" in ztjm) ;; *) THEME=ztjm ;; esac
 if [ -f "/www/luci-static/$THEME/cascade.css" ]; then
   uci -q set luci.main.mediaurlbase="/luci-static/$THEME" 2>/dev/null || true
   uci -q commit luci 2>/dev/null || true
-  echo "[ok] LuCI 主题=$THEME（UBNT 仿 UniFi / bootstrap 底资源）"
+  echo "[ok] LuCI 主题=$THEME（ZTJM 唯一）"
 else
-  echo "[note] 主题目录 $THEME 不存在，保持出厂 mediaurlbase 不动"
+  echo "[note] ZTJM 主题目录不存在，保持出厂 mediaurlbase 不动（不回落旧 UBNT 皮）"
 fi
 
 # ⑥ 主线真实口径：能下发的说下发，不能独立开关的如实说明，绝不伪造

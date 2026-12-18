@@ -4,7 +4,7 @@ ci_33_theme_link() {
   local d="openwrt/files/www/luci-static/ztjm"
   local kv="${KERNEL_VER:-6.18}"
   if [ ! -d "$d" ] || [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
-    echo "㉝ 主题链路 SKIP（无 ztjm，用固件自带 ubnt）"
+    echo "㉝ 主题链路 SKIP（无 ztjm，由 ztjm-fill-vendor.sh 补齐）"
     return 0
   fi
   [ -f "$d/cascade.css" ] || { echo "㉝ 主题链路 FAIL 缺 cascade.css"; return 1; }

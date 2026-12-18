@@ -98,3 +98,5 @@ www/ztjm/wds.htm
 www/ztjm/admin.htm
 www/luci-static/ztjm/css/cascade.css
 www/luci-static/ztjm/js/ztjm.js
+# R172 · 参考 5.4 仓 R193：ztjm.js 的 /www/cgi-bin/ztjm-data URL 兼容转发层
+www/www/cgi-bin/ztjm-data

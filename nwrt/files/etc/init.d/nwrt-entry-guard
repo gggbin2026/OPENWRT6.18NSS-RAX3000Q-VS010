@@ -2,7 +2,7 @@
 # ==========================================================================
 # R100 · S99 入口守卫 —— 四件事，开机最后一次写，谁都覆盖不了
 #
-#  ① IP 直达：强制 uhttpd.main.index_page='index.html'，并从 /rom 恢复
+#  ① IP 直达：强制 uhttpd.main.index_page='ztjm.html'（R174 旧 UBNT 入口不再抢回），并从 /rom 恢复
 #     /www/index.html（旧 overlay 把它 whiteout 掉也能回来）→ 输入 IP 一定
 #     进 AP/WDS 自研界面，不会落到 LuCI 登录页 / 403 / 列目录。
 #     S18 luci-fix 也写一次，uci-defaults 静态配置也写一次；这里是第三道，
@@ -133,14 +133,14 @@ start(){
     restore "/rom/www/luci-static/ubnt/$f" "/www/luci-static/ubnt/$f"
   done
   restore /rom/www/cgi-bin/nwrt-state /www/cgi-bin/nwrt-state
-  uci -q set uhttpd.main.index_page='index.html'
+  uci -q set uhttpd.main.index_page='ztjm.html'
   uci -q commit uhttpd
   [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
   IP=$(uci -q get uhttpd.main.index_page 2>/dev/null)
   if [ "$IP" = index.html ] && [ -s /www/index.html ]; then
     nwrt_qlog entry-guard "R99 PASS IP -> /www/index.html (AP/WDS UI)"
   else
-    logger -t entry-guard "WARN R99 入口异常 index_page=$IP index.html=$([ -s /www/index.html ] && echo yes || echo no)"
+    logger -t entry-guard "WARN R99 入口异常 index_page=$IP ztjm.html=$([ -s /www/ztjm.html ] && echo yes || echo no)"
   fi
   # ② R103 · DHCP 服务端每次开机再兜一次（升级后 uci-defaults 不再跑也要恒关）
   for srv in dnsmasq odhcpd; do
@@ -199,7 +199,7 @@ status(){
   echo "patch-rev  = $(cat /etc/nwrt/patch-rev 2>/dev/null || echo '?')"
   echo "管理地址   = $(ip -4 -o addr show dev br-lan 2>/dev/null | sed -n 's/.*inet \([0-9.]*\/[0-9]*\).*/\1/p' | head -1)"
   echo "DHCP服务端 = $(/etc/init.d/dnsmasq enabled 2>/dev/null && echo 开 || echo 关) / $(/etc/init.d/odhcpd enabled 2>/dev/null && echo 开 || echo 关)"
-  echo "index_page = $(uci -q get uhttpd.main.index_page 2>/dev/null)"
+  echo "index_page = $(uci -q get uhttpd.main.index_page 2>/dev/null)  (应为 ztjm.html)"
   echo "index.html = $([ -s /www/index.html ] && echo present || echo MISSING)"
   echo "ubnt-dark  = $([ -s "$DARK" ] && echo present || echo MISSING)"
   for c in /www/luci-static/ubnt/cascade.css /www/luci-static/ubnt/main.css \

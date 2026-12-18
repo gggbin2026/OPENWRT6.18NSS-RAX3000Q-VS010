@@ -22,7 +22,7 @@ ck "$([ "$REV" = 'VS010-6.18-R104' ] && echo 1 || echo 0)" "产物含 R103 版�
 
 # [1] 根入口：IP 直达自研 WDS/AP 界面（真发 HTTP）
 I=$(uci -q get uhttpd.main.index_page 2>/dev/null)
-ck "$([ "$I" = index.html ] && echo 1 || echo 0)" "uhttpd.main.index_page=$I（应 index.html）"
+ck "$([ "$I" = ztjm.html ] && echo 1 || echo 0)" "uhttpd.main.index_page=$I（应 ztjm.html）"
 H=$(wget -q -O- --timeout=4 http://127.0.0.1/ 2>/dev/null | head -c 4000)
 ck "$(printf '%s' "$H" | grep -q 'R103-UBNT' && echo 1 || echo 0)" "根路径 HTTP 返回自研深色界面（不是原生 LuCI）"
 ck "$(printf '%s' "$H" | grep -q 'f-ht24' && echo 1 || echo 0)" "界面含 2.4G 频宽设置（AP 可设 HE20/HE40）"

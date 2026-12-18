@@ -1,15 +1,35 @@
-# VS010-6.18 R171 补丁：相对线上 d614bed(R170) 的差异
+# VS010-6.18 R174 累积补丁（含 R172/R173 全部修复）：相对线上 d614bed(R170)
 
-## 覆盖修改 (6)
+## 覆盖修改 (25)
 .github/workflows/build.yml
 CHECKSUMS.sha256
 ci-gate.sh
 nwrt/.github/workflows/build.yml
+nwrt/files.ap/etc/nwrt/user.cfg
+nwrt/files.manifest
+nwrt/files.wds/etc/nwrt/user.cfg
+nwrt/files/etc/config/luci
+nwrt/files/etc/init.d/luci-fix
+nwrt/files/etc/init.d/nwrt-entry-guard
+nwrt/files/etc/nwrt/user.cfg
+nwrt/files/usr/sbin/nwrt-apply-config
+nwrt/files/usr/sbin/nwrt-entry-check
+nwrt/files/usr/sbin/nwrt-factory-check
+nwrt/files/usr/sbin/nwrt-luci-check
+nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
 nwrt/scripts/ci-gate.sh
+nwrt/scripts/ci/verify-rootfs-主题回读.snippet.py
 nwrt/scripts/ci/verify-rootfs.py
+nwrt/scripts/ci/verify-runtime-contract.sh
+nwrt/scripts/ci/ztjm-theme-contract.sh
+nwrt/scripts/offline-check.sh
+nwrt/scripts/verify-rootfs-map.sh
+theme-ztjm.fragment
+verify-rootfs.py
 
-## 新增 (0)
-（无）
+## 新增 (2)
+nwrt/files/www/www/cgi-bin/ztjm-data
+nwrt/scripts/ci/ztjm-fill-vendor.sh
 
 ## 删除 (0)
 （无）

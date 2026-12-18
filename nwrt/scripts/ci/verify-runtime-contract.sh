@@ -8,6 +8,7 @@ P=${NWRT_PROFILE:-ap}; case "$P" in wds|ap) ;; *) P=ap ;; esac
 [ -s "$Z/cascade.css" ] || { echo "::error::ZTJM 主题 CSS 不在（白屏风险）"; exit 1; }
 [ -s "$Z/ztjm.js" ] || { echo "::error::ZTJM 界面 JS 不在（实时数据无前端）"; exit 1; }
 [ -s "$R/www/cgi-bin/ztjm-data" ] || { echo "::error::ZTJM 实时数据 CGI 不在（数字全是 --）"; exit 1; }
+[ -s "$R/www/www/cgi-bin/ztjm-data" ] || { echo "::error::取数转发层不在（ztjm.js 的 /www/cgi-bin/ztjm-data 会 404，数字全是 --）"; exit 1; }
 [ -s "$R/etc/ztjm-release" ] || { echo "::error::内核/大小标识 /etc/ztjm-release 不在"; exit 1; }
 [ -s "$Z/.ztjm-kernel" ] || { echo "::error::主题级内核/大小标识不在"; exit 1; }
 grep -q 'ZTJM_KERNEL=6.18' "$R/etc/ztjm-release" || { echo "::error::内核标识不是 6.18"; exit 1; }

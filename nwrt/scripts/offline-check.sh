@@ -86,10 +86,10 @@ for f in $THEME_ASSETS; do
 done
 grep -Fq "config core 'main'" files/etc/config/luci \
   || { echo "::error::luci 缺 named config core 'main'（dispatcher.lua:427）"; BAD=$((BAD+1)); }
-grep -Fq "option mediaurlbase '/luci-static/ubnt'" files/etc/config/luci \
-  || { echo "::error::mediaurlbase 没指向本仓 UBNT 覆盖层"; BAD=$((BAD+1)); }
-grep -Fq "option UBNT '/luci-static/ubnt'" files/etc/config/luci \
-  || { echo "::error::主题下拉缺 UBNT 项"; BAD=$((BAD+1)); }
+grep -Fq "option mediaurlbase '/luci-static/ztjm'" files/etc/config/luci \
+  || { echo "::error::mediaurlbase 没指向 ZTJM 主题"; BAD=$((BAD+1)); }
+grep -Fq "option ZTJM '/luci-static/ztjm'" files/etc/config/luci \
+  || { echo "::error::主题下拉缺 ZTJM 项"; BAD=$((BAD+1)); }
 grep -Fq 'CONFIG_PACKAGE_luci-theme-bootstrap=y' config/common.seed \
   || { echo "::error::缺 luci-theme-bootstrap 底资源（cascade.css 的 @import 会指向空气）"; BAD=$((BAD+1)); }
 grep -Fq '# CONFIG_PACKAGE_luci-theme-argon is not set' config/common.seed \

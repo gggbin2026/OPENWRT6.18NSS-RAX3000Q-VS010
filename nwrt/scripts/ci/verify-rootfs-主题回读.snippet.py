@@ -8,7 +8,7 @@ def check_theme_contract(root):
     kv = _os.environ.get("KERNEL_VER", "6.18")
     sc = _os.path.join("nwrt", "scripts", "ci", "ztjm-theme-contract.sh")
     if not _os.path.isdir(d) or not _os.listdir(d):
-        print("主题契约 SKIP（无 ztjm，用 ubnt）")
+        print("主题契约 SKIP（无 ztjm，由 ztjm-fill-vendor.sh 补齐）")
         return True
     if not _os.path.isfile(sc):
         print("::warning::[ztjm] 缺 ztjm-theme-contract.sh，跳过契约校验")
@@ -23,5 +23,5 @@ def check_theme_contract(root):
 # 调用示例（放在你的断言汇总处）:
 #   if not check_theme_contract(root):
 #       errors.append("主题契约校验失败（ztjm 存在但不合规）")
-# 注意: 原有的 luci-static/ubnt 断言保留不动 —— 固件覆盖层本来就在 ubnt 上做，
-#       ubnt 断言与 ztjm 共存，两者不互斥。
+# R174: luci-static/ubnt 仅作高级后台兼容皮（不写 mediaurlbase、不改 index_page）；
+#       主题真值源唯一 = ZTJM，旧皮不得抢回。

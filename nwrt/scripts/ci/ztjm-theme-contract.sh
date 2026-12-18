@@ -1,16 +1,16 @@
 #!/bin/sh
-# R158 主题契约校验：ztjm 目录存在就按 ztjm 断言，不存在就 SKIP（回落 ubnt）
+# R174 主题契约校验：ztjm 目录存在就按 ztjm 断言，不存在就 SKIP（由 ztjm-fill-vendor.sh 兜底，不回落旧 UBNT 皮）
 # 用法: ztjm-theme-contract.sh [DIR] [KERNEL_VER]
 D="${1:-${ZTJM_DIR:-openwrt/files/www/luci-static/ztjm}}"
 KVER="${2:-${KERNEL_VER:-6.18}}"
 
 if [ ! -d "$D" ]; then
-  echo "主题契约 SKIP（无 ztjm 目录，使用固件自带 ubnt）"
+  echo "主题契约 SKIP（无 ztjm 目录，由 ztjm-fill-vendor.sh 补齐）"
   exit 0
 fi
 # 目录存在但是空的 = 没装主题，不算错
 if [ -z "$(ls -A "$D" 2>/dev/null)" ]; then
-  echo "主题契约 SKIP（ztjm 目录为空，使用 ubnt）"
+  echo "主题契约 SKIP（ztjm 目录为空，由 ztjm-fill-vendor.sh 补齐）"
   exit 0
 fi
 

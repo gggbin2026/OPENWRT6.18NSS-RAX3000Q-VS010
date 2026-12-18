@@ -64,7 +64,7 @@ ckg(){ grep -qF -- "$2" "$OUT/$1" 2>/dev/null || { echo "  ❌ $1 缺 '$2'"; BAD
 for f in etc/config/network etc/config/dhcp etc/config/luci etc/config/system \
          etc/config/dropbear etc/config/l2guard etc/config/uhttpd \
          etc/nwrt/user.cfg etc/nwrt/cfg-rev etc/nwrt/profile etc/sysupgrade.conf; do ck "$f"; done
-ckg etc/config/luci "mediaurlbase '/luci-static/ubnt'"
+ckg etc/config/luci "mediaurlbase '/luci-static/ztjm'"
 ckg etc/config/luci "config core 'main'"
 ckg etc/config/uhttpd "option index_page"
 ckg etc/config/uhttpd "cgi-bin/luci"
