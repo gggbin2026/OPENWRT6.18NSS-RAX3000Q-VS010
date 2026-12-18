@@ -1,0 +1,258 @@
+#!/bin/sh
+# =============================================================
+# ZTJM 主题 · 三套界面共用取数后端
+# 部署：/www/cgi-bin/ztjm-data  (chmod +x)
+# 输出：JSON，供 ap.htm / wds.htm / admin.htm 的 ztjm.js 渲染
+#
+# 铁律（勿违反）：
+#  1) 只输出设备真值；取不到一律输出空串 -> 前端显示 "--"
+#     禁止回退示例值（1000Mbps / -58dBm / VS010 之类一律不许出现）
+#  2) 无线速率只进 rate_wlan / peer_rate_wlan；网口速率只进 port_*
+#  3) 不输出双工字段（全双工/半双工已下线）
+#  4) 距离由坐标推算；无坐标源不拿 RSSI 估算
+# 取数依据：ubus system info / iw dev station dump / iwinfo / ip / ethtool
+# =============================================================
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LANG=C; LC_ALL=C
+out() { printf '%s' "$1"; }
+esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/ /g; s/\r//g; s/\n/\\n/g'; }
+# kv 键 "值"   —— 空值输出空串
+K=""
+KV=""
+kv() { KV="${KV}\"$(esc "$1")\":\"$(esc "$2")\","; }
+# ka 键 数组JSON（已构造好）
+ka() { KV="${KV}\"$(esc "$1")\":$2,"; }
+
+# ---------- 基础：ubus system info / board ----------
+SYS=$(ubus call system info 2>/dev/null)
+BD=$(ubus call system board 2>/dev/null)
+jget() { printf '%s' "$SYS" | jsonfilter -e "$1" 2>/dev/null | head -1; }
+bget() { printf '%s' "$BD"  | jsonfilter -e "$1" 2>/dev/null | head -1; }
+
+HOSTNAME=$(bget '@.hostname'); [ -n "$HOSTNAME" ] || HOSTNAME=$(cat /proc/sys/kernel/hostname 2>/dev/null)
+MODEL=$(bget '@.model'); BOARD=$(bget '@.board_name')
+KERNEL=$(uname -r 2>/dev/null); ARCH=$(uname -m 2>/dev/null)
+FW=$(bget '@.release.description'); [ -n "$FW" ] || FW=$(bget '@.release.version')
+REV=$(bget '@.release.revision')
+UPTIME_S=$(jget '@.uptime')
+LOAD1=$(jget '@.load[0]'); LOAD5=$(jget '@.load[1]'); LOAD15=$(jget '@.load[2]')
+# ubus load 为定点数，需 /65536
+loadf() { if [ -n "$1" ] && [ "$1" -gt 0 ] 2>/dev/null; then awk -v a="$1" 'BEGIN{printf "%.2f", a/65536.0}'; else out ""; fi; }
+LOAD_TXT=""
+if [ -n "$LOAD1" ]; then LOAD_TXT="$(loadf "$LOAD1") / $(loadf "$LOAD5") / $(loadf "$LOAD15")"; fi
+MEM_T=$(jget '@.memory.total'); MEM_F=$(jget '@.memory.free')
+MEM_TXT=""; MEM_PCT=""
+if [ -n "$MEM_T" ] && [ "$MEM_T" -gt 0 ] 2>/dev/null; then
+  MT=$((MEM_T/1024)); MU=$(( (MEM_T-MEM_F)/1024 ))
+  MEM_TXT="${MU} KiB / ${MT} KiB"
+  MEM_PCT=$(( (MEM_T-MEM_F)*100/MEM_T ))
+fi
+hms() { s=$1; [ -z "$s" ] && { out ""; return; }; printf '%d天%d时%d分' $((s/86400)) $(((s%86400)/3600)) $(((s%3600)/60)); }
+UPTIME_TXT=$(hms "$UPTIME_S")
+DEVTIME=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
+CPUINFO=$(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed 's/^ //')
+PROC_N=$(ls -1 /proc 2>/dev/null | grep -c '^[0-9][0-9]*$')
+CONN_N=$(cat /proc/net/nf_conntrack 2>/dev/null | wc -l | tr -d ' ')
+CONN_N=${CONN_N:-$(cat /proc/net/ip_conntrack 2>/dev/null | wc -l | tr -d ' ')}
+TEMP=""
+for z in /sys/class/thermal/thermal_zone*/temp; do [ -r "$z" ] && { TEMP="$(( $(cat "$z" 2>/dev/null) / 1000 )) °C"; break; }; done
+DISK_TXT=""; DISK_PCT=""
+if command -v df >/dev/null 2>&1; then
+  L=$(df -k /overlay 2>/dev/null | tail -1); [ -n "$L" ] || L=$(df -k / 2>/dev/null | tail -1)
+  if [ -n "$L" ]; then DT=$(echo "$L" | awk '{print $2}'); DU=$(echo "$L" | awk '{print $3}')
+    [ -n "$DT" ] && [ "$DT" -gt 0 ] 2>/dev/null && { DISK_TXT="${DU} KiB / ${DT} KiB"; DISK_PCT=$((DU*100/DT)); }; fi
+fi
+
+# ---------- 无线 ----------
+WL=$(iwinfo 2>/dev/null | grep -E '^wl' | head -2)
+WIF=$(echo "$WL" | head -1); WSTA=$(echo "$WL" | tail -1)
+[ -n "$WIF" ] || WIF=$(iw dev 2>/dev/null | grep -m1 Interface | awk '{print $2}')
+SSID=""; FREQ=""; CH=""; BW=""; TXP=""; NOISE=""; WMODE=""
+if [ -n "$WIF" ] && command -v iwinfo >/dev/null 2>&1; then
+  I=$(iwinfo "$WIF" info 2>/dev/null)
+  SSID=$(echo "$I" | grep -m1 ESSID | sed 's/.*ESSID: *"\{0,1\}\([^"]*\)"\{0,1\}.*/\1/')
+  FREQ=$(echo "$I" | grep -m1 Channel | sed 's/.*Channel: *\([0-9]*\).*/\1/')
+  CH="$FREQ"
+  TXP=$(echo "$I" | grep -m1 'Tx-Power' | awk '{print $2}')
+  NOISE=$(echo "$I" | grep -m1 Noise | awk '{print $3}')
+  case "$SSID" in *5G*|*5g*) WMODE="5G";; *2.4*|*2G*|*2g*) WMODE="2.4G";; esac
+fi
+FREQ_CH=""; [ -n "$FREQ" ] && FREQ_CH="${FREQ} MHz"
+# 对端 station dump（WDS 对端 = 第一个 associated station）
+S=""
+if [ -n "$WSTA" ]; then S=$(iw dev "$WSTA" station dump 2>/dev/null); fi
+if [ -z "$S" ] && [ -n "$WIF" ]; then S=$(iw dev "$WIF" station dump 2>/dev/null); fi
+pmac=$(printf '%s\n' "$S" | grep -m1 '^Station' | awk '{print $2}')
+RSSI_P=$(printf '%s\n' "$S" | grep -m1 'signal:'  | awk '{print $2}')
+RXP=$(printf '%s\n' "$S" | grep -m1 'rx bitrate:' | sed 's/.*rx bitrate: *//')
+TXP_=$(printf '%s\n' "$S" | grep -m1 'tx bitrate:' | sed 's/.*tx bitrate: *//')
+# 无线连接速率：只写无线口径，不假设 1000/1200/2400
+RATE_W=""; [ -n "$TXP_" ] && RATE_W="$TXP_"
+RSSI_S=""; [ -n "$WIF" ] && RSSI_S=$(iwinfo "$WIF" info 2>/dev/null | grep -m1 Signal | awk '{print $2}')
+SNR=""; if [ -n "$RSSI_P" ] && [ -n "$NOISE" ]; then SNR="$((RSSI_P - NOISE)) dB"; fi
+
+# ---------- 接口 / IP / MAC ----------
+self_ip=$(ip -4 addr show br-lan 2>/dev/null | grep -m1 inet | awk '{print $2}' | cut -d/ -f1)
+[ -n "$self_ip" ] || self_ip=$(ip -4 route 2>/dev/null | grep -m1 src | awk '{print $7}')
+self_mac=$(cat /sys/class/net/br-lan/address 2>/dev/null)
+[ -n "$self_mac" ] || self_mac=$(ip link show 2>/dev/null | grep -m1 ether | awk '{print $2}')
+peer_ip=""; [ -n "$pmac" ] && peer_ip=$(ip neigh 2>/dev/null | grep -i "$pmac" | grep -v FAILED | head -1 | awk '{print $1}')
+
+# ---------- 网口：实际速率 + 已连接/未连接，不含双工 ----------
+port_rate() { # $1=ifname
+  c=/sys/class/net/$1/carrier; s=/sys/class/net/$1/speed
+  if [ -r "$c" ] && [ "$(cat "$c" 2>/dev/null)" = "1" ]; then
+    sp=$(cat "$s" 2>/dev/null)
+    case "$sp" in
+      1000) out "1.0 Gbps";; 2500) out "2.5 Gbps";; 100) out "100 Mbps";; 10) out "10 Mbps";;
+      "") out "--";; *) out "${sp} Mbps";;
+    esac
+  else out ""; fi
+}
+port_state() { c=/sys/class/net/$1/carrier
+  if [ -r "$c" ] && [ "$(cat "$c" 2>/dev/null)" = "1" ]; then out "已连接"; else out "未连接"; fi; }
+for p in wan lan1 lan2 lan3; do
+  dev=$(uci get network.$p.ifname 2>/dev/null || uci get network.$p.device 2>/dev/null)
+  [ -n "$dev" ] || dev=$p
+  kv "port_${p}_rate" "$(port_rate "$dev")"; kv "port_${p}_state" "$(port_state "$dev")"
+done
+
+# ---------- 坐标：只认 GPSD / UCI 装点配置，无源留空 ----------
+uci_q() { uci get "$1" 2>/dev/null; }
+lat=$(uci_q ztjm.location.lat); lon=$(uci_q ztjm.location.lon); alt=$(uci_q ztjm.location.alt)
+plat=$(uci_q ztjm.peer_location.lat); plon=$(uci_q ztjm.peer_location.lon); palt=$(uci_q ztjm.peer_location.alt)
+if [ -z "$lat" ] && command -v gpspipe >/dev/null 2>&1; then
+  G=$(timeout 2 gpspipe -w -n 5 2>/dev/null | grep -m1 '"class":"TPV"' || true)
+  lat=$(printf '%s' "$G" | jsonfilter -e '@.lat' 2>/dev/null); lon=$(printf '%s' "$G" | jsonfilter -e '@.lon' 2>/dev/null)
+  alt=$(printf '%s' "$G" | jsonfilter -e '@.alt' 2>/dev/null)
+fi
+coord_of() { if [ -n "$1" ] && [ -n "$2" ]; then a=${3:-""}; if [ -n "$a" ]; then out "$1, $2 · 海拔 ${a} m"; else out "$1, $2"; fi; else out ""; fi; }
+coord_s=$(coord_of "$lat" "$lon" "$alt"); coord_p=$(coord_of "$plat" "$plon" "$palt")
+dist=""; bear=""
+if [ -n "$lat" ] && [ -n "$lon" ] && [ -n "$plat" ] && [ -n "$plon" ]; then
+  D=$(awk -v la="$lat" -v lo="$lon" -v pa="$plat" -v po="$plon" 'BEGIN{
+    pi=atan2(0,-1); r=pi/180;
+    dlat=(pa-la)*r; dlon=(po-lo)*r;
+    a=sin(dlat/2)^2+cos(la*r)*cos(pa*r)*sin(dlon/2)^2;
+    printf "%.2f", 6371*2*atan2(sqrt(a),sqrt(1-a))}')
+  dist="${D} km"
+  B=$(awk -v la="$lat" -v lo="$lon" -v pa="$plat" -v po="$plon" 'BEGIN{
+    pi=atan2(0,-1); r=pi/180;
+    y=sin((po-lo)*r)*cos(pa*r); x=cos(la*r)*sin(pa*r)-sin(la*r)*cos(pa*r)*cos((po-lo)*r);
+    printf "%.0f", (atan2(y,x)/r+360)%360}')
+  bear="方位 ${B}°"
+fi
+
+# ---------- 数组构造 ----------
+
+# ---------- 数组（printf 循环，子 shell 内累计 f） ----------
+assoc_json() {
+  r="$WSTA"; [ -n "$r" ] || r="$WIF"; [ -n "$r" ] || { printf '[]'; return; }
+  iw dev "$r" station dump 2>/dev/null | awk '
+    BEGIN{printf "["; f=0}
+    /^Station /{if(f)printf ","; printf "{\"mac\":\"%s\"", $2; f=1; rs=""; rt=""; ct=""}
+    /signal:/{if(!/avg/){v=$2; gsub(/"/,"",v); printf ",\"rssi\":\"%s\"", v}}
+    /rx bitrate:/{v=$0; sub(/.*rx bitrate: */,"",v); gsub(/"/,"",v); printf ",\"rate\":\"%s\"", v}
+    /connected time:/{printf ",\"uptime\":\"%s\"", $3}
+    END{if(f)printf "}"; printf "]"}'
+}
+neigh_json() {
+  printf '['; f=0
+  ip neigh 2>/dev/null | while read -r a b c d e; do
+    [ -n "$a" ] || continue
+    st="$d"; [ -n "$e" ] && st="$e"
+    [ "$f" = 1 ] && printf ','; f=1
+    printf '{"ip":"%s","mac":"%s","if":"%s","state":"%s"}' "$a" "$c" "$b" "$st"
+  done
+  printf ']'
+}
+ifaces_json() {
+  printf '['; f=0
+  for nm in $(ls /sys/class/net 2>/dev/null); do
+    ipa=$(ip -4 addr show dev "$nm" 2>/dev/null | grep -m1 inet | awk '{print $2}')
+    mac=$(cat /sys/class/net/$nm/address 2>/dev/null)
+    rx=$(cat /sys/class/net/$nm/statistics/rx_bytes 2>/dev/null); tx=$(cat /sys/class/net/$nm/statistics/tx_bytes 2>/dev/null)
+    [ "$f" = 1 ] && printf ','; f=1
+    printf '{"name":"%s","dev":"%s","ip":"%s","mac":"%s","rx":"%s","tx":"%s"}' "$nm" "$nm" "$ipa" "$mac" "$rx" "$tx"
+  done
+  printf ']'
+}
+routes_json() {
+  printf '['; f=0
+  ip route 2>/dev/null | while read -r a b c d e; do
+    gw=""; ifc=""
+    if [ "$b" = "via" ]; then gw="$c"; ifc="$e"; else ifc="$c"; fi
+    [ "$f" = 1 ] && printf ','; f=1
+    printf '{"dst":"%s","gw":"%s","mask":"%s","if":"%s"}' "$a" "$gw" "" "$ifc"
+  done
+  printf ']'
+}
+leases_json() {
+  printf '['; f=0
+  [ -f /tmp/dhcp.leases ] && while read -r t mac ip hn rest; do
+    [ "$f" = 1 ] && printf ','; f=1
+    printf '{"mac":"%s","ip":"%s","host":"%s","exp":"%s"}' "$mac" "$ip" "$hn" "$t"
+  done < /tmp/dhcp.leases
+  printf ']'
+}
+procs_json() {
+  printf '['; f=0
+  ps -o pid=,comm=,%mem=,%cpu=,args= --sort=-%mem 2>/dev/null | head -12 | while read -r pid comm mem cpu rest; do
+    [ "$f" = 1 ] && printf ','; f=1
+    printf '{"pid":"%s","name":"%s","mem":"%s","cpu":"%s","cmd":"%s"}' "$pid" "$comm" "$mem" "$cpu" "$(printf '%s' "$rest" | cut -c1-60)"
+  done
+  printf ']'
+}
+mounts_json() {
+  printf '['; f=0
+  df -k 2>/dev/null | tail -n +2 | while read -r fs sz used av pct mp; do
+    [ "$f" = 1 ] && printf ','; f=1
+    printf '{"mp":"%s","fs":"%s","size":"%s","used":"%s","avail":"%s","pct":"%s"}' "$mp" "$fs" "${sz}K" "${used}K" "${av}K" "$pct"
+  done
+  printf ']'
+}
+services_json() {
+  printf '['; f=0
+  for s in network wireless firewall dnsmasq odhcpd uhttpd acme luci-autoupdate ztjm-autoupdate; do
+    r="/etc/init.d/$s"
+    if [ -x "$r" ] && "$r" running >/dev/null 2>&1; then st=1; elif [ -x "$r" ]; then st=0; else continue; fi
+    [ "$f" = 1 ] && printf ','; f=1
+    printf '{"name":"%s","running":"%s"}' "$s" "$st"
+  done
+  printf ']'
+}
+
+# ---------- 组装 ----------
+kv devtime "$DEVTIME"
+kv hostname "$HOSTNAME"; kv model "$MODEL"; kv board_name "$BOARD"; kv kernel "$KERNEL"; kv arch "$ARCH"
+kv fw_version "$FW"; kv revision "$REV"
+kv uptime "$UPTIME_TXT"; kv load "$LOAD_TXT"
+kv mem_total "$MT"; kv mem_used "$MU"; kv mem_pct "$MEM_PCT"
+kv disk_total "$DT"; kv disk_used "$DU"; kv disk_pct "$DISK_PCT"
+kv cpuinfo "$CPUINFO"; kv proc_cnt "$PROC_N"; kv conn_cnt "$CONN_N"; kv temp "$TEMP"
+kv tz "$(uci_q system.@system[0].zonename)"; kv ntp "$(uci_q system.ntp.enabled)"
+kv coord_src "$( [ -n "$(uci_q ztjm.location.lat)" ] && printf 'UCI装点' || (command -v gpspipe >/dev/null 2>&1 && printf 'GPSD' || printf '') )"
+kv coord_self "$coord_s"; kv coord_peer "$coord_p"; kv distance "$dist"; kv bearing "$bear"
+kv role_self "$(uci_q ztjm.wds.role)"; kv bridge_mode "WDS"
+kv self_host "$HOSTNAME"; kv self_model "$MODEL"; kv self_ip "$self_ip"; kv self_mac "$self_mac"
+kv peer_host ""; kv peer_model ""; kv peer_ip "$peer_ip"; kv peer_mac "$pmac"
+kv rate_wlan "$RATE_W"; kv peer_rate_wlan "$RXP"; kv uptime_self "$UPTIME_TXT"
+kv rssi_self "$RSSI_S"; kv rssi_peer "$RSSI_P"; kv snr "$SNR"
+kv ssid "$SSID"; kv band "$WMODE"; kv freq_ch "$FREQ_CH"; kv channel "$FREQ"; kv bw_mhz ""
+kv txpower "$([ -n "$TXP" ] && printf "%s dBm" "$TXP")"; kv noise "$([ -n "$NOISE" ] && printf "%s dBm" "$NOISE")"; kv airtime ""
+kv ap_mode "$(uci_q wireless.@wifi-iface[0].mode)"; kv cli_cnt ""; kv cli_max ""
+kv theme_ver "$(cat /etc/ztjm-release 2>/dev/null | head -1)"
+kv theme_latest ""; kv autoupdate_interval "$(uci_q ztjm.autoupdate.interval)"; kv autoupdate_last ""; kv autoupdate_msg ""
+ka ifaces "$(ifaces_json)"
+ka routes "$(routes_json)"
+ka leases "$(leases_json)"
+ka radios "$(radios_json)"
+ka assoc "$(assoc_json)"
+ka neigh "$(neigh_json)"
+ka procs "$(procs_json)"
+ka mounts "$(mounts_json)"
+ka services "$(services_json)"
+ka ping "[]"
+ka assoc "$(assoc_json)"
+printf '{%s}\n' "${KV%,}"
+exit 0

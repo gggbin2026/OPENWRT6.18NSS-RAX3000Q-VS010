@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><title>WDS网桥 · ZTJM</title>
+<link rel="stylesheet" href="ztjm.css"></head><body><div class="lay">
+<aside class="side"><div class="brand">ZTJM</div><nav class="nav">
+<a href="ap.htm">AP 接入点</a><a href="wds.htm" class="on">WDS 网桥</a><a href="admin.htm">系统后台</a></nav></aside>
+<main class="main">
+<h1>WDS 网桥</h1>
+<div class="seg"><button class="on">主模式</button><button>客户端</button></div>
+<div class="metrics">
+ <div class="m"><span>角色</span><strong data-k="role">--</strong></div>
+ <div class="m"><span>链路</span><strong data-k="link_state">--</strong></div>
+ <div class="m"><span>RSSI</span><strong data-k="rssi_self">--</strong></div>
+ <div class="m"><span>距离</span><strong data-k="distance">--</strong></div>
+</div>
+<div class="hint">本页面所有数值均为设备实测值，取不到时显示 -- 。不显示任何示例或默认数值。</div>
+<div class="two">
+ <div class="card"><h3>本端</h3><dl class="kv">
+  <dt>主机名</dt><dd data-k="self_host">--</dd>
+  <dt>型号</dt><dd data-k="self_model">--</dd>
+  <dt>IP / MAC</dt><dd data-k="self_ipmac">--</dd>
+  <dt>连接速率</dt><dd data-k="rate_self">--</dd>
+  <dt>信号值</dt><dd class="sig"><span class="bar" id="sigSelf"><i class="cur"></i></span><span class="db" id="dbSelf">--</span></dd>
+  <dt>连接时长</dt><dd data-k="uptime_self">--</dd>
+  <dt>坐标</dt><dd data-k="coord_self">--</dd></dl></div>
+ <div class="card"><h3>对端</h3><dl class="kv">
+  <dt>主机名</dt><dd data-k="peer_host">--</dd>
+  <dt>型号</dt><dd data-k="peer_model">--</dd>
+  <dt>IP / MAC</dt><dd data-k="peer_ipmac">--</dd>
+  <dt>连接速率</dt><dd data-k="rate_peer">--</dd>
+  <dt>信号值</dt><dd class="sig"><span class="bar" id="sigPeer"><i class="cur"></i></span><span class="db" id="dbPeer">--</span></dd>
+  <dt>连接时长</dt><dd data-k="uptime_peer">--</dd>
+  <dt>坐标</dt><dd data-k="coord_peer">--</dd></dl></div>
+</div>
+<div class="card"><h3>有线网口</h3><table><thead><tr><th>网口</th><th>速率</th><th>状态</th></tr></thead>
+<tbody><tr><td data-k="p1">--</td><td data-k="s1">--</td><td><span class="tag" data-k="t1">--</span></td></tr>
+<tr><td data-k="p2">--</td><td data-k="s2">--</td><td><span class="tag" data-k="t2">--</span></td></tr></tbody></table></div>
+</main></div><script src="ztjm.js"></script></body></html>
