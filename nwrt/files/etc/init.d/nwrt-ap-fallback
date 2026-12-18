@@ -1,0 +1,14 @@
+#!/bin/sh /etc/rc.common
+# R137 · AP「可选 DHCP 模式」无上级 DHCP 回落检查（START=28，一次性后台、零常驻）
+#   出厂静态（lan_proto=static）时脚本内部秒退；不新增常驻、不动 netifd 静态地址。
+#   S21 下发 network.lan.proto=dhcp 后，netifd 起 udhcpc 需要一点时间拿到租约。
+#   这里只 fork 一个短命后台 shell：R103 开机即时回落 .241/22，再观察 9 秒
+#   拿到租约自动撤回落；init.d 本身立刻返回，不阻塞开机、不进 procd 常驻表。
+#   WDS / 手动静态在 nwrt-ap-fallback 内部直接秒退。
+START=28
+USE_PROCD=0
+start() {
+  [ -x /usr/sbin/nwrt-ap-fallback ] || return 0
+  ( /usr/sbin/nwrt-ap-fallback boot ) >/dev/null 2>&1 &
+  return 0
+}
