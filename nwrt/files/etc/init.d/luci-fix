@@ -125,11 +125,12 @@ start() {
   #    回退生效时 UBNT 项自动指向真实存在的官方目录，永远不指向空气、不白屏。
   uci -q delete luci.themes 2>/dev/null || true
   uci set luci.themes=internal
-  uci set luci.themes.UBNT="/luci-static/$theme"
+  # R170 · 下拉只注册 ZTJM（最新主题），原 ubnt 皮仅作静态兼容资源
+  uci set luci.themes.ZTJM="/luci-static/ztjm"
   uci commit luci
   # 4) R98：根路径进自研 WDS/AP 深色界面（/www/index.html 随 files 注入）。
   #    LuCI 原生后台收进界面右上角「高级设置」，仍是一套登录。
-  uci -q set uhttpd.main.index_page='index.html'
+  uci -q set uhttpd.main.index_page='ztjm.html'
   uci commit uhttpd
   # ── R98 · LuCI 登录页 / 后台深色 + 左侧按钮 + 24 小时制 ──────────
   #   6.18 ucode 的 sysauth.ut 不读 mediaurlbase 的 cascade.css（R69 注释），

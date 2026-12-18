@@ -62,7 +62,7 @@ check_after_merge(){
     || { echo "::error::R138 24 小时制 clock_hourcycle=h23 被覆盖层回退"; exit 1; }
   grep -q "option clock_timestyle '1'" openwrt/files/etc/config/system \
     || { echo "::error::R138 完整时区名 clock_timestyle=1 被覆盖层回退"; exit 1; }
-  grep -q "option index_page[[:space:]]*'index.html'" openwrt/files/etc/config/uhttpd \
+  grep -q "option index_page[[:space:]]*'ztjm.html'" openwrt/files/etc/config/uhttpd \
     || { echo "::error::R104-hotfix1 根入口被回退成 LuCI"; exit 1; }
   grep -q '^txpower=28' openwrt/files/etc/nwrt/user.cfg \
     || { echo "::error::R104-hotfix1 28dBm 被用途层 user.cfg 打回"; exit 1; }
@@ -472,15 +472,15 @@ esac
 ! grep -rqE 'nwrt-tick|WATCHDOG|kick_enabled|kick_rssi|kick_thr|deauth|巡检' "$INJ" \
   || { echo "::error::机器狗相关残留被编进固件"; BAD=1; }
 # 主题下拉只 UBNT 一项
-grep -q "luci.themes.UBNT" "$INJ/etc/init.d/luci-fix" \
-  || { echo "::error::UBNT 主题没注册"; BAD=1; }
+grep -q "luci.themes.ZTJM" "$INJ/etc/init.d/luci-fix" \
+  || { echo "::error::ZTJM 主题没注册"; BAD=1; }
 ! grep -q "'/luci-static/bootstrap'" "$INJ/etc/config/luci" \
   || { echo "::error::主题下拉里还有第二套皮"; BAD=1; }
-grep -q "index_page='index.html'" "$INJ/etc/init.d/luci-fix" \
-  || { echo "::error::R99 根入口不是自研界面 index.html"; BAD=1; }
+grep -q "index_page='ztjm.html'" "$INJ/etc/init.d/luci-fix" \
+  || { echo "::error::R170 根入口不是 ZTJM 跳转页 ztjm.html"; BAD=1; }
 # R99：必须验【值】+【实体】，不是只验「有 option index_page 这行」
-grep -qE "^[[:space:]]*option[[:space:]]+index_page[[:space:]]+'index.html'" "$INJ/etc/config/uhttpd" \
-  || { echo "::error::R99 uhttpd.index_page 值不是 index.html（IP 不会直达 AP/WDS 界面）"; BAD=1; }
+grep -qE "^[[:space:]]*option[[:space:]]+index_page[[:space:]]+'ztjm.html'" "$INJ/etc/config/uhttpd" \
+  || { echo "::error::R170 uhttpd.index_page 值不是 ztjm.html（IP 不会直达最新主题界面）"; BAD=1; }
 [ -s "$INJ/www/index.html" ] \
   || { echo "::error::R99 /www/index.html 缺失（IP 直达无页面）"; BAD=1; }
 grep -q 'class="side"' "$INJ/www/index.html" \

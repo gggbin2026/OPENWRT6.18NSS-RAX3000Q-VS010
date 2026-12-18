@@ -1,6 +1,6 @@
 # R90 · 逐字取自上游 package/network/services/uhttpd/files/uhttpd.config
 # 仅两处改动：config uhttpd main → 'main'（named，供 luci-fix 的 uhttpd.main 命中）
-#             R98 改 option index_page 'index.html'（IP 直进自研界面）
+#             R170 改 option index_page 'ztjm.html'（IP 直进最新 ZTJM 主题界面）
 # 其余字段（listen / cert / cgi_prefix / lua_prefix / timeout / config cert）一字未改，
 # 避免手写配置丢字段导致 uhttpd 起不来。
 # Server configuration
@@ -23,8 +23,8 @@ config uhttpd 'main'
 	# R90 · 静态根入口：不依赖 S18 luci-fix 开机动作。
 	# 上游 uhttpd.config 默认没有 index_page，R69 又删了 /www/index.html；
 	# R98：/www/index.html 已随 files.manifest 注入，IP 直进自研深色界面；
-	# 观感正是「主题 / 界面没注入」。files/ 覆盖层优先级高于包 conffile。
-	option index_page	'index.html'
+	# R170 起改为 ztjm.html 跳转页；原 /www/index.html 保留不删。files/ 覆盖层优先级高于包 conffile。
+	option index_page	'ztjm.html'
 
 	# Reject requests from RFC1918 IP addresses
 	# directed to the servers public IP(s).

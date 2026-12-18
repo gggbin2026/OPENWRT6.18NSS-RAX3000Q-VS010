@@ -1,4 +1,4 @@
-# VS010-6.18 · R169 —— 3 机型 × 2 模式 × 2 类型 = 12 包
+# VS010-6.18 · R170 —— 3 机型 × 2 模式 × 2 类型 = 12 包
 # device(vs010/rax3000q/mr3000d-ci) × profile(wds/ap) × image(factory=UBOOT, sysupgrade=SYS)
 # 修复：①主题脚本路径（工作目录统一 openwrt/）②Feeds exit 0 + pipefail ③OWD 未绑定
 name: Build WDS / AP 分固件（本仓定制 · 6.18NSS）
@@ -180,7 +180,20 @@ jobs:
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh" \
             --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" $STRICT 2>&1 | tail -40
 
-      - name: 核验主题/界面/实时数据/配置（R169）
+      - name: 拉取主题仓安装包并落地（R170 · apk 解包）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NWRT_PROFILE: ${{ matrix.profile }}
+        run: |
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
+
+      - name: 生成 ZTJM 根入口（R170）
+        env:
+          NWRT_PROFILE: ${{ matrix.profile }}
+        run: |
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-entry.sh"
+
+      - name: 核验主题/界面/实时数据/配置（R170）
         run: |
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/verify-runtime-contract.sh"
 
@@ -194,6 +207,8 @@ jobs:
           chkg www/cgi-bin/ztjm-data ''
           chkg etc/uci-defaults/30_ztjm-rpcd ''
           chkg www/luci-static/ubnt/cascade.css ''
+          chkg www/ztjm.html ''
+          chkg www/ztjm/${{ matrix.profile }}.htm ''
           python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/verify-rootfs.py" files "${{ matrix.profile }}" src
 
       - name: Download sources

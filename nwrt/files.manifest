@@ -92,3 +92,9 @@ www/luci-static/ubnt/nwrt-txpower.js
 www/luci-static/ubnt/fonts/argon.woff2
 www/cgi-bin/ztjm-data
 etc/uci-defaults/30_ztjm-rpcd
+www/ztjm.html
+www/ztjm/ap.htm
+www/ztjm/wds.htm
+www/ztjm/admin.htm
+www/luci-static/ztjm/css/cascade.css
+www/luci-static/ztjm/js/ztjm.js
