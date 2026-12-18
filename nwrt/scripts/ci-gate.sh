@@ -64,7 +64,7 @@ ck('⑦ nwrt/files 零孤儿',not(files-man),sorted(files-man)[:3])
 ck('⑦ files.manifest 零缺件',not(man-files),sorted(man-files)[:3])
 # ⑧ 编译链 / 保留5
 names=' '.join(str(st.get('name','')) for st in d['jobs']['build']['steps'])
-for n in ['合并 rootfs','拉取主题仓界面','核验主题/界面/实时数据/配置','固件内容回读','Download sources','Assemble .config','编译','定位产物并改名','上传本包']:
+for n in ['合并 rootfs','拉取主题仓界面','核验主题/界面/实时数据/配置','固件内容回读','Download sources','Assemble .config','编译','定位产物并改名','上传本套']:
     ck('⑧ 编译链含 '+n,n in names)
 ck('⑧ keep-five job 在且仅编译成功后跑','keep-five' in d['jobs'] and "needs.build.result == 'success'" in str(d['jobs']['keep-five'].get('if','')))
 ck('⑧ 编译时只留5条编译条目','编译时只留5条编译条目' in str(d['jobs']['meta']['steps']))
@@ -109,7 +109,7 @@ ck('⑪ 契约脚本查入口链','index_page=' in rd('nwrt/scripts/ci/verify-ru
 import re as _re
 _bs=d['jobs']['build']['steps']; _bj=d['jobs']['build']
 _m=d['jobs']['build']['strategy']['matrix']
-ck('⑫ R172 静态矩阵 3×2×2',_m.get('device')==['vs010','rax3000q','mr3000d-ci'] and _m.get('profile')==['wds','ap'] and _m.get('image')==['factory','sysupgrade'])
+ck('⑫ R175 静态矩阵 3×2（image 不进矩阵）',_m.get('device')==['vs010','rax3000q','mr3000d-ci'] and _m.get('profile')==['wds','ap'] and 'image' not in _m)
 ck('⑫ R172 无 fromJSON 动态矩阵','include: ${{ fromJSON' not in y and 'fromJSON(needs' not in y)
 ck('⑫ R172 无生成矩阵 step',not any(x.get('name')=='生成矩阵' for x in _bs))
 ck('⑫ R172 Gate step 在且用 printf 单行',any(x.get('id')=='gate' for x in _bs) and "printf 'go=%s" in str([x for x in _bs if x.get('id')=='gate'][0].get('run','')))
@@ -120,7 +120,7 @@ ck('⑫ R172 meta 在 build 之前','meta' in str(_bj.get('needs')))
 ck('⑫ R172 quoted heredoc 内无 shell 变量',not [v for st in [x for j in d['jobs'].values() for x in j.get('steps',[])] if isinstance(st.get('run'),str) for mm in _re.finditer(r"<<'(PY)'",st['run']) for v in _re.findall(r'\$[A-Za-z_][A-Za-z0-9_]*',st['run'][mm.end():].split('\nPY')[0]) if v.startswith('$GITHUB')])
 _ctr=[x for x in _bs if '核验主题/界面/实时数据/配置' in str(x.get('name'))]
 ck('⑫ R171 契约 step 带 NWRT_PROFILE',bool(_ctr) and 'NWRT_PROFILE' in str(_ctr[0].get('env',{})))
-ck('⑫ R172 产物命名对齐','VS010-6.18-R172-' in y)
+ck('⑫ R175 产物命名对齐','VS010-6.18-R175-' in y)
 ck('⑫ 保留5·编译时清理 step 在','编译时只留5条编译条目' in str(d['jobs']['meta']['steps']))
 ck('⑫ 保留5·keep-five job 在','keep-five' in d['jobs'] and "needs.build.result == 'success'" in str(d['jobs']['keep-five'].get('if','')))
 ck('⑫ 保留5·keep-five.sh 在且可跑',ex('nwrt/scripts/ci/keep-five.sh') and subprocess.run(['sh','-n',str(REPO/'nwrt/scripts/ci/keep-five.sh')],capture_output=True).returncode==0)
@@ -148,6 +148,19 @@ ck('⑭ luci-fix 不再以 ubnt 为初值/不再按 ubnt 覆盖层设回','  the
 ck('⑭ 运行期自检期望 ztjm.html','应 ztjm.html' in rd('nwrt/files/usr/sbin/nwrt-entry-check'))
 ck('⑭ 历史自检不再硬要 ubnt',"'/luci-static/ubnt'" not in rd('nwrt/scripts/offline-check.sh') and "mediaurlbase '/luci-static/ztjm'" in rd('nwrt/scripts/verify-rootfs-map.sh'))
 ck('⑭ 两份 ci-gate 一致',open(str(REPO/'ci-gate.sh'),'rb').read()==open(str(REPO/'nwrt/scripts/ci-gate.sh'),'rb').read())
+# ⑮ R175 · 参考 5.4 仓 r29.31：6 套编译，每套一次 make 自动出 UBOOT 刷机包 + SYS 升级包
+_art=[x for x in _bs if '定位产物并改名' in str(x.get('name'))]
+_up=[x for x in _bs if x.get('uses')=='actions/upload-artifact@v4']
+_gate=[x for x in _bs if x.get('id')=='gate'][0]
+ck('⑮ 组合数 = 6（3×2）',len(_m.get('device',[]))*len(_m.get('profile',[]))==6)
+ck('⑮ build.yml 无 matrix.image / inputs.image','matrix.image' not in y and 'inputs.image' not in y)
+ck('⑮ Gate 无 IMG_IN','IMG_IN' not in str(_gate.get('env',{})) and 'IMG_IN' not in str(_gate.get('run','')))
+ck('⑮ Assemble 不再传 --image','--image "${{ matrix.image }}"' not in y)
+ck('⑮ 定位产物一次收两类',bool(_art) and all(k in str(_art[0].get('run','')) for k in ("*-factory.bin","*-sysupgrade.bin","head -5")))
+ck('⑮ 无原生 sysupgrade 时复制兜底（照 5.4 如实写明）',bool(_art) and '内容逐字节相同' in str(_art[0].get('run','')))
+ck('⑮ 上传名不含 image',bool(_up) and 'matrix.image' not in str(_up[0].get('with',{})) and 'VS010-6.18-R175-' in str(_up[0].get('with',{})))
+ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j') for x in _bs)==1)
+ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

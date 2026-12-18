@@ -3,13 +3,14 @@
 # assemble-config.sh  ——  build.yml "Assemble .config" 的适配层（R162）
 # ------------------------------------------------------------
 # 【为什么有这个文件】
-#   build.yml 调的是:  assemble-config.sh --device X --profile Y --image Z
+#   R175: build.yml 调 assemble-config.sh --device X --profile Y（6 套编译）；
+#   --image 可选，默认 both：一套 .config 一次 make 同时出 factory + sysupgrade（同 5.4 r29.31）。
 #   仓里真正干活的却是: nwrt/config/gen-config.sh <WS> <DEV> <MODE> <BASE> <NSS>
 #   两者签名不一致，且旧 build.yml 引用的 assemble-config.sh 根本不存在
 #   → "Assemble .config" 步 exit 127 直接红（Actions #30 之后一直失败的真正根因）。
 #
-#   本脚本把 build.yml 的 --device/--profile/--image 翻译成 gen-config.sh 的
-#   位置参数，并补齐 gen-config.sh 缺失的 mr3000d-ci 机型与 image 口径。
+#   本脚本把 build.yml 的 --device/--profile 翻译成 gen-config.sh 的位置参数，
+#   并补齐 gen-config.sh 缺失的 mr3000d-ci 机型与 image 口径（默认 both）。
 #
 # 【机型映射】build.yml 名 → 上游 DEVICE 符号
 #   vs010       → cucc_vs010

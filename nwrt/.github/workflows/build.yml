@@ -1,5 +1,7 @@
-# VS010-6.18 · R172 —— 3 机型 × 2 模式 × 2 类型 = 12 包
-# device(vs010/rax3000q/mr3000d-ci) × profile(wds/ap) × image(factory=UBOOT, sysupgrade=SYS)
+# VS010-6.18 · R175 —— 3 机型 × 2 模式 = 6 套编译，每套自动出 UBOOT 刷机包 + SYS 升级包 = 12 份固件
+# device(vs010/rax3000q/mr3000d-ci) × profile(wds/ap)
+# ★ 参考 5.4 仓 r29.31/r29.64：一次 make 天然同时出 factory 与 sysupgrade；
+#   不把 image 拆成矩阵维度（12 个 job = 12 次重复 make，慢一倍还丢产物）。
 # 修复：①主题脚本路径（工作目录统一 openwrt/）②Feeds exit 0 + pipefail ③OWD 未绑定
 name: Build WDS / AP 分固件（本仓定制 · 6.18NSS）
 
@@ -18,12 +20,6 @@ on:
         default: 'both'
         type: choice
         options: [both, wds, ap]
-      image:
-        description: '固件类型（factory=UBOOT首次刷 / sysupgrade=系统升级 / both=都要）'
-        required: true
-        default: 'both'
-        type: choice
-        options: [both, factory, sysupgrade]
       source_ref:
         description: '上游 commit（留空=跟进最新）'
         required: false
@@ -80,19 +76,19 @@ jobs:
 
   build:
     needs: meta
-    name: ${{ matrix.device }} · ${{ matrix.profile }} · ${{ matrix.image }}
+    name: ${{ matrix.device }} · ${{ matrix.profile }}（UBOOT+SYS 一套两包）
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 2
-      # ★ R172 参考 5.4 仓 r29.64 运行方式：静态写死 3×2×2，不再 fromJSON 动态矩阵
-      #   （#35 就是 fromJSON 空输入导致 12 个 build job 一个没起来）。
-      #   表单筛选交给 Gate step 的 go 输出 + 各步 if，与 5.4 仓完全一致。
+      # ★ R175 参考 5.4 仓 r29.64：静态写死 3×2 = 6 套，不再 fromJSON 动态矩阵
+      #   （#35 是 fromJSON 空输入导致 job 一个没起来；R172 已修，这里再去掉多余的 image 维度）。
+      #   每套一次 make 同时产出 factory(=UBOOT 刷机) 与 sysupgrade(=系统升级)，
+      #   由「定位产物并改名」一次收两类；表单筛选交给 Gate 的 go + 各步 if，与 5.4 仓一致。
       matrix:
         device: [vs010, rax3000q, mr3000d-ci]
         profile: [wds, ap]
-        image: [factory, sysupgrade]
     defaults:
       run:
         shell: bash
@@ -104,15 +100,13 @@ jobs:
         env:
           DEV_IN: ${{ inputs.device }}
           PRO_IN: ${{ inputs.profile }}
-          IMG_IN: ${{ inputs.image }}
         run: |
           set -eu
           GO=true
           [ "$DEV_IN" = both ] || [ "$DEV_IN" = '${{ matrix.device }}' ] || GO=false
           [ "$PRO_IN" = both ] || [ "$PRO_IN" = '${{ matrix.profile }}' ] || GO=false
-          [ "$IMG_IN" = both ] || [ "$IMG_IN" = '${{ matrix.image }}' ] || GO=false
           printf 'go=%s\n' "$GO" >> "$GITHUB_OUTPUT"
-          echo "[gate] ${{ matrix.device }}/${{ matrix.profile }}/${{ matrix.image }} → $GO"
+          echo "[gate] ${{ matrix.device }}/${{ matrix.profile }} → $GO（一套出 UBOOT+SYS）"
       - name: Checkout 本仓定制层（nwrt/）
         if: steps.gate.outputs.go == 'true'
         uses: actions/checkout@v4
@@ -149,7 +143,7 @@ jobs:
       - name: 环境信息
         if: steps.gate.outputs.go == 'true'
         run: |
-          echo "matrix: ${{ matrix.device }} / ${{ matrix.profile }} / ${{ matrix.image }}"
+          echo "matrix: ${{ matrix.device }} / ${{ matrix.profile }} (UBOOT+SYS 一套两包)"
           echo "strict_theme: ${{ inputs.strict_theme }}"
           df -h . | tail -2
 
@@ -243,8 +237,7 @@ jobs:
             exit 1
           fi
           bash "$ASSEM" \
-            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" \
-            --image "${{ matrix.image }}" 2>&1 | tail -80
+            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tail -80
           echo "--- .config 关键核验 ---"
           grep -E '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_' .config | head || true
           grep -n 'luci-theme' .config | head -10 || true
@@ -255,52 +248,61 @@ jobs:
           make defconfig 2>&1 | tail -30
           make -j$(nproc) V=s 2>&1 | tail -400
 
-      - name: 定位产物并改名（factory=UBOOT / sysupgrade=SYS）
+      - name: 定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）
         if: steps.gate.outputs.go == 'true'
         id: art
         run: |
           set -e
-          IMG="${{ matrix.image }}"
           DEV="${{ matrix.device }}"
           PRO="${{ matrix.profile }}"
           ROOT="$(cd .. && pwd)"
-          case "$IMG" in
-            factory)    PAT='*-factory.bin';     PRE='UBOOT' ;;
-            sysupgrade) PAT='*-sysupgrade.bin';  PRE='SYS' ;;
-            *)          PAT='*-factory.bin';     PRE='FW' ;;
-          esac
-          F=$(find bin/targets -type f -name "$PAT" 2>/dev/null | sort | head -5)
-          if [ -z "$F" ]; then
-            echo "::error::未找到 $IMG 产物（$PAT）"
+          TAG="VS010-6.18-R175-${DEV}-${PRO}"
+          mkdir -p "$ROOT/out"
+          # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
+          #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
+          FF=$(find bin/targets -type f -name '*-factory.bin' 2>/dev/null | sort | head -5)
+          if [ -z "$FF" ]; then
+            echo "::error::未找到 factory(UBOOT 刷机) 产物"
             find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
             exit 1
           fi
-          TAG="VS010-6.18-R172-${DEV}-${PRO}-${IMG}"
-          mkdir -p "$ROOT/out"
           i=0
-          for f in $F; do
+          for f in $FF; do
             i=$((i + 1))
-            if [ "$i" = "1" ]; then
-              new="${TAG}.bin"
-            else
-              new="${TAG}-${PRE}-${i}.bin"
-            fi
+            if [ "$i" = "1" ]; then new="${TAG}-factory.bin"; else new="${TAG}-factory-UBOOT-${i}.bin"; fi
             cp "$f" "$ROOT/out/$new"
-            echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))"
+            echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))  [UBOOT 刷机包]"
           done
+          # ① 优先收源码树原生 sysupgrade 产物（名字不固定，自动发现，不硬编码）
+          SU=$(find bin/targets -type f -name '*-sysupgrade.bin' 2>/dev/null | sort | head -5)
+          j=0
+          if [ -n "$SU" ]; then
+            for f in $SU; do
+              j=$((j + 1))
+              if [ "$j" = "1" ]; then new="${TAG}-sysupgrade.bin"; else new="${TAG}-sysupgrade-SYS-${j}.bin"; fi
+              cp "$f" "$ROOT/out/$new"
+              echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))  [系统内升级包·原生]"
+            done
+          else
+            # ② 上游只出 factory 时：复制同一份镜像另命名，如实写明，不伪装成两种固件
+            cp "$(echo "$FF" | head -1)" "$ROOT/out/${TAG}-sysupgrade.bin"
+            echo "· [note] 源码树无原生 sysupgrade，复制 factory 镜像另命名（内容逐字节相同，仅用途/刷入命令不同）"
+            j=1
+          fi
+          echo "[art] ✅ 本套 $DEV/$PRO 共 $((i + j)) 份：UBOOT 刷机包 $i + SYS 升级包 $j"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: 上传本包（12 选 1）
+      - name: 上传本套（factory+sysupgrade 2 份）
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: VS010-6.18-R172-${{ matrix.device }}-${{ matrix.profile }}-${{ matrix.image }}
+          name: VS010-6.18-R175-${{ matrix.device }}-${{ matrix.profile }}
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
 
   summary:
-    name: 12 包汇总
+    name: 6 套 / 12 份汇总
     needs: build
     if: always()
     runs-on: ubuntu-latest
@@ -308,13 +310,13 @@ jobs:
       - name: 写汇总
         run: |
           {
-            echo "## VS010-6.18 · 3 × 2 × 2 = 12 包"
+            echo "## VS010-6.18 · 3 × 2 = 6 套编译 / 每套自动出 2 份 = 12 份固件"
             echo ""
             echo "| 维度 | 取值 |"
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | wds / ap |"
-            echo "| 类型 | factory(=UBOOT 首次刷) / sysupgrade(=系统升级) |"
+            echo "| 每套产物 | factory(=UBOOT 首次刷) + sysupgrade(=系统升级)，一次 make 同时出，参考 5.4 r29.31 |"
             echo ""
             echo "构建结果：\`${{ needs.build.result }}\`"
             echo ""

@@ -1,6 +1,6 @@
-# VS010-6.18 R174 累积补丁（含 R172/R173 全部修复）：相对线上 d614bed(R170)
+# VS010-6.18 R175 累积补丁（含 R172/R173/R174 全部）：相对线上 d614bed(R170)
 
-## 覆盖修改 (25)
+## 覆盖修改 (26)
 .github/workflows/build.yml
 CHECKSUMS.sha256
 ci-gate.sh
@@ -18,6 +18,7 @@ nwrt/files/usr/sbin/nwrt-factory-check
 nwrt/files/usr/sbin/nwrt-luci-check
 nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
 nwrt/scripts/ci-gate.sh
+nwrt/scripts/ci/assemble-config.sh
 nwrt/scripts/ci/verify-rootfs-主题回读.snippet.py
 nwrt/scripts/ci/verify-rootfs.py
 nwrt/scripts/ci/verify-runtime-contract.sh
