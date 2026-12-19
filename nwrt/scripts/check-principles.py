@@ -146,7 +146,7 @@ _r127_boot = ("( boot ) >/dev/null 2>&1 &" in _wb
               and "-lt 90" in _wb and "/dev/console" in _wb)
 _r126_ok  = "R126-LUCI-LEFT-MENU" in _r126_css and "#topmenu" in _r126_css and _r126_js and _r126_mf
 _rm135 = (R/"docs/刷机与验收.md").read_text(encoding="utf-8")
-_cur176 = (REPO/"VS010-6.18-配置清单-R177.md").read_text(encoding="utf-8")
+_cur176 = (REPO/"VS010-6.18-配置清单-R178.md").read_text(encoding="utf-8")
 _fl135 = (R/"docs/刷机与验收.md").read_text(encoding="utf-8")
 _rw135 = (REPO/"README.wds-ap.md").read_text(encoding="utf-8")
 _cl135 = _clist131

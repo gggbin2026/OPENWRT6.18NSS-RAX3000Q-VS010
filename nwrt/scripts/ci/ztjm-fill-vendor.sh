@@ -31,6 +31,23 @@ fill "$PRE/www/ztjm.html" "www/ztjm.html"
 # ③ 取数转发层（ztjm.js 硬编码 /www/cgi-bin/ztjm-data 的 URL 兼容）
 fill "$PRE/www/www/cgi-bin/ztjm-data" "www/www/cgi-bin/ztjm-data"
 [ -s "$FILES/www/www/cgi-bin/ztjm-data" ] && chmod 755 "$FILES/www/www/cgi-bin/ztjm-data" 2>/dev/null || true
+# ③之二 R178 · 安装包必件从预置层补齐（apk/raw 两路都失败时也不缺件）
+# 实时数据 CGI 也列入补齐：API/CDN 全失败时 fetch-apk 走 except 回退，没执行 CGI 落地
+fill "$PRE/www/cgi-bin/ztjm-data" "www/cgi-bin/ztjm-data"
+[ -s "$FILES/www/cgi-bin/ztjm-data" ] && chmod 755 "$FILES/www/cgi-bin/ztjm-data" 2>/dev/null || true
+for qe in usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm \
+          usr/lib/rpcd/acl.d/ztjm.json usr/lib/ztjm/ztjm-role.js \
+          usr/share/luci/menu.d/ztjm-role.json www/cgi-bin/ztjm-role etc/config/ztjm \
+          etc/init.d/ztjm-role etc/uci-defaults/30_ztjm-role \
+          etc/uci-defaults/31_ztjm-plugin-policy etc/ztjm/plugin-policy-6.18.conf \
+          usr/lib/ztjm/policy/plugin-policy-6.18.conf; do
+  fill "$PRE/$qe" "$qe"
+done
+for qe in usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm \
+          www/cgi-bin/ztjm-role etc/init.d/ztjm-role \
+          etc/uci-defaults/30_ztjm-role etc/uci-defaults/31_ztjm-plugin-policy; do
+  [ -s "$FILES/$qe" ] && chmod 755 "$FILES/$qe" 2>/dev/null || true
+done
 # ④ 标识最小兜底（不覆盖 vendor 同步脚本写好的详细版）
 [ -s "$FILES/etc/ztjm-release" ] || { mkdir -p "$FILES/etc"; printf 'ZTJM_KERNEL=6.18\nZTJM_PKG_FMT=apk\nZTJM_THEME_RES=resources-6.18\n' > "$FILES/etc/ztjm-release"; say "补 /etc/ztjm-release"; }
 [ -s "$Z/.ztjm-kernel" ] || printf 'ZTJM_KERNEL=6.18\nZTJM_LINUX_FULL=6.18.64\nZTJM_PKG_FMT=apk\n' > "$Z/.ztjm-kernel"
@@ -46,7 +63,9 @@ for q in 'www/luci-static/ztjm/cascade.css' 'www/luci-static/ztjm/ztjm.js' \
          'www/luci-static/ztjm/css/cascade.css' 'www/luci-static/ztjm/js/ztjm.js' \
          'www/luci-static/ztjm/ap.ut' 'www/luci-static/ztjm/wds.ut' 'www/luci-static/ztjm/admin.ut' \
          'www/luci-static/ztjm/login.htm' 'www/ztjm/ap.htm' 'www/ztjm/wds.htm' 'www/ztjm/admin.htm' \
-         'www/cgi-bin/ztjm-data' 'www/www/cgi-bin/ztjm-data' 'www/ztjm.html' 'etc/ztjm-release'; do
+         'www/cgi-bin/ztjm-data' 'www/www/cgi-bin/ztjm-data' 'www/ztjm.html' 'etc/ztjm-release' \
+         'usr/sbin/ztjm-role' 'usr/sbin/ztjm-update' 'www/cgi-bin/ztjm-role' \
+         'etc/uci-defaults/31_ztjm-plugin-policy' 'usr/lib/ztjm/policy/plugin-policy-6.18.conf'; do
   [ -s "$FILES/$q" ] || { echo "::error::[ztjm-fill] 缺 $q"; MISS=$((MISS+1)); }
 done
 if [ "$MISS" -gt 0 ]; then

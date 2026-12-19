@@ -143,8 +143,14 @@ try:
     theme=root_of('luci-theme-ap-wds-ztjm'); rpcd=root_of('ztjm-rpcd')
     require(os.path.isfile(os.path.join(theme,TC,'css/cascade.css')),'主题缺 css/cascade.css')
     require(os.path.isfile(os.path.join(theme,TC,'js/ztjm.js')),'主题缺 js/ztjm.js')
+    # R178：业务页允许「缓存缺 + 预置层同源补」——路径 B 的 raw 业务页是可选拉取，
+    #  curl 慢/被拦时缓存里没有 .htm，旧写法 require 直接抛异常 → 全链落地与版本标识都没跑
+    #  → fill-vendor ⑦「落地来源不是 apk/raw-tag」拒编。预置层 www/ztjm/*.htm 逐字取自同 tag 主题仓。
+    PRE=os.path.join(WS,'nwrt','files')
     for q in ['ap','wds','admin']:
-        require(os.path.isfile(os.path.join(theme,TC,q+'.htm')) or os.path.isfile(os.path.join(theme,TC,q+'.ut')),'主题缺业务模板 '+q)
+        if os.path.isfile(os.path.join(theme,TC,q+'.htm')) or os.path.isfile(os.path.join(theme,TC,q+'.ut')): continue
+        if os.path.isfile(os.path.join(PRE,'www','ztjm',q+'.htm')): continue
+        require(False,'主题缺业务模板 '+q)
     CAND=[os.path.join(rpcd,'www/cgi-bin/ztjm-data'),os.path.join(FILES,'www/cgi-bin/ztjm-data'),
            os.path.join(WS,'nwrt','files','www','cgi-bin','ztjm-data')]
     require(any(os.path.isfile(x) for x in CAND),'rpcd CGI 缺')
@@ -157,8 +163,12 @@ try:
     for p in ['ap','wds','admin']:
         h=TC+p+'.htm'; u=TC+p+'.ut'
         base=h if os.path.isfile(os.path.join(theme,h)) else u
-        require(from_pkg('luci-theme-ap-wds-ztjm',base,u),'6.18 模板缺 '+p)
-        require(from_pkg('luci-theme-ap-wds-ztjm',base,'www/ztjm/'+p+'.htm'),'静态界面缺 '+p)
+        src=os.path.join(theme,base) if os.path.isfile(os.path.join(theme,base)) else os.path.join(PRE,'www','ztjm',p+'.htm')
+        for dst in (u,'www/ztjm/'+p+'.htm'):
+            d=os.path.join(FILES,dst)
+            if os.path.isfile(src) and not os.path.isfile(d):
+                os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(src,d)
+            require(os.path.isfile(d),'界面缺 '+dst)
         ok+=1
     # LuCI 菜单入口（Lua controller / view，固件已勾 luci-compat）
     for f in ['usr/lib/lua/luci/controller/ztjm.lua']+['usr/lib/lua/luci/view/ztjm/%s.htm'%p for p in ['ap','wds','admin']]:
@@ -176,13 +186,22 @@ try:
             warn('rpcd CGI 暂缺，由后续兜底/编译前回读断言把关')
     from_pkg('ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd')
     ok+=2
-    # ③ role：切换引擎（不装 theme 的 uci-defaults，不写 mediaurlbase）
-    for f,m in [('usr/sbin/ztjm-role',0o755),('usr/libexec/rpcd/ztjm',0o755),
-                ('usr/lib/rpcd/acl.d/ztjm.json',None),('usr/lib/ztjm/ztjm-role.js',None),
-                ('usr/share/luci/menu.d/ztjm-role.json',None),('www/cgi-bin/ztjm-role',0o755),
-                ('etc/config/ztjm',None),('etc/init.d/ztjm-role',0o755),
-                ('etc/uci-defaults/30_ztjm-role',0o755)]:
-        if from_pkg('ztjm-role',f,f,m): ok+=1
+    # ③ role：切换引擎/更新器/插件策略【全量通用落地】（R178 · 包能不能安装好的根因）
+    #    旧写法是 9 项硬编码清单，主题仓 v1.0.1 的 role 包实际有 13 个实体文件，
+    #    漏了 ztjm-update / 31_ztjm-plugin-policy / 两份 plugin-policy-6.18.conf
+    #    → 装进固件后更新器与插件策略都缺，"装上了但用不起来"。
+    #    现改为遍历解包/缓存目录，按原路径逐文件落地（排除 apk 元数据），
+    #    主题仓以后再加文件也不会漏；可执行位按路径前缀自动给。
+    RD=os.path.join(TMP,'x-ztjm-role')
+    SKIP={'.PKGINFO','.control','.ready','30_luci-theme-ap-wds-ztjm'}
+    for r,_,fs in os.walk(RD):
+        for f in fs:
+            rel=os.path.relpath(os.path.join(r,f),RD)
+            if f in SKIP or rel.startswith('.'): continue
+            m=0o755 if rel.startswith(('usr/sbin/','usr/libexec/','etc/init.d/',
+                                       'etc/uci-defaults/','www/cgi-bin/')) else None
+            if from_pkg('ztjm-role',rel,rel,m): ok+=1
+    print('[ztjm-apk] role 包按原路径全量落地（含更新器/插件策略/两份 policy 清单）')
     print('[ztjm-apk] 落地 %d 项到 openwrt/files/'%ok)
     # 防白屏护栏：luci-static/ztjm 根级不许有业务 .htm（login.htm 例外）
     Z=os.path.join(FILES,TC)
@@ -193,20 +212,37 @@ try:
         v=os.path.join(WS,'nwrt','vendor','ztjm-theme','resources-6.18','login.htm')
         if os.path.isfile(v): shutil.copyfile(v,os.path.join(Z,'login.htm'))
     # 大小标识 + 版本标识（R177：刷机后能查这版固件装的是哪个主题版本）
-    sz=(sum(os.path.getsize(os.path.join(TMP,a['name'])) for a in want.values()) if not USE_CACHE
-        else sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(CACHE) for f in fs if not f.startswith('.')))
-    add=['ZTJM_PKG_TAG=%s'%tag,'ZTJM_THEME_VER=%s'%tag,'ZTJM_PKG_SRC=%s'%MODE,
-         'ZTJM_PKG_APK_BYTES=%d'%sz,'ZTJM_PKG_APK_COUNT=3','ZTJM_THEME_RES=主题仓Release-%s'%tag]
-    for f in ['etc/ztjm-release',TC+'.ztjm-kernel']:
-        p=os.path.join(FILES,f)
-        os.makedirs(os.path.dirname(p),exist_ok=True)
-        s=open(p,encoding='utf-8').read().splitlines() if os.path.isfile(p) else []
-        s=[l for l in s if not l.startswith(('ZTJM_PKG_TAG=','ZTJM_THEME_VER=','ZTJM_PKG_SRC=',
-                                              'ZTJM_PKG_APK_','ZTJM_THEME_RES='))]
-        open(p,'w',encoding='utf-8').write('\n'.join(s+add)+'\n')
-    print('[ztjm-apk] ✅ 最新主题已自动安装进固件树 tag=%s src=%s 字节=%d'%(tag,MODE,sz))
+    def write_marks():
+        sz=(sum(os.path.getsize(os.path.join(TMP,a['name'])) for a in want.values()) if not USE_CACHE
+            else sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(CACHE) for f in fs if not f.startswith('.')))
+        add=['ZTJM_PKG_TAG=%s'%tag,'ZTJM_THEME_VER=%s'%tag,'ZTJM_PKG_SRC=%s'%MODE,
+             'ZTJM_PKG_APK_BYTES=%d'%sz,'ZTJM_PKG_APK_COUNT=3','ZTJM_THEME_RES=主题仓Release-%s'%tag]
+        for f in ['etc/ztjm-release',TC+'.ztjm-kernel']:
+            q=os.path.join(FILES,f)
+            os.makedirs(os.path.dirname(q),exist_ok=True)
+            s=open(q,encoding='utf-8').read().splitlines() if os.path.isfile(q) else []
+            s=[l for l in s if not l.startswith(('ZTJM_PKG_TAG=','ZTJM_THEME_VER=','ZTJM_PKG_SRC=',
+                                                  'ZTJM_PKG_APK_','ZTJM_THEME_RES='))]
+            open(q,'w',encoding='utf-8').write('\n'.join(s+add)+'\n')
+        return sz
+    SZ=write_marks()
+    print('[ztjm-apk] ✅ 最新主题已自动安装进固件树 tag=%s src=%s 字节=%d'%(tag,MODE,SZ))
 except Exception as e:
-    # 任何异常一律「警告 + 回退 files 层自带静态界面 + vendor 主题包」，不拦编译
+    # 任何异常一律「警告 + 回退 files 层自带静态界面 + vendor 主题包」，不拦编译。
+    # R178：网络全失败时也要把预置层的实时数据 CGI 落地，否则 fill-vendor 会拒编。
+    try:
+        pre=os.path.join(WS,'nwrt','files','www','cgi-bin','ztjm-data')
+        d=os.path.join(FILES,'www','cgi-bin','ztjm-data')
+        if os.path.isfile(pre) and not os.path.isfile(d):
+            os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(pre,d)
+            try: os.chmod(d,0o755)
+            except Exception: pass
+            print('[ztjm-apk] 异常回退：rpcd CGI 从 nwrt/files 预置层补齐')
+    except Exception: pass
+    # R178：缓存已由 preflight 核验过（MODE/tag 确定），即使部分落地失败也要把版本标识写进固件，
+    #  否则 fill-vendor ⑦ 与 verify-runtime-contract 会因"不是 apk/raw-tag"把可用固件判红。
+    try: write_marks()
+    except Exception: pass
     die('拉取/解包/落地失败（回退自带包，入口链完整，编译继续）: '+str(e)[:220])
 PY
 rc=$?

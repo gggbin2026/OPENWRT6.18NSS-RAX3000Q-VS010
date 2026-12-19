@@ -42,4 +42,24 @@ fi
 RES="$(grep -rl 'USE_PROCD=1\|procd_set_param respawn' "$Z" "$R/etc/init.d" 2>/dev/null | head -3)"
 [ -z "$RES" ] || { echo "::error::主题/固件 init.d 出现常驻守护 $RES（长稳红线）"; exit 1; }
 echo "[R177] ✅ 主题版本可查 / 6.18 适用 / 零新增常驻（长时间用有据可依）"
+# ── R178 · 安装包能装好、能正常使用（不缺件 / 可执行 / 不抢主题 / 不瞎编速率） ──
+ROLE_OK=1
+for q in usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm \
+         usr/lib/ztjm/ztjm-role.js usr/share/luci/menu.d/ztjm-role.json \
+         www/cgi-bin/ztjm-role etc/config/ztjm etc/init.d/ztjm-role \
+         etc/uci-defaults/30_ztjm-role etc/uci-defaults/31_ztjm-plugin-policy \
+         etc/ztjm/plugin-policy-6.18.conf usr/lib/ztjm/policy/plugin-policy-6.18.conf; do
+  [ -s "$R/$q" ] || { echo "::error::安装包缺件 $q（装上了也用不起来）"; ROLE_OK=0; }
+done
+[ "$ROLE_OK" = 1 ] || exit 1
+for q in usr/sbin/ztjm-role usr/sbin/ztjm-update www/cgi-bin/ztjm-role \
+         www/cgi-bin/ztjm-data www/www/cgi-bin/ztjm-data etc/init.d/ztjm-role; do
+  [ -x "$R/$q" ] || echo "::warning::$q 无可执行位（落地脚本已 chmod 755，git 索引需保留）"
+done
+STEAL="$(grep -rlE 'uci[[:space:]]+(-q[[:space:]]+)?set.*(mediaurlbase|index_page)|option[[:space:]]+index_page' "$R/etc/uci-defaults" 2>/dev/null | head -3)"
+[ -z "$STEAL" ] || { echo "::error::uci-defaults 抢主题/入口 $STEAL（R282 约定只由 luci-fix 设）"; exit 1; }
+grep -q "var NA = '--'" "$Z/ztjm.js" || { echo "::error::ztjm.js 无 NA='--' 口径（取不到会瞎编速率）"; exit 1; }
+grep -q 'exec /www/cgi-bin/ztjm-data' "$R/www/www/cgi-bin/ztjm-data" || { echo "::error::转发层没 exec 真 CGI（实时数据全 --）"; exit 1; }
+echo "[R178] ✅ 安装包 12 项必件齐 / 可执行 / 不抢主题 / 取不到显示 -- / 转发层活"
+
 echo "[R170] ✅ 主题/界面/实时数据/配置/入口契约 PASS (kernel=6.18 ip=172.10.10.241 entry=/ztjm/$P.htm)"

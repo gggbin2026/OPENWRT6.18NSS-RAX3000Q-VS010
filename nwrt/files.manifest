@@ -100,3 +100,17 @@ www/luci-static/ztjm/css/cascade.css
 www/luci-static/ztjm/js/ztjm.js
 # R172 · 参考 5.4 仓 R193：ztjm.js 的 /www/cgi-bin/ztjm-data URL 兼容转发层
 www/www/cgi-bin/ztjm-data
+# R178 · 主题仓安装包(ztjm-role/rpcd)全量必件，编译期随 files/ 进固件
+usr/sbin/ztjm-role
+usr/sbin/ztjm-update
+usr/libexec/rpcd/ztjm
+usr/lib/rpcd/acl.d/ztjm.json
+usr/lib/ztjm/ztjm-role.js
+usr/share/luci/menu.d/ztjm-role.json
+www/cgi-bin/ztjm-role
+etc/config/ztjm
+etc/init.d/ztjm-role
+etc/uci-defaults/30_ztjm-role
+etc/uci-defaults/31_ztjm-plugin-policy
+etc/ztjm/plugin-policy-6.18.conf
+usr/lib/ztjm/policy/plugin-policy-6.18.conf
