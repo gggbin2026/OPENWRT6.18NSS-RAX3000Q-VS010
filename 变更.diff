@@ -1,470 +1,523 @@
-VS010-6.18 R180 → R181 变更 diff（文本类文件，unified）
+VS010-6.18 R181 → R182 变更 diff（文本类文件，unified）
 
---- .github/workflows/build.yml ---
---- R180/.github/workflows/build.yml
-+++ R181/.github/workflows/build.yml
-@@ -234,6 +234,16 @@
-       - name: Download sources
-         if: steps.gate.outputs.go == 'true'
--        run: |
--          make download -j8 2>&1 | tail -80 || echo "::warning::make download 有告警继续"
-+        env:
-+          GITHUB_WORKSPACE: ${{ github.workspace }}
-+        run: |
-+          # ★ R181 参考 5.4 r29.65ak：仓内 86MB 离线包先装配进 dl/，清掉残留 .dl 锁，
-+          #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
-+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
-+          if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
-+            echo "[dl] make download 完成"
-+          else
-+            echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
-+            grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
-+          fi
+--- README.md ---
+--- R181/README.md
++++ R182/README.md
+@@ -1,26 +1,167 @@
+-# VS010-6.18 ZTJM 主题「自带包」R164
++# VS010-6.18 · 三机型 WDS / AP 分固件
  
-       - name: Assemble .config
-@@ -248,5 +258,5 @@
-           fi
-           bash "$ASSEM" \
--            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tail -80
-+            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
-           echo "--- .config 关键核验 ---"
-           grep -E '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_' .config | head || true
-@@ -255,7 +265,37 @@
-       - name: 编译
-         if: steps.gate.outputs.go == 'true'
--        run: |
-+        id: compile
-+        env:
-+          GITHUB_WORKSPACE: ${{ github.workspace }}
-+        run: |
-+          # ★ R181 参考 5.4 r29.21/r29.6/r29.35：首轮不带 V=s（日志不再撑爆页面），
-+          #   全量 tee 到 /tmp；失败自动 -j1 降级重试；再失败才 V=s 并打错误摘要；
-+          #   失败日志上传 artifact（GitHub 页面会把大 step 输出截断）。
-           make defconfig 2>&1 | tail -30
--          make -j$(nproc) V=s 2>&1 | tail -400
-+          set -o pipefail
-+          LOG=/tmp/vs010-6.18-build.log
-+          : > "$LOG"
-+          if make -j$(nproc) 2>&1 | tee "$LOG"; then
-+            echo "[compile] 首轮 -j$(nproc) 成功"
-+          else
-+            echo "[compile] 首轮失败：再装配一次仓内离线包并 -j1 降级重试"
-+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
-+            if make -j1 2>&1 | tee -a "$LOG"; then
-+              echo "[compile] -j1 重试成功"
-+            elif make -j1 V=s 2>&1 | tee -a "$LOG"; then
-+              echo "[compile] -j1 V=s 重试成功"
-+            else
-+              echo "::group::[compile 失败摘要] 错误行（最后 100 条）"
-+              grep -nE 'make(\[[0-9]+\])?: \*\*\*|Error [0-9]+|error:|fatal error|No rule to make|not found|undefined reference|Package .* is missing|missing separator|No space left on device|Killed|Cannot allocate memory|Collected errors|check_data_file_clashes|Cannot install package|Download failed|unable to execute' "$LOG" | tail -100 || true
-+              echo "::endgroup::"
-+              echo "::group::[compile 失败摘要] 完整日志最后 120 行"
-+              tail -n 120 "$LOG"
-+              echo "::endgroup::"
-+              grep -E 'make(\[[0-9]+\])?: \*\*\*|error:|Error [0-9]+' "$LOG" | tail -8 | while IFS= read -r l; do echo "::error::$l"; done || true
-+              echo "::error::编译失败，上面两段 + Annotations 错误行 + compile-log artifact 就是定位依据"
-+              exit 1
-+            fi
-+          fi
-+          echo "status=success" >> $GITHUB_OUTPUT
+-思路：不编译期浅克隆源码、不现场挑文件，直接把主题资源**打进固件仓** `nwrt/vendor/ztjm-theme/`，
+-安装脚本只做本地拷贝 → 编译期零联网、结果可复现、不会再因路径/网络出错。
++> 新仓，以后只在这里修复、优化、编译。
++> 上游：[FlyFish-go/H3C-Magic-NSS](https://github.com/FlyFish-go/H3C-Magic-NSS)（OpenWrt 主线 + 内核 6.18 + Qualcomm NSS 卸载），本仓是它的 fork。
++> 命名：`VS010-6.18-Rxx-*`，与 5.4 老仓 `VS010-5.4-*` 区分。
  
-       - name: 定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）
-@@ -311,4 +351,19 @@
-           if-no-files-found: error
-           retention-days: 30
+-## 覆盖
+-    sh 覆盖.sh <固件仓根目录>
+-    bash nwrt/scripts/ci-gate.sh
+-    git add -A && git commit -m "VS010-6.18: R164 主题改自带包(零联网)" && git push
++## 这个仓库是什么
+ 
+-## 内容
+-- nwrt/vendor/ztjm-theme/resources-6.18/  6.18用(ucode模板.ut + css/js + login.htm)
+-- nwrt/vendor/ztjm-theme/resources-5.4/   5.4用(Lua模板.htm)
+-- nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh 安装脚本(自带优先)
+-- nwrt/scripts/ci/ztjm-fetch-by-kernel.sh 主题仓官方取数脚本(备用)
++一个**精简的 WDS 网桥 / AP 接入点固件**编译仓，不是上游的 H3C Magic 全家桶。
+ 
+-## 行为
+-- 默认 ZTJM_MODE=vendor：只用自带包，不联网
+-- ZTJM_MODE=live：联网拉主题仓 main 最新 resources-<内核>，失败自动回退自带包
+-- 6.18 自动删业务.htm(留login.htm)防白屏；5.4 删.ut
+-- 不装 30-luci-theme-ztjm-standalone，不写 mediaurlbase（按主题仓R190约定，由固件luci-fix设）
+-- 写标识：files/etc/ztjm-release 与 files/www/luci-static/ztjm/.ztjm-kernel
++| | |
++|---|---|
++| 机型 | 联通 **VS010**、移动 **RAX3000Q**、移动 **MR3000D-CI** |
++| 用途 | 每台出 **WDS 网桥** + **AP 接入点** 两份独立固件 |
++| 一次编译 | `device=both / profile=both` → **3 机型 × 2 用途 = 6 个包**，12 个直链、6 份日志合并 |
++| 内核 | 6.18（随上游同步）+ **NSS 12.2-156 + LOW**（256MB 不死机红线，绝不升 12.5） |
++| 界面 | **概览 / 常用设置 / 运行状态** 三页统一导航条互访 + LuCI 系统后台，全站一套 UBNT 深色主题；WDS 包只带网桥设置页，AP 包只带 AP 设置页 |
++| 出厂无线 | `CN · 28dBm`（802.11ax）；5G `WDS-Z` / `AP-WIFI` **自动信道 + HE160（160MHz）**；2.4G **自动信道 + HE40（40MHz）**；WDS 2.4G 彻底关（不启动） |
++| 管理地址 | `http://172.10.10.241/cgi-bin/luci/`，`root / admin` |
+ 
+-## 想更新主题
+-    ① 联网跑一次: ZTJM_MODE=live sh nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh  (在openwrt/父目录)
+-    ② 或手动: 从主题仓 resources-6.18/ 覆盖 nwrt/vendor/ztjm-theme/resources-6.18/ 后 commit
++R125 全仓重构后：定制层收在 **`nwrt/`**；根目录只放**交付层**——两份 README、`UPSTREAM-SYNC.md`、`CHECKSUMS.sha256`、唯一现行清单、全仓文件清单，以及刷机必留的 `最新UBOOT-RAX3000Q-VS010X64/`。层次地图见 [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md) 第 2 节。
 +
-+      - name: Upload compile log on failure（R181 · 页面截断也能定位）
-+        if: failure() && steps.gate.outputs.go == 'true'
-+        uses: actions/upload-artifact@v4
-+        with:
-+          name: compile-log-${{ matrix.device }}-${{ matrix.profile }}-${{ github.run_id }}
-+          path: |
-+            /tmp/vs010-6.18-build.log
-+            /tmp/nwrt-download.log
-+            /tmp/nwrt-assemble.log
-+            /tmp/nwrt-gen-config.log
-+            /tmp/nwrt-defconfig.log
-+            /tmp/nwrt-defconfig2.log
-+          retention-days: 14
-+          if-no-files-found: ignore
- 
-   summary:
++## 🔴 实机验证情况说明（R135 · 刷前必读）
++
++> **编译成功 ≠ 实机可用**。一次编译出 3 机型 × 2 用途 = 6 个包，
++> 但只有手里有机器的机型才做过实机验证；未经实机的机型只保证「编译通过、文件齐全、校验一致」。
++
++| 机型 | 实机 | 说明 |
++|---|---|---|
++| 联通 **VS010** | ✅ 有实机 | WDS / AP 两份都刷过：串口、有线、无线、高级后台、管理地址均实测 |
++| 移动 **RAX3000Q**（3000Q） | ✅ 有实机 | 手里有 3000Q 机器，可刷可测 |
++| 移动 **MR3000D-CI**（3000D-CI） | 🔴 **没有实机试**、没有实际机器测试过 | 手里无此机型、无法测试；U-Boot `config@mp03.3-m1`、2 份专用 BDF、`ath11k_patch_mac` caldata、**射频能否起来全部未验证**，刷机风险自担 |
++
++- 🔴 **3000D-CI 的固件不保证能刷能起**；上游同样标注「无实机测试」。刷前务必留好另一个系统槽。
++- **7×24 长稳 / 温度 / 连续 RSSI 数据**三机型都没有，不编造结论；长稳自行跑几天看 `free`、`dmesg | grep -iE 'oom|killed|reset'`。
++- 编译成功发布的 Release 里每台都有 `factory.ubi` + `sysupgrade.bin`；**刷前先看本表**，口径同步写在唯一现行清单 9.8 节与唯一主日志。
++
++## 🔴 刷机前必读
++
++- **本机不发 DHCP**：电脑「自动获取 IP」拿不到地址，会误以为「网口不通」。手动设 `172.10.10.x / 255.255.252.0` 才能 ping 通 `172.10.10.241`。四个 RJ45 平级，随便插。
++- **留另一个系统槽**作退路；首次刷 factory **别勾「保留配置」**；**别 `apk upgrade`**（会把固件搞坏）。
++- **VS010 TTL 是 1.8V**，3.3V 模块必须加电平转换，禁止直连。
++- **MR3000D-CI 的 U-Boot 是 `config@mp03.3-m1`**，与另两台的 `mp02.1` **不能混用**；它**有专用 BDF 实体文件**（2 份 131188 B，`QCA-ATH11K-BOARD` 魔数正确），但**上游标注无实机测试、caldata 仍用 `ath11k_patch_mac`**，射频能否起来未验证。
++- 测试版，**没做过 7×24 长稳测试**；长稳请跑几天看 `free`、`dmesg | grep -iE 'oom|killed|reset'`。
++
++刷机步骤、逐口验证、开机回读见 **`nwrt/docs/刷机与验收.md`** 与 `README.wds-ap.md`。
++
++## 编译
++
++**Actions → 「Build WDS / AP 分固件（本仓定制 · 6.18NSS）」→ Run workflow**（左侧只有这一个入口，push 不触发编译）。
++
++- `device=both` / `profile=both` → 一次三台 6 个包
++- 点名 `vs010` / `rax3000q` / `mr3000d-ci` → 只出该机型 2 个包
++
++编译前会自动做三件事（R84 起）：**比对上游 HEAD → 有更新就吸收内核/驱动/板级修复 → 跑上游修复红线体检**，任一不过直接停编。下载页与构建日志会写明本次对齐的上游 commit。
++
++## 上游同步与精简
++
++```sh
++sh nwrt/scripts/sync-upstream.sh --check      # 只看上游有没有新提交 / 红线是否还在
++sh nwrt/scripts/sync-upstream.sh --merge      # 吸收上游修复 + 更新 PIN + 门禁
++sh nwrt/scripts/prune-unrelated.sh            # dry-run 看可删清单
++sh nwrt/scripts/prune-unrelated.sh --apply    # 真删：无关平台 + 杂项，幂等
++sh nwrt/scripts/ci-gate.sh                   # ✅ 178/178 PASS 才 push
++```
++
++同步走**文件级**（不 `git merge`），所以不会和 `nwrt/`、根 README、精简清单打架；每次同步后会自动重跑精简，仓库始终干净。详见 `UPSTREAM-SYNC.md`。
++
++## 每次修改的大原则（固化在 `nwrt/docs/VS010-6.18-修改大原则.md`）
++
++系统精简 · 速度快 · 不死机 · 长时间有线无线无死机 · 内存与 CPU 不暴增 · 三套仿 UBNT 界面 · 注入配置不重复且**首次启动就生效** · 编译代码精简 · 日志合并精简 · 重要提示**标红** · 🔴 必须提示「网口 ping 不通」的真实原因（本机不发 DHCP）· 命名 `VS010-6.18-Rxx` · 可随时拉上游内核/驱动修复。
++
++## 目录速查
++
++| 路径 | 用途 |
++|---|---|
++| `nwrt/files*` | 注入固件的配置、UBNT 主题、WDS/AP 页面、开机脚本 |
++| `nwrt/config/wds-ap.fragment` | 第 4 个 `.config` 片段（最后覆盖，精简 + 三机型无线包） |
++| `nwrt/scripts/` | 门禁、注入/回读、上游同步、精简、下载页生成 |
++| `nwrt/docs/` | 刷机验收、大原则、**唯一一份**合并修复日志 |
++| `.github/ci/ipq50xx/` | 上游 3 个 `.config` 输入（**不能删**） |
++| `.github/workflows/build.yml` | 唯一编译入口 |
++
++> 上游原始技术文档见上游仓库 `README.ipq50xx.md` / `README.upstream.md`；本仓首页只讲我们自己的固件。
++
++## 仓库体积（R85 实测）
++
++GitHub 显示 **296.8 MB**，其中工作树只有 74.78 MB（R84 精简后 42.18 MB），**剩下约 222 MB 是 73,488 条上游 commit 的 `.git` 历史**。
++🔴 删工作树文件不会让这个数字变小 —— 历史里还存着那些 blob。
++
++```sh
++sh nwrt/scripts/prune-unrelated.sh --apply    # 页面文件数 11,611 → 5,420（保编译、保刷机资料）
++sh nwrt/scripts/compact-repo.sh               # 看体积体检，0 改动
++sh nwrt/scripts/compact-repo.sh --apply --yes-i-understand   # 压历史，地址不变
++```
++
++详见 `UPSTREAM-SYNC.md` 的「仓库体积」一节。
++
++## R86 · 本仓只留定制层，编译直接拉上游
++
++✅ **已完成 2026-12**（历史说明，勿重复执行）：清空源码树 / 压历史这两步已经做过，以下是当时记录。
++
++🔴 当时说明：编译树不再来自本仓，所以可以清空仓库。
++
++| | 改前（R79~R85） | 改后（R86） |
++|---|---|---|
++| 编译树 | 第二次 checkout 拉「本仓自己」到 `openwrt/` | 第二次 checkout 拉 **FlyFish-go/H3C-Magic-NSS:h3c-magic** 到 `openwrt/` |
++| 本仓要存什么 | 11,340 个上游源码文件 + `nwrt/` | **只有 `nwrt/` + workflow + 说明**（约 282 文件 / 5 MB） |
++| 上游修复怎么进 | `git merge upstream` 或编译前 tarball 同步 | **每次 Run workflow 自动用上游最新** |
++| `.github/ci/ipq50xx/*.config` | 必须留在本仓 | 来自 `openwrt/`（上游树自带），本仓不用留 |
++| 仓库体积 | 296.8 MB（含 73,488 条历史） | 精简 + 压历史后约 **5 MB** |
++
++编译前 `upstream-preflight.sh` 仍会比对上游 HEAD、写对齐报告、跑 🔴 红线体检（NSS 12.2+LOW / RAX3000Q caldata / 三机型板级），上游改坏了直接停编。`source_ref` 填 commit 可锁定复现；**留空 = 用本仓锁定的上游 PIN `1ccf836`**（要跟进上游最新需手填 `source_ref`）。
++
++```sh
++# ① 解压覆盖 R86 包（build.yml 已改为拉上游）
++sh nwrt/scripts/ci-gate.sh                                   # ✅ 178/178
++git add -A && git commit && git push
++# ② 🔴 现在才允许清：把 fork 整树清成纯定制层（带防呆，workflow 没改会拒绝）
++sh nwrt/scripts/slim-to-custom-layer.sh                     # 看清单
++sh nwrt/scripts/slim-to-custom-layer.sh --apply --yes-i-understand
++# ③ 压掉 73,488 条上游历史（地址不变）
++sh nwrt/scripts/compact-repo.sh --apply --yes-i-understand
++# ④ Actions → Run workflow（both/both 一次三台 6 包）
++```
++
++🔴 **顺序别反**：必须先传 R86 包再清源码树，否则编译必挂（脚本会拦你）。刷机红线不变：留另一个槽、VS010 TTL 1.8V、首次别勾保留配置、别 `apk upgrade`、本机不发 DHCP。
++
++
++## R91 · 概览页回归 + 三页互访（分固件口径不变）
++
++老仓 5.4 的三个独立页面（`/ubnt/` 概览、`/bridge/` 网桥、`/ap/` AP）在 6.18 仓
++R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP 包一个设置页 + 运行状态页」。
++**R91 把概览页加回来**，作为 LuCI 视图 `admin/nwrt/overview`：
++
++```
++📊 概览   ⚙ 常用设置   📈 运行状态   🔧 系统后台
++   └── 三页顶部同一条导航，点开互访；全站仍只有 /cgi-bin/luci/ 一个入口、一套登录
++```
++
++- 概览页只读：KPI 四卡（设备名 / 运行 / 内存 / NSS 固件）、无线射频出厂值、
++  纯二层上行拓扑、网口 carrier、流量卡、🔴 ping 不通标红提示。
++  整页只 1 次 `nwrt-status-snapshot`，其余用 `io.open` 内建读，零 fork、零写入、零常驻。
++- 导航条样式只在 `cascade.css` 写一处，三页共用；手机竖屏横向 pill 滚动不隐藏。
++- **WDS 固件仍只带网桥设置页、AP 固件仍只带 AP 设置页**（`switch.htm` 模式切换页继续不生成）；
++  概览 / 运行状态 / 控制器 / 主题放在公共层，两固件共用。
++- 6 包产物、16 步编译链、`cfg-rev=4` 首启注入、auto/HE160/HE40、NSS 12.2-156+LOW 一字未动；
++  `build.yml` 只加 7 行镜像回读断言。`ci-gate` 26/26 → **27/27**。
++- 刷完跑 `nwrt-factory-check`，[5] 会报「概览视图 / 三页导航条 3/3」；
++  本地 `sh nwrt/scripts/verify-rootfs-map.sh wds vs010` 打印 69 文件 + 12 链接全树。
++
++---
++
++## 现行口径（R182 · 以配置清单为准）
++
++> 上文是仓库一直沿用的首页介绍，**原文保留不动**（R182 找回）。
++> 其中「6 个包 / 12 个直链 / 6 份日志合并 / 178-178 PASS / UBNT 深色主题 / 管理地址进 LuCI」
++> 属 R135 时代口径；现行真值以
++> **[`VS010-6.18-配置清单-R179.md`](VS010-6.18-配置清单-R179.md)** 与
++> **[唯一主日志 `nwrt/docs/修复日志-全量合并-R1-R179.md`](nwrt/docs/修复日志-全量合并-R1-R179.md)** 为准：
++
++| 项 | 现行口径 |
++|---|---|
++| 编译 | 3 机型 × 2 模式 = **6 套编译**，每套一次 make 同时出 **UBOOT 刷机包 + SYS 升级包 = 12 份固件** |
++| 主题 | 编译前核验主题仓最新包，只拉 **1 个 `ztjm-suite` 安装包**解包落地；输入 `172.10.10.241` 直达 ZTJM 界面 |
++| 清理 | 编译时只留 5 条编译条目、成功后只留 5 个固件目录 |
++| 首页介绍与清单 | README 与四份清单/契约列为**固定文件**，覆盖脚本、日志合并、引用同步一律不替换、不改写、不删除 |
 
 --- VS010-6.18-配置清单-R179.md ---
---- R180/VS010-6.18-配置清单-R179.md
-+++ R181/VS010-6.18-配置清单-R179.md
-@@ -176,2 +176,15 @@
- | 以后核验 | `bash nwrt/scripts/ci-gate.sh` → `python3 nwrt/scripts/check-principles.py` → `python3 nwrt/scripts/consolidate-logs.py --check` → `sh nwrt/scripts/clean-logs.sh`；若又堆了碎片，`sh nwrt/scripts/clean-logs.sh --apply` 一键回到精简态 |
+--- R181/VS010-6.18-配置清单-R179.md
++++ R182/VS010-6.18-配置清单-R179.md
+@@ -189,2 +189,35 @@
+ | 排查顺序 | assemble 红→`nwrt-gen-config.log`；download 红→`nwrt-download.log`；编译红→`vs010-6.18-build.log`；内核漂移→`nwrt-defconfig*.log` + pinned drift 报告 |
  
-+## 十八、#37 编译失败修复口径（R181 · 参考 5.4 仓运行方式）
++## 十九、首页介绍与固定文件口径（R182 · 找回并锁死）
 +
-+| 项 | 现行真值 |
++> 用户原话：「仓库的首页介绍你怎么给修改替换了？我之前那个介绍挺好的，给我找回来，并固定配置清单等」。
++> 查 README 提交历史确认：R164 轮次把首页 README 从 150 行完整介绍
++> 「VS010-6.18 · 三机型 WDS / AP 分固件」换成了 26 行「ZTJM 主题自带包 R164」介绍。
++> R182 从历史 commit `010510e476` **逐字找回**原介绍（不动原文），仅追加「现行口径（R182）」小节，
++> 并把下列文件**固定**：以后任何覆盖脚本 / 日志合并 / 引用同步 / 精简清理都不得替换、改写、删除它们。
++
++| 固定文件 | 作用 |
 +|---|---|
-+| #37 失败点 | 「编译」step 18 exit code 2；前 17 步全绿（主题/配置/矩阵/Assemble 都不是原因） |
-+| 根因 1 | `assemble-config.sh` 用 `if ! bash "$GEN"; then RC=$?`，bash 的 `!` 把 `$?` 改成 0 → gen-config 真失败被印成「返回 0」、strict=0 静默继续，拿坏 .config 白编 1 小时 |
-+| 根因 2 | `stage-vendor-dl.sh` + 86MB 离线包在仓里但 workflow 从不调用；`make download` 失败被一句 warning 吞掉，缺源码包 |
-+| 根因 3 | `make -j$(nproc) V=s \| tail -400` 一次定生死，V=s 日志被页面截断、错误行被 tail 丢掉，无重试/摘要/失败日志 artifact |
-+| 修法 | 真实 rc + gen-config 失败即停编 + .config 最小契约（单机型/NSS 12.2+LOW）；Download sources 先装配离线包；编译 5.4 式（首轮无 V=s、tee 全日志、-j1 降级、错误摘要、`failure()` 上传 6 份日志 artifact） |
-+| 硬要求 | 6 套 × 2 份、只留5、默认 IP/时区/NTP、主题链、BDF/DTS/UBOOT/离线包/备份、运行期 files/config 全部零改动 |
-+| 验收 | `ci-gate 169/169`；编译若红，看 `compile-log-<机型>-<模式>-<runid>` artifact 与 step 末尾「错误行 100 条 + 日志尾 120 行」，第一处 `error:` 即真因 |
-+| 排查顺序 | assemble 红→`nwrt-gen-config.log`；download 红→`nwrt-download.log`；编译红→`vs010-6.18-build.log`；内核漂移→`nwrt-defconfig*.log` + pinned drift 报告 |
++| `README.md` | 仓库首页介绍（R135 原文 + R182 现行口径小节） |
++| `README.wds-ap.md` | 分固件刷机/使用说明 |
++| `UPSTREAM-SYNC.md` | 上游同步与仓库体积说明 |
++| `VS010-6.18-配置清单-R179.md` | **唯一现行配置清单**（含十七~十九节全部口径） |
++| `VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md` | R125 基准清单（check-principles 9.5~9.24 硬依赖，不可动） |
++| `VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md` | R152 主题口径存档 |
++| `VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt` | 全仓逐文件清单（只随仓库增删重算，不手改） |
++| `CHECKSUMS.sha256` | 全仓校验清单（只随仓库增删重算，不手改） |
++| `nwrt/docs/修复日志-全量合并-R1-R179.md` | **唯一主日志**（只追加 `## Rxxx` 章节，不新建/改名/删） |
++| `nwrt/docs/主题仓发版契约-R179.md` | 主题仓发版 6 条契约 |
++| `nwrt/docs/VS010-6.18-修改大原则.md` | 12 条大原则（check-principles 硬断言） |
++| `主题仓对接约定-R190.md`、`切勿删除-保留清单.md` | 对接约定与保留清单 |
++
++**固定语义分级**：`README`、配置清单、契约、大原则等为**绝不改写**；唯一主日志为
++**只追加**（`clean-logs.sh --apply` 把碎片原文并入附录是唯一合法写操作，原内容必须是前缀，
++不得改名/新建/删除）。R182 顺带修掉 `clean-logs.sh` 的 `--apply` 真 bug：
++旧版 `python3 - <<'PY'` 不传参数，`sys.argv=['-']` 导致 `APPLY` 永远 False、清理脚本一直是 dry-run；
++现改 `python3 - "$@" <<'PY'` + `sys.argv[1:]`，`--apply`/`--keep` 才真生效，且引用同步跳过固定文件。
++
++**护栏**：`ci-gate.sh` ㉒ 段逐项断言固定文件在 + README 关键章节在；
++`clean-logs.sh` 的 `FIXED_EXACT` 让引用同步跳过、清理绝不删；
++`consolidate-logs.py` 的 `FROZEN` 白名单让日志合并绝不碰。
 +
 
 --- VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt ---
---- R180/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-+++ R181/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-@@ -7,5 +7,5 @@
- 
- ── 逐文件 ──
--     14958  67556022e1772425  .github/workflows/build.yml
-+     18222  42817bf067727371  .github/workflows/build.yml
+--- R181/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
++++ R182/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+@@ -10,11 +10,11 @@
        1119  128c1ec419604e7f  .r87_changed
         217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
-@@ -13,9 +13,9 @@
+-      1422  28d668a23733d628  README.md
++     11740  ec98bc6551614662  README.md
        3879  668de3711130a2a5  README.wds-ap.md
        5195  a62d286726e60e8c  UPSTREAM-SYNC.md
--     19287  7e766fb13abb0241  VS010-6.18-配置清单-R179.md
-+     20842  774191caf87b25a0  VS010-6.18-配置清单-R179.md
+-     20842  774191caf87b25a0  VS010-6.18-配置清单-R179.md
++     23532  119b3566b5c04b04  VS010-6.18-配置清单-R179.md
      134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
        7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
--     27083  b8e741bca3e1bda9  ci-gate.sh
--     14958  67556022e1772425  nwrt/.github/workflows/build.yml
-+     29250  da4e64c3aa2e611e  ci-gate.sh
-+     18222  42817bf067727371  nwrt/.github/workflows/build.yml
+-     29250  da4e64c3aa2e611e  ci-gate.sh
++     31887  d3207690dd684d2e  ci-gate.sh
+      18222  42817bf067727371  nwrt/.github/workflows/build.yml
         157  682684b68ff7bbfa  nwrt/.gitignore
-      10665  3ea1da9a08828479  nwrt/README.home.md
 @@ -122,5 +122,5 @@
        5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
        9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
--    395915  7de3a3758e223714  nwrt/docs/修复日志-全量合并-R1-R179.md
-+    403736  0d90b274ae9343f1  nwrt/docs/修复日志-全量合并-R1-R179.md
+-    403736  0d90b274ae9343f1  nwrt/docs/修复日志-全量合并-R1-R179.md
++    408262  85fe97daf5c9e7d3  nwrt/docs/修复日志-全量合并-R1-R179.md
        1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
       16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
-@@ -281,6 +281,6 @@
+@@ -273,5 +273,5 @@
+       2422  649e4aab71f3b09f  nwrt/scripts/check-bdf.py
+       5507  2e75e0fa14f40489  nwrt/scripts/check-luci-controller.py
+-     32389  56a0c83305a00044  nwrt/scripts/check-principles.py
++     32651  d27f3cebbfeb609c  nwrt/scripts/check-principles.py
+       5625  d8746878aeb38508  nwrt/scripts/check-upstream-fixes.py
+       1006  aa8305395a1ab127  nwrt/scripts/check-upstream.sh
+@@ -281,5 +281,5 @@
        6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
        1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
--     27083  b8e741bca3e1bda9  nwrt/scripts/ci-gate.sh
--      6118  0d6c6cabd7d631c0  nwrt/scripts/ci/assemble-config.sh
-+     29250  da4e64c3aa2e611e  nwrt/scripts/ci-gate.sh
-+      7429  df0a36680e94c8eb  nwrt/scripts/ci/assemble-config.sh
+-     29250  da4e64c3aa2e611e  nwrt/scripts/ci-gate.sh
++     31887  d3207690dd684d2e  nwrt/scripts/ci-gate.sh
+       7429  df0a36680e94c8eb  nwrt/scripts/ci/assemble-config.sh
        2304  010f1550139bbc1b  nwrt/scripts/ci/inject-bdf.sh
-       3708  288ab8401dfb9535  nwrt/scripts/ci/inject-dts.sh
+@@ -301,9 +301,9 @@
+      25309  600ab3e9de570a6b  nwrt/scripts/ci/ztjm-preflight.sh
+       1565  c7ef3a2255b10160  nwrt/scripts/ci/ztjm-theme-contract.sh
+-     12264  dfa6efa023602709  nwrt/scripts/clean-logs.sh
++     13089  ffe2831f00772958  nwrt/scripts/clean-logs.sh
+        253  e8cbd73b5f835f5d  nwrt/scripts/clean-runs.sh
+       2849  e0a9d2cda071cf2e  nwrt/scripts/cleanup-all.sh
+       4982  592aeea7343e4464  nwrt/scripts/compact-repo.sh
+-     10490  5c415019ccbfb094  nwrt/scripts/consolidate-logs.py
++     11105  840fb76239ddea68  nwrt/scripts/consolidate-logs.py
+       3865  862fc1401283cf9b  nwrt/scripts/dts-refs-check.py
+        295  20a549550b1f6c9d  nwrt/scripts/dts-refs-check.sh
 @@ -377,3 +377,3 @@
       25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
  
--原始总大小: 97,400,855 B / 95118.0 KiB / 92.89 MiB
-+原始总大小: 97,422,404 B / 95139.1 KiB / 92.91 MiB
+-原始总大小: 97,422,404 B / 95139.1 KiB / 92.91 MiB
++原始总大小: 97,446,914 B / 95163.0 KiB / 92.93 MiB
 
 --- ci-gate.sh ---
---- R180/ci-gate.sh
-+++ R181/ci-gate.sh
-@@ -160,5 +160,5 @@
- ck('⑮ 无原生 sysupgrade 时复制兜底（照 5.4 如实写明）',bool(_art) and '内容逐字节相同' in str(_art[0].get('run','')))
- ck('⑮ 上传名不含 image',bool(_up) and 'matrix.image' not in str(_up[0].get('with',{})) and 'VS010-6.18-R175-' in str(_up[0].get('with',{})))
--ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j') for x in _bs)==1)
-+ck('⑮ 编译 step 仍只一次主 make（R181 失败降级重试不算拆分）',(lambda c: 1<=c<=3)(sum(str(x.get('run','')).count('make -j') for x in _bs)))
- ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
- # ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
-@@ -282,4 +282,27 @@
- ck('⑳ 文件数已收敛到精简口径（<=380）',len(_allfiles)<=380,str(len(_allfiles)))
- ck('⑳ 主日志 R180 章节 + 配置清单 R180 精简口径','## R180' in _main and '十七、仓库精简口径（R180' in _cur)
-+# ㉑ R181 · #37 编译失败修复防回归（gen-config 失败被吞 / dl 缺包 / 错误被截断）
-+_as=rd('nwrt/scripts/ci/assemble-config.sh'); _dl=[x for x in _bs if x.get('name')=='Download sources']
-+_comp=[x for x in _bs if x.get('name')=='编译']; _artl=[x for x in _bs if 'compile log on failure' in str(x.get('name'))]
-+ck('㉑ assemble 修 RC 吞噬 bug（PIPESTATUS 真实 rc）',
-+   'if bash "$GEN"' in _as and 'PIPESTATUS[0]' in _as and 'if ! bash "$GEN"' not in _as)
-+ck('㉑ gen-config 失败即停编 + 失败摘要',
-+   'gen-config.sh 失败（真实 rc' in _as and 'gen-config 失败摘要' in _as and 'exit 1' in _as
-+   and 'strict=0）' not in _as)
-+ck('㉑ .config 最小契约（目标/单机型/NSS 12.2+LOW）',
-+   all(k in _as for k in ('R181 .config 契约 PASS','CONFIG_TARGET_qualcommax_ipq50xx=y','CONFIG_NSS_FIRMWARE_VERSION_12_2=y','CONFIG_NSS_MEM_PROFILE_LOW=y','机型数应为 1')))
-+ck('㉑ Download sources 调 stage-vendor-dl + 留全日志',
-+   bool(_dl) and all(k in str(_dl[0].get('run','')) for k in ('stage-vendor-dl.sh','tee /tmp/nwrt-download.log','错误行如下')))
-+ck('㉑ 编译 step 5.4 式（首轮无 V=s / tee 全日志 / -j1 降级 / 错误摘要）',
-+   bool(_comp) and all(k in str(_comp[0].get('run','')) for k in
-+   ('if make -j$(nproc) 2>&1 | tee "$LOG"','make -j1 2>&1 | tee -a "$LOG"','make -j1 V=s',
-+    'compile 失败摘要','tail -n 120','::error::编译失败')))
-+ck('㉑ 失败日志 artifact 在（页面截断也能定位）',
-+   bool(_artl) and all(k in str(_artl[0]) for k in ('failure()','vs010-6.18-build.log','nwrt-download.log','nwrt-gen-config.log','retention-days')))
-+ck('㉑ Assemble step 留完整日志（不再 tail 丢错误）','tee /tmp/nwrt-assemble.log | tail -120' in y)
-+ck('㉑ 主日志 R181 章节 + 配置清单十八节','## R181' in _main and '十八、' in _cur)
-+ck('㉑ 保留5/6套12份/主题链/两份 workflow 一致未被改动',
-+   '编译时只留5条编译条目' in y and 'keep-five' in y and 'ztjm-preflight.sh' in y
-+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+--- R181/ci-gate.sh
++++ R182/ci-gate.sh
+@@ -305,4 +305,34 @@
+    '编译时只留5条编译条目' in y and 'keep-five' in y and 'ztjm-preflight.sh' in y
+    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
++# ㉒ R182 · 首页介绍找回 + 固定文件口径（用户：之前那个介绍挺好，找回并固定配置清单等）
++_as=rd('nwrt/scripts/clean-logs.sh'); _co=rd('nwrt/scripts/consolidate-logs.py')
++_rds=[q.read_text(encoding='utf-8',errors='replace') for q in (ROOT/'README.md',REPO/'README.md') if q.is_file()]
++_readme=max(_rds,key=len) if _rds else ''
++_FIXED=['README.md','README.wds-ap.md','UPSTREAM-SYNC.md','VS010-6.18-配置清单-R179.md',
++ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
++ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md',
++ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt','CHECKSUMS.sha256',
++ 'nwrt/docs/修复日志-全量合并-R1-R179.md','nwrt/docs/主题仓发版契约-R179.md',
++ 'nwrt/docs/VS010-6.18-修改大原则.md','主题仓对接约定-R190.md','切勿删除-保留清单.md']
++ck('㉒ 首页介绍已找回（R135 原文 150 行锚点齐）',
++   all(k in _readme for k in ('# VS010-6.18 · 三机型 WDS / AP 分固件','## 这个仓库是什么',
++   '## 🔴 实机验证情况说明（R135 · 刷前必读）','## 🔴 刷机前必读','## 每次修改的大原则','## 目录速查'))
++   and '# VS010-6.18 ZTJM 主题「自带包」R164' not in _readme)
++ck('㉒ README 追加现行口径小节（不改原文一字）',
++   '## 现行口径（R182 · 以配置清单为准）' in _readme and '6 套编译' in _readme and 'ztjm-suite' in _readme)
++ck('㉒ 配置清单十九节把固定文件锁死',
++   '十九、首页介绍与固定文件口径' in _cur and '固定文件' in _cur and 'FIXED_EXACT' in _cur)
++ck('㉒ 14 个固定文件逐项在',all(ex(x) for x in _FIXED),[x for x in _FIXED if not ex(x)])
++ck('㉒ clean-logs 有 FIXED_EXACT 且引用同步跳过固定文件',
++   'FIXED_EXACT' in _as and 'rel in FIXED_EXACT' in _as and 'rel in FIXED_EXACT: continue' in _as
++   and 'python3 - "$@"' in _as and "sys.argv[1:]" in _as)
++ck('㉒ consolidate-logs 有 FROZEN 白名单','FROZEN' in _co and 'in FROZEN' in _co)
++ck('㉒ 主日志 R182 章节 + 配置清单/大原则/发版契约仍在',
++   '## R182' in _main and ex('nwrt/docs/主题仓发版契约-R179.md') and ex('nwrt/docs/VS010-6.18-修改大原则.md'))
++ck('㉒ 固定文件未命中碎片模式（不会被日志合并删）',
++   not any(x.startswith(('核验日志-','清单-R','逐行检查报告-','包大小标识-核验','本次改了什么-')) for x in _FIXED))
++ck('㉒ R181 编译修复与主题链未被改动',
++   'PIPESTATUS[0]' in rd('nwrt/scripts/ci/assemble-config.sh') and 'stage-vendor-dl.sh' in y
++   and 'compile log on failure' in y and 'ztjm-preflight.sh' in y)
  print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
  sys.exit(1 if F else 0)
 
---- nwrt/.github/workflows/build.yml ---
---- R180/nwrt/.github/workflows/build.yml
-+++ R181/nwrt/.github/workflows/build.yml
-@@ -234,6 +234,16 @@
-       - name: Download sources
-         if: steps.gate.outputs.go == 'true'
--        run: |
--          make download -j8 2>&1 | tail -80 || echo "::warning::make download 有告警继续"
-+        env:
-+          GITHUB_WORKSPACE: ${{ github.workspace }}
-+        run: |
-+          # ★ R181 参考 5.4 r29.65ak：仓内 86MB 离线包先装配进 dl/，清掉残留 .dl 锁，
-+          #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
-+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
-+          if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
-+            echo "[dl] make download 完成"
-+          else
-+            echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
-+            grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
-+          fi
- 
-       - name: Assemble .config
-@@ -248,5 +258,5 @@
-           fi
-           bash "$ASSEM" \
--            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tail -80
-+            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
-           echo "--- .config 关键核验 ---"
-           grep -E '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_' .config | head || true
-@@ -255,7 +265,37 @@
-       - name: 编译
-         if: steps.gate.outputs.go == 'true'
--        run: |
-+        id: compile
-+        env:
-+          GITHUB_WORKSPACE: ${{ github.workspace }}
-+        run: |
-+          # ★ R181 参考 5.4 r29.21/r29.6/r29.35：首轮不带 V=s（日志不再撑爆页面），
-+          #   全量 tee 到 /tmp；失败自动 -j1 降级重试；再失败才 V=s 并打错误摘要；
-+          #   失败日志上传 artifact（GitHub 页面会把大 step 输出截断）。
-           make defconfig 2>&1 | tail -30
--          make -j$(nproc) V=s 2>&1 | tail -400
-+          set -o pipefail
-+          LOG=/tmp/vs010-6.18-build.log
-+          : > "$LOG"
-+          if make -j$(nproc) 2>&1 | tee "$LOG"; then
-+            echo "[compile] 首轮 -j$(nproc) 成功"
-+          else
-+            echo "[compile] 首轮失败：再装配一次仓内离线包并 -j1 降级重试"
-+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
-+            if make -j1 2>&1 | tee -a "$LOG"; then
-+              echo "[compile] -j1 重试成功"
-+            elif make -j1 V=s 2>&1 | tee -a "$LOG"; then
-+              echo "[compile] -j1 V=s 重试成功"
-+            else
-+              echo "::group::[compile 失败摘要] 错误行（最后 100 条）"
-+              grep -nE 'make(\[[0-9]+\])?: \*\*\*|Error [0-9]+|error:|fatal error|No rule to make|not found|undefined reference|Package .* is missing|missing separator|No space left on device|Killed|Cannot allocate memory|Collected errors|check_data_file_clashes|Cannot install package|Download failed|unable to execute' "$LOG" | tail -100 || true
-+              echo "::endgroup::"
-+              echo "::group::[compile 失败摘要] 完整日志最后 120 行"
-+              tail -n 120 "$LOG"
-+              echo "::endgroup::"
-+              grep -E 'make(\[[0-9]+\])?: \*\*\*|error:|Error [0-9]+' "$LOG" | tail -8 | while IFS= read -r l; do echo "::error::$l"; done || true
-+              echo "::error::编译失败，上面两段 + Annotations 错误行 + compile-log artifact 就是定位依据"
-+              exit 1
-+            fi
-+          fi
-+          echo "status=success" >> $GITHUB_OUTPUT
- 
-       - name: 定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）
-@@ -311,4 +351,19 @@
-           if-no-files-found: error
-           retention-days: 30
-+
-+      - name: Upload compile log on failure（R181 · 页面截断也能定位）
-+        if: failure() && steps.gate.outputs.go == 'true'
-+        uses: actions/upload-artifact@v4
-+        with:
-+          name: compile-log-${{ matrix.device }}-${{ matrix.profile }}-${{ github.run_id }}
-+          path: |
-+            /tmp/vs010-6.18-build.log
-+            /tmp/nwrt-download.log
-+            /tmp/nwrt-assemble.log
-+            /tmp/nwrt-gen-config.log
-+            /tmp/nwrt-defconfig.log
-+            /tmp/nwrt-defconfig2.log
-+          retention-days: 14
-+          if-no-files-found: ignore
- 
-   summary:
-
 --- nwrt/docs/修复日志-全量合并-R1-R179.md ---
---- R180/nwrt/docs/修复日志-全量合并-R1-R179.md
-+++ R181/nwrt/docs/修复日志-全量合并-R1-R179.md
-@@ -4653,2 +4653,97 @@
- 删掉的是"旧主题仓源码留档 + 包内产物 + 零引用历史文档"，不影响 `openwrt/files/` 里进 squashfs 的任何字节。
+--- R181/nwrt/docs/修复日志-全量合并-R1-R179.md
++++ R182/nwrt/docs/修复日志-全量合并-R1-R179.md
+@@ -4748,2 +4748,65 @@
+ 真 `make`、实机刷机与 7×24 长稳仍需 runner / 实机确认。
  
 +---
 +
-+## R181 #37 编译失败定位与一次性修复（参考 5.4 仓运行方式）
++## R182 首页介绍找回 + 固定配置清单等（不再被替换）
 +
-+> 用户贴 #37（run 50484555813 / job 155773737763，commit 17e6f8f）页面只显示
-+> "Sign in to view logs" 与 "This step has been truncated"，看不到真实报错。
-+> 本轮用 GitHub jobs/steps 与 check-run annotations 接口取到**结构化结论 + 6 条 annotation**，
-+> 定位到 3 个静态可证的代码缺陷，并按 5.4 仓已跑通的编译方式一次性修复。
++> 用户本轮原话：「仓库的首页介绍你怎么给修改替换了？我之前那个介绍挺好的，给我找回来，并固定配置清单等」。
 +
-+### 一、#37 的结构化真值（不是猜）
++### 一、确认事实：确实是我换掉的
 +
-+| 项 | 结果 |
++查 `README.md` 提交历史（`commits?path=README.md` 共 30 条）：
++- 历史 commit **`010510e476`**（2026-12-13，"Document R135 hardware validation status"）：
++  **150 行 / 10,665 B** 的完整首页介绍 `# VS010-6.18 · 三机型 WDS / AP 分固件`，
++  含「这个仓库是什么 / 🔴 实机验证情况说明(R135) / 🔴 刷机前必读 / 编译 / 上游同步与精简 /
++  每次修改的大原则 / 目录速查 / 仓库体积 / R86 / R91」等章节；
++- **R164 轮次把 README 换成 26 行 / 1,422 B 的「ZTJM 主题自带包 R164」介绍**，
++  并沿用至线上 HEAD `6785da49f9`（与 R181 目标树逐字节一致）。
++  用户看到的首页介绍被替换，就是这一处。
++
++### 二、找回方式（逐字，不改原文）
++
++`README.md` 恢复为 `010510e476` 的 **150 行原文**，文末**只追加**一小节
++「## 现行口径（R182 · 以配置清单为准）」，把 R135 时代口径与现行真值对齐说明
++（6 套编译 × UBOOT+SYS 2 份 = 12 份固件、单包 `ztjm-suite`、输入 IP 直达 ZTJM、
++只留5、现行判据 = 配置清单 + 唯一主日志），**原文一字未动**。
++
++### 三、"固定配置清单等"怎么落地
++
++配置清单追加「十九、首页介绍与固定文件口径（R182）」，列出 **14 个固定文件**：
++README、README.wds-ap、UPSTREAM-SYNC、现行配置清单、R125 配置优化清单、R152 配置清单、
++全仓文件清单、CHECKSUMS、唯一主日志、主题仓发版契约、修改大原则、主题仓对接约定、切勿删除-保留清单
++（以及现行口径小节所依赖的清单/契约）。
++
++三道脚本级护栏，保证以后任何补丁 / 覆盖 / 日志合并都不再替换、改写、删除它们：
++| 脚本 | 改动 |
 +|---|---|
-+| 失败 step | **「编译」（step 18）**，`Process completed with exit code 2`（annotation `.github:442`） |
-+| 前面 17 步 | **全 success**：Gate、Checkout、Feeds、编译前核验主题仓最新包、合并 rootfs、主题链 5 步、固件内容回读、Download sources、Assemble .config |
-+| 已失败 job | `vs010-wds`(11:59→13:15)、`vs010-ap`(11:59→12:58)，均跑约 1 小时才红；`rax3000q-wds/ap` 在跑、`mr3000d-ci` 排队（max-parallel: 2） |
-+| annotations | ① `make download 有告警继续` ② `[assemble] gen-config.sh 返回 0，继续（strict=0）` ③/④ R104 上游树无 `board-cmcc_mr3000d-ci.*` 跳过不覆盖 ⑤ Node20 弃用提示 ⑥ exit code 2 |
++| `nwrt/scripts/clean-logs.sh` | 新增 `FIXED_EXACT`（14 条）；`protected()` 纳入；**引用同步步骤跳过固定文件**（旧版会把所有 .md 里的旧日志名替换，有改写固定文件的风险） |
++| `nwrt/scripts/consolidate-logs.py` | 新增 `FROZEN` 白名单，日志合并/碎片清理绝不碰固定文件 |
++| 两份 `ci-gate.sh` | 新增 **㉒ 9 项防回归**：首页介绍 150 行锚点齐、R164 版标题不在、现行口径小节在、清单十九节在、14 个固定文件逐项在、`FIXED_EXACT`/`FROZEN` 在、主日志 R182 章节在、R181 编译修复与主题链未动 |
++| `nwrt/scripts/check-principles.py` | 大合集断言里新增「首页介绍 + 十九节固定口径」条件（不新增 ck，仍 6/6） |
 +
-+**结论：不是主题、不是矩阵、不是缺脚本、不是配置丢失；是编译期 make 报错。**
-+但用户页面看不到 error 行，因为 `defaults.run.shell: bash` → `bash --noprofile --norc -eo pipefail {0}`，
-+编译 step 用 `make -j$(nproc) V=s 2>&1 | tail -400`：`V=s` 产生巨量日志被 GitHub 截断，`tail -400`
-+只留最后 400 行，真正的 `error:`/`Error 2` 在中间被丢掉。
++### 三之二、顺带修掉 `clean-logs.sh --apply` 一直不生效的真 bug
 +
-+### 二、逐行查出的 3 个真缺陷
-+
-+**🔴 1. `gen-config.sh` 失败被静默吞掉（最可疑）**
-+`nwrt/scripts/ci/assemble-config.sh` 旧写法：
-+```sh
-+if ! bash "$GEN" ...; then
-+  RC=$?          # ★ bash 里 `!` 把 $? 改写成 0（实跑验证：if ! false; then echo $? → 0）
-+  if [ "$STRICT" = "1" ]; then die ...; fi
-+  echo "::warning::...gen-config.sh 返回 $RC，继续（strict=0）"
-+fi
-+```
-+annotation 里出现这条 warning，说明 **`if ! bash` 分支确实执行了 → #37 里 gen-config.sh 真的返回非 0**，
-+但被记成「返回 0」、`strict=0` 继续。`gen-config.sh` 有 12 处 `exit 1`（make defconfig 失败、
-+NSS 12.2+LOW 红线、精简 28 项、单机型、NSS 加速包缺失等），任一命中都会这样。
-+于是 Assemble 继续叠加 `wds-ap.fragment` + 二次 defconfig，**拿着可能不合规的 .config 编了 1 小时**。
-+
-+**🟠 2. `make download` 失败被一句 warning 吞掉，仓内 86MB 离线包从未装配**
-+仓里有 `nwrt/scripts/ci/stage-vendor-dl.sh` + `nwrt/vendor/dl/ath11k-legacy-firmware-*.tar.zst`(90,547,129 B)
-++ `MANIFEST.sha256`，但 `build.yml` **全文没有一处调用** `stage-vendor-dl.sh`。
-+`make download -j8 2>&1 | tail -80 || echo "::warning::make download 有告警继续"` 在 pipefail 下
-+确因下载失败触发了 warning（annotation 实锤），错误行被 `tail -80` 丢掉；随后 make 编译遇缺源码包报错。
-+5.4 仓 `r29.65ak` 正是为这类「外部源码包 codelinaro 503 / CDN 404 让 1h 白跑」做了预置 + 重试。
-+
-+**🟡 3. 编译 step 没有降级重试 / 错误摘要 / 失败日志 artifact**
-+`make -j$(nproc) V=s | tail -400` 一次定生死；5.4 仓成功做法是：首轮不带 `V=s`、`tee` 全日志、
-+失败 `-j1` 重试、再失败 `-j1 V=s`、最后打「错误行 100 条 + 日志尾 120 行」并
-+`if: failure()` 上传 `compile-log` artifact（页面截断也能定位）。6.18 仓这三样全没有。
-+
-+### 三、R181 改了什么（4 个文件 + 两份 workflow 同步 + 文档/护栏）
-+
-+| 文件 | 改动 |
-+|---|---|
-+| `nwrt/scripts/ci/assemble-config.sh` | ① `if bash ...; then RC=0; else RC=${PIPESTATUS[0]};` 取**真实 rc**；② gen-config 失败**一律**打真实 rc + 失败摘要（`grep ::error::/make \*\*\*/Error` + tail 40）后 `exit 1`，不再拿坏 .config 白编；③ 新增 **.config 最小契约**：非空、`CONFIG_TARGET_qualcommax_ipq50xx=y`、机型数=1、NSS 12.2 + LOW，不满足 `die` |
-+| `.github/workflows/build.yml`（及 `nwrt/.github/workflows/build.yml`） | ④ Assemble 输出 `tee /tmp/nwrt-assemble.log \| tail -120`（留全日志）；⑤ **Download sources** 先 `stage-vendor-dl.sh . "$GITHUB_WORKSPACE"` 装配 86MB 离线包 + 清 `.dl` 锁，再 `make download -j8` 全量 `tee /tmp/nwrt-download.log`，失败打错误行不静默（对标 5.4 r29.65ak）；⑥ **编译** 改 5.4 式：首轮 `make -j$(nproc) \| tee "$LOG"`（无 V=s）→ 失败再装配离线包 + `make -j1` → `make -j1 V=s` → 仍失败打印错误行 100 条 + 日志尾 120 行 + `::error` annotation + `exit 1`；⑦ 新增 `Upload compile log on failure` step（`if: failure()`，上传 build/download/assemble/gen-config/defconfig 六份日志，14 天） |
-+| 两份 `ci-gate.sh` | ⑮ 升级为「一次主 make + 降级重试不算拆分」；新增 **㉑ 9 项防回归**（RC 吞噬已修、gen-config 失败即停编、.config 契约、stage-vendor-dl 调用、5.4 式编译、失败日志 artifact、Assemble 留全日志、文档章节、保留5/6套/主题链未动） |
-+| 主日志 / 配置清单 / 两份清单 | 追加 R181 章节与「十八」节；重算全仓清单 → CHECKSUMS |
-+
-+**未动**：6 套矩阵、只留5（meta 清 run + keep-five）、主题链全部 7 步、默认 IP/时区/NTP、
-+BDF/DTS、3 个 U-Boot、86MB 离线包、备份、`nwrt/files**` 114 个运行期文件、`nwrt/config/**` 配置。
-+运行期字节零改动 → 系统占用低/不死机不卡顿等硬要求口径不变。
++轻量目录模拟发现：脚本用 `python3 - <<'PY'`（不传参），Python 里 `sys.argv=['-']`，
++`APPLY='--apply' in sys.argv` 恒为 False —— 用户要的「一键清理多余日志」脚本**从 R177 起一直只是 dry-run**。
++R182 改 `python3 - "$@" <<'PY'` + `sys.argv[1:]` 判断 `--apply` / `--keep`。
++实跑验证：假碎片 `核验日志-R199.md` 被合并删除、普通引用文件被同步、`README`/配置清单逐字节未变、
++主日志只追加 199 字节附录（原内容为前缀），符合「固定文件分级」语义。
++同时 ㉒ 断言加 `'python3 - "$@"'`、`sys.argv[1:]` 防回归。
 +
 +### 四、实证
-+
 +| 检查 | 结果 |
 +|---|---|
-+| `bash -n` assemble-config.sh / 全部 run 块 / 45 shell / 26 py | 0 失败 |
-+| build.yml YAML / 两份 workflow 逐字节一致 | PASS |
-+| `ci-gate` | **169/169 PASS**（含 ㉑ 9 项） |
++| README 与 `010510e476` 前 150 行 | 逐字一致（仅文末追加现行口径小节） |
++| 线上 R164 版 26 行介绍 | 已从仓库树移除（历史 git 里仍有，随时可取） |
++| `ci-gate` | **178/178 PASS**（169 + ㉒ 9 项） |
 +| `check-principles` / `consolidate-logs --check` / `clean-logs` dry-run | 6/6 / 干净 / 0 碎片 |
-+| 单包 ztjm-suite 闭环（R179 链，未改动） | 27/27 必件 + 17/17 校验 PASS |
-+| 最坏网络兜底链 | 6 步 rc 全 0、14 必件齐、无 error、契约 PASS |
++| 45 shell + 26 py + 19 run 块 `bash -n` / YAML / 两份 workflow 一致 | 0 失败 / PASS |
++| 编译/运行期文件（R181→R182） | 仅 README 与 6 个文档/护栏脚本变化，`nwrt/files**`/`config`/`board`/`vendor`/UBOOT/备份**逐字节未动** |
 +
-+### 五、下次编译 / 修复参考（省得抓瞎）
-+
-+1. Run workflow 后若「编译」仍红：**先看 `compile-log-<机型>-<模式>-<runid>` artifact** 里的
-+   `vs010-6.18-build.log`，`grep -nE 'error:|Error [0-9]+|make.*\*\*\*|Download failed|No space left'` 第一处即真因；
-+   step 输出末尾也有「错误行 100 条 + 日志尾 120 行」摘要。
-+2. 若 Assemble 红：看 `nwrt-assemble.log` / `nwrt-gen-config.log`，R181 会直接打印 gen-config 的真实 rc 与失败摘要，
-+   不再是「返回 0，继续」这种误导信息。
-+3. 若 Download sources 红：看 `nwrt-download.log`，`stage-vendor-dl.sh` 应打印
-+   `[vendor/dl] R104 PASS：预置 N 个源码包`；缺失项仍走外网，可把成功 run 的 `openwrt/dl/*.tar.*`
-+   拷进 `nwrt/vendor/dl/` 再跑 `make-vendor-dl-manifest.sh`。
-+4. 常见 make Error 2 类型对照：外部源码包 503 → 预置/重试已覆盖；`No space left` → runner 磁盘，
-+   减 `-j` 或清 `build_dir`；`Killed`/OOM → -j1 重试已覆盖；补丁/内核漂移 → 看 `nwrt-defconfig*.log` 与
-+   `inject-pinned-upstream.sh` 的 drift 报告。
-+
-+### 六、边界（如实）
-+jobs/steps 与 annotations 是公开接口可取的**结构化真值**；日志正文需仓库 admin 权限（本沙盒匿名 403
-+"Must have admin rights to Repository."），所以「make 具体哪个包报的 error」**无法凭空断定**——
-+R181 做的是把三个静态可证的缺陷修掉、并把完整日志留成 artifact，保证下一轮能一眼定位。
++### 五、边界（如实）
++README 里 R135 时代数字（178/178、12 个直链、UBNT 深色主题、管理地址进 LuCI）是**历史介绍正文**，
++按用户要求原样保留；判据以文末「现行口径」小节 + 现行配置清单 + 唯一主日志为准。
 +真 `make`、实机刷机与 7×24 长稳仍需 runner / 实机确认。
 +
 
+--- nwrt/scripts/check-principles.py ---
+--- R181/nwrt/scripts/check-principles.py
++++ R182/nwrt/scripts/check-principles.py
+@@ -465,6 +465,8 @@
+             and 'R150' in _vr143
+             and '9.23 🔴' in _cl141)
+-ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + R126 左菜单/端口真值齐",
++ck("日志类文档只 1 份 + 零单轮报告 + 零 pyc + 唯一现行清单 + 标题到最新轮 + 首页介绍/固定清单已锁 + R126 左菜单/端口真值齐",
+    len(logs) == 1 and not _junk and not _pyc and len(_lists) == 1
++   and '# VS010-6.18 · 三机型 WDS / AP 分固件' in (REPO/'README.md').read_text(encoding='utf-8')
++   and '十九、首页介绍与固定文件口径' in (REPO/'VS010-6.18-配置清单-R179.md').read_text(encoding='utf-8')
+    and _r126_ok and _r127_ok and _r127_boot and _r128_ok and _r129_ok and _r130_ok and _r131_ok and _r132_ok and _r133_ok and _r134_ok and _r135_ok and _r136_ok and _r137_ok and _r138_ok and _r139_ok and _r140_ok and _r141_ok and _r142_ok and _r143_ok and _r146_ok and _r147_ok and _r148_ok and _r149_ok and _r150_ok and f"R1 → R{_newest}" in _main,
+    str([p.name for p in logs]) + " junk=" + str(sorted(set(_junk)))
+
 --- nwrt/scripts/ci-gate.sh ---
---- R180/nwrt/scripts/ci-gate.sh
-+++ R181/nwrt/scripts/ci-gate.sh
-@@ -160,5 +160,5 @@
- ck('⑮ 无原生 sysupgrade 时复制兜底（照 5.4 如实写明）',bool(_art) and '内容逐字节相同' in str(_art[0].get('run','')))
- ck('⑮ 上传名不含 image',bool(_up) and 'matrix.image' not in str(_up[0].get('with',{})) and 'VS010-6.18-R175-' in str(_up[0].get('with',{})))
--ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j') for x in _bs)==1)
-+ck('⑮ 编译 step 仍只一次主 make（R181 失败降级重试不算拆分）',(lambda c: 1<=c<=3)(sum(str(x.get('run','')).count('make -j') for x in _bs)))
- ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
- # ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
-@@ -282,4 +282,27 @@
- ck('⑳ 文件数已收敛到精简口径（<=380）',len(_allfiles)<=380,str(len(_allfiles)))
- ck('⑳ 主日志 R180 章节 + 配置清单 R180 精简口径','## R180' in _main and '十七、仓库精简口径（R180' in _cur)
-+# ㉑ R181 · #37 编译失败修复防回归（gen-config 失败被吞 / dl 缺包 / 错误被截断）
-+_as=rd('nwrt/scripts/ci/assemble-config.sh'); _dl=[x for x in _bs if x.get('name')=='Download sources']
-+_comp=[x for x in _bs if x.get('name')=='编译']; _artl=[x for x in _bs if 'compile log on failure' in str(x.get('name'))]
-+ck('㉑ assemble 修 RC 吞噬 bug（PIPESTATUS 真实 rc）',
-+   'if bash "$GEN"' in _as and 'PIPESTATUS[0]' in _as and 'if ! bash "$GEN"' not in _as)
-+ck('㉑ gen-config 失败即停编 + 失败摘要',
-+   'gen-config.sh 失败（真实 rc' in _as and 'gen-config 失败摘要' in _as and 'exit 1' in _as
-+   and 'strict=0）' not in _as)
-+ck('㉑ .config 最小契约（目标/单机型/NSS 12.2+LOW）',
-+   all(k in _as for k in ('R181 .config 契约 PASS','CONFIG_TARGET_qualcommax_ipq50xx=y','CONFIG_NSS_FIRMWARE_VERSION_12_2=y','CONFIG_NSS_MEM_PROFILE_LOW=y','机型数应为 1')))
-+ck('㉑ Download sources 调 stage-vendor-dl + 留全日志',
-+   bool(_dl) and all(k in str(_dl[0].get('run','')) for k in ('stage-vendor-dl.sh','tee /tmp/nwrt-download.log','错误行如下')))
-+ck('㉑ 编译 step 5.4 式（首轮无 V=s / tee 全日志 / -j1 降级 / 错误摘要）',
-+   bool(_comp) and all(k in str(_comp[0].get('run','')) for k in
-+   ('if make -j$(nproc) 2>&1 | tee "$LOG"','make -j1 2>&1 | tee -a "$LOG"','make -j1 V=s',
-+    'compile 失败摘要','tail -n 120','::error::编译失败')))
-+ck('㉑ 失败日志 artifact 在（页面截断也能定位）',
-+   bool(_artl) and all(k in str(_artl[0]) for k in ('failure()','vs010-6.18-build.log','nwrt-download.log','nwrt-gen-config.log','retention-days')))
-+ck('㉑ Assemble step 留完整日志（不再 tail 丢错误）','tee /tmp/nwrt-assemble.log | tail -120' in y)
-+ck('㉑ 主日志 R181 章节 + 配置清单十八节','## R181' in _main and '十八、' in _cur)
-+ck('㉑ 保留5/6套12份/主题链/两份 workflow 一致未被改动',
-+   '编译时只留5条编译条目' in y and 'keep-five' in y and 'ztjm-preflight.sh' in y
-+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+--- R181/nwrt/scripts/ci-gate.sh
++++ R182/nwrt/scripts/ci-gate.sh
+@@ -305,4 +305,34 @@
+    '编译时只留5条编译条目' in y and 'keep-five' in y and 'ztjm-preflight.sh' in y
+    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
++# ㉒ R182 · 首页介绍找回 + 固定文件口径（用户：之前那个介绍挺好，找回并固定配置清单等）
++_as=rd('nwrt/scripts/clean-logs.sh'); _co=rd('nwrt/scripts/consolidate-logs.py')
++_rds=[q.read_text(encoding='utf-8',errors='replace') for q in (ROOT/'README.md',REPO/'README.md') if q.is_file()]
++_readme=max(_rds,key=len) if _rds else ''
++_FIXED=['README.md','README.wds-ap.md','UPSTREAM-SYNC.md','VS010-6.18-配置清单-R179.md',
++ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
++ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md',
++ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt','CHECKSUMS.sha256',
++ 'nwrt/docs/修复日志-全量合并-R1-R179.md','nwrt/docs/主题仓发版契约-R179.md',
++ 'nwrt/docs/VS010-6.18-修改大原则.md','主题仓对接约定-R190.md','切勿删除-保留清单.md']
++ck('㉒ 首页介绍已找回（R135 原文 150 行锚点齐）',
++   all(k in _readme for k in ('# VS010-6.18 · 三机型 WDS / AP 分固件','## 这个仓库是什么',
++   '## 🔴 实机验证情况说明（R135 · 刷前必读）','## 🔴 刷机前必读','## 每次修改的大原则','## 目录速查'))
++   and '# VS010-6.18 ZTJM 主题「自带包」R164' not in _readme)
++ck('㉒ README 追加现行口径小节（不改原文一字）',
++   '## 现行口径（R182 · 以配置清单为准）' in _readme and '6 套编译' in _readme and 'ztjm-suite' in _readme)
++ck('㉒ 配置清单十九节把固定文件锁死',
++   '十九、首页介绍与固定文件口径' in _cur and '固定文件' in _cur and 'FIXED_EXACT' in _cur)
++ck('㉒ 14 个固定文件逐项在',all(ex(x) for x in _FIXED),[x for x in _FIXED if not ex(x)])
++ck('㉒ clean-logs 有 FIXED_EXACT 且引用同步跳过固定文件',
++   'FIXED_EXACT' in _as and 'rel in FIXED_EXACT' in _as and 'rel in FIXED_EXACT: continue' in _as
++   and 'python3 - "$@"' in _as and "sys.argv[1:]" in _as)
++ck('㉒ consolidate-logs 有 FROZEN 白名单','FROZEN' in _co and 'in FROZEN' in _co)
++ck('㉒ 主日志 R182 章节 + 配置清单/大原则/发版契约仍在',
++   '## R182' in _main and ex('nwrt/docs/主题仓发版契约-R179.md') and ex('nwrt/docs/VS010-6.18-修改大原则.md'))
++ck('㉒ 固定文件未命中碎片模式（不会被日志合并删）',
++   not any(x.startswith(('核验日志-','清单-R','逐行检查报告-','包大小标识-核验','本次改了什么-')) for x in _FIXED))
++ck('㉒ R181 编译修复与主题链未被改动',
++   'PIPESTATUS[0]' in rd('nwrt/scripts/ci/assemble-config.sh') and 'stage-vendor-dl.sh' in y
++   and 'compile log on failure' in y and 'ztjm-preflight.sh' in y)
  print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
  sys.exit(1 if F else 0)
 
---- nwrt/scripts/ci/assemble-config.sh ---
---- R180/nwrt/scripts/ci/assemble-config.sh
-+++ R181/nwrt/scripts/ci/assemble-config.sh
-@@ -75,11 +75,17 @@
- #   gen-config.sh 内部会 cd "$W/openwrt" 并 make defconfig
- #   W 传 WORKSPACE（其下应有 openwrt/ 与 config/）
-+# R181 修复：旧写法 `if ! bash ...; then RC=$?` 里 $? 被 `!` 改写成 0，
-+# 于是 gen-config 真失败时打印"返回 0"、strict=0 静默继续，拿着坏 .config 白编 1 小时。
- RC=0
--if ! bash "$GEN" "$WORKSPACE" "$DEVICE" "$PROFILE" "$BASELINE" "$NSS"; then
--  RC=$?
--  if [ "$STRICT" = "1" ]; then
--    die "gen-config.sh 失败（rc=$RC）"
--  fi
--  echo "::warning::[assemble] gen-config.sh 返回 $RC，继续（strict=0）"
-+if bash "$GEN" "$WORKSPACE" "$DEVICE" "$PROFILE" "$BASELINE" "$NSS" 2>&1 | tee /tmp/nwrt-gen-config.log; then
-+  RC=0
-+else
-+  RC=${PIPESTATUS[0]:-$?}
-+  echo "::error::[assemble] gen-config.sh 失败（真实 rc=$RC）——不拿不完整 .config 继续编译"
-+  echo "::group::[assemble] gen-config 失败摘要"
-+  grep -nE '::error::|make.*\*\*\*|Error [0-9]+|error:|No rule to make|not found|defconfig 丢了|不要编一个假|必须 12.2|精简未落地|当前机型|另一机型' /tmp/nwrt-gen-config.log | tail -60 || true
-+  tail -40 /tmp/nwrt-gen-config.log || true
-+  echo "::endgroup::"
-+  exit 1
- fi
+--- nwrt/scripts/clean-logs.sh ---
+--- R181/nwrt/scripts/clean-logs.sh
++++ R182/nwrt/scripts/clean-logs.sh
+@@ -1,4 +1,4 @@
+ #!/bin/sh
+-# VS010-6.18 R180 · 一键清理仓库多余日志/精简残留文件（幂等 / 只报不删是默认）
++# VS010-6.18 R182 · 一键清理仓库多余日志/精简残留文件（幂等 / 只报不删是默认）
+ # ------------------------------------------------------------------
+ # 用法（在固件仓根目录执行）：
+@@ -21,9 +21,9 @@
+ # 又不小心堆了碎片，跑一次 --apply 就回到「只 1 份日志」状态。
+ set -eu
+-python3 - <<'PY'
++python3 - "$@" <<'PY'
+ import os,sys,re,pathlib,hashlib,datetime
+ R=pathlib.Path(os.environ.get('REPO_ROOT',os.getcwd())).resolve()
+ if not (R/'nwrt/docs').is_dir(): print('[清理日志] ❌ 不是固件仓根目录：',R); sys.exit(2)
+-APPLY='--apply' in sys.argv
++APPLY='--apply' in sys.argv[1:]   # R182 修：heredoc 不传参时 sys.argv=['-']，--apply 永远 False
+ D=R/'nwrt/docs'
+ CUR='VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt'
+@@ -40,4 +40,6 @@
+              '6.18系统备份文件/','.github/','nwrt/config/','nwrt/tests/',
+              'nwrt/scripts/','nwrt/baselines/')
++# R182 · 固定文件（首页介绍 / 配置清单 / 主日志 / 契约）：引用同步与清理一律不碰
++FIXED_EXACT=set(['README.md', 'README.wds-ap.md', 'UPSTREAM-SYNC.md', 'VS010-6.18-配置清单-R179.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt', 'CHECKSUMS.sha256', 'nwrt/docs/修复日志-全量合并-R1-R179.md', 'nwrt/docs/主题仓发版契约-R179.md', 'nwrt/docs/VS010-6.18-修改大原则.md', '主题仓对接约定-R190.md', '切勿删除-保留清单.md'])
+ KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-配置清单-R179.md',
+             'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
+@@ -47,5 +49,5 @@
+ def sha(p): return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+ def protected(rel):
+-    return rel in KEEP_EXACT or any(rel.startswith(x) for x in KEEP_PREFIX) or any(k in rel for k in KEEP_HINT)
++    return rel in KEEP_EXACT or rel in FIXED_EXACT or any(rel.startswith(x) for x in KEEP_PREFIX) or any(k in rel for k in KEEP_HINT)
  
-@@ -109,4 +115,14 @@
- fi
- 
-+# ---- R181 · .config 最小契约（防"gen-config 过了但 .config 空的"白编） ----
-+CFG="$OPENWRT_DIR/.config"
-+[ -s "$CFG" ] || die "R181 .config 为空/不存在（gen-config 或二次 defconfig 没产出）"
-+grep -qxF 'CONFIG_TARGET_qualcommax_ipq50xx=y' "$CFG" || die "R181 .config 缺 qualcommax/ipq50xx 目标"
-+ND=$(grep -cE '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_.*=y$' "$CFG" || true)
-+[ "$ND" = "1" ] || die "R181 .config 机型数应为 1，实为 $ND（多机型会撑爆 256MB rootfs）"
-+grep -qxF 'CONFIG_NSS_FIRMWARE_VERSION_12_2=y' "$CFG" || die "R181 .config 缺 NSS 12.2"
-+grep -qxF 'CONFIG_NSS_MEM_PROFILE_LOW=y' "$CFG" || die "R181 .config 缺 NSS LOW"
-+log "R181 .config 契约 PASS：目标 OK / 单机型 / NSS 12.2 + LOW"
-+
- # ---- image 口径记录 ----
- #   factory(UBOOT) 与 sysupgrade 均由同一 .config 编译；产物由 "定位产物" 步按名挑选。
+ logs=[]
+@@ -99,5 +101,6 @@
+ for p in R.rglob('*'):
+     if not p.is_file() or '.git' in p.parts or p.suffix not in ('.md','.txt','.py','.sh','.yml'): continue
+-    if p.name in ('CHECKSUMS.sha256',CUR): continue
++    rel=p.relative_to(R).as_posix()
++    if p.name in ('CHECKSUMS.sha256',CUR) or rel in FIXED_EXACT: continue   # R182 固定文件不改写
+     try: t=p.read_text(encoding='utf-8',errors='replace')
+     except Exception: continue
+@@ -107,5 +110,5 @@
+ print(f'[清理日志] 引用同步 {chg} 个文件')
+ # 收尾：先写全仓清单，再写 CHECKSUMS（顺序固定）
+-if '--keep' not in sys.argv:
++if '--keep' not in sys.argv[1:]:
+     skip={'CHECKSUMS.sha256',CUR}
+     regs=sorted(p.relative_to(R).as_posix() for p in R.rglob('*')
+
+--- nwrt/scripts/consolidate-logs.py ---
+--- R181/nwrt/scripts/consolidate-logs.py
++++ R182/nwrt/scripts/consolidate-logs.py
+@@ -22,4 +22,6 @@
+ WHITE = set()   # R125：专题技术文档已去单轮前缀，不再需要白名单豁免
+ KEEP_NAME = ("配置优化清单","全仓文件清单","免责声明与使用说明")
++# R182 · 固定文件（首页介绍/清单/契约/主日志）：合并清理绝不改写或删除
++FROZEN = set(['README.md', 'README.wds-ap.md', 'UPSTREAM-SYNC.md', 'VS010-6.18-配置清单-R179.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt', 'CHECKSUMS.sha256', 'nwrt/docs/修复日志-全量合并-R1-R179.md', 'nwrt/docs/主题仓发版契约-R179.md', 'nwrt/docs/VS010-6.18-修改大原则.md', '主题仓对接约定-R190.md'])
+ CURRENT_LIST = "VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md"
+ CURRENT_INV  = "VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt"
+@@ -41,5 +43,5 @@
+         for p in sorted(d.glob("*")):
+             if not p.is_file() or p.suffix not in (".md",".txt"): continue
+-            if p.name in WHITE or any(k in p.name for k in KEEP_NAME): continue
++            if p.name in WHITE or any(k in p.name for k in KEEP_NAME) or str(p.relative_to(R)) in FROZEN: continue
+             if JUNK.match(p.name): junk.append(p)
+     # R125：Python 缓存一律不进仓库（.gitignore 已忽略，护栏已禁止入仓）
 

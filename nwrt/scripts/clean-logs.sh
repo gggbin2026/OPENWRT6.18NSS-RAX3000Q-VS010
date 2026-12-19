@@ -1,5 +1,5 @@
 #!/bin/sh
-# VS010-6.18 R180 · 一键清理仓库多余日志/精简残留文件（幂等 / 只报不删是默认）
+# VS010-6.18 R182 · 一键清理仓库多余日志/精简残留文件（幂等 / 只报不删是默认）
 # ------------------------------------------------------------------
 # 用法（在固件仓根目录执行）：
 #   sh nwrt/scripts/clean-logs.sh                # dry-run：只列待清理，一个文件都不动
@@ -20,11 +20,11 @@
 # 以后每轮：把结论追加进主日志的 ## Rxxx 章节即可，不用新建文件；
 # 又不小心堆了碎片，跑一次 --apply 就回到「只 1 份日志」状态。
 set -eu
-python3 - <<'PY'
+python3 - "$@" <<'PY'
 import os,sys,re,pathlib,hashlib,datetime
 R=pathlib.Path(os.environ.get('REPO_ROOT',os.getcwd())).resolve()
 if not (R/'nwrt/docs').is_dir(): print('[清理日志] ❌ 不是固件仓根目录：',R); sys.exit(2)
-APPLY='--apply' in sys.argv
+APPLY='--apply' in sys.argv[1:]   # R182 修：heredoc 不传参时 sys.argv=['-']，--apply 永远 False
 D=R/'nwrt/docs'
 CUR='VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt'
 MAIN_PAT=re.compile(r'^修复日志-全量合并-R1-R(\d+)\.md$')
@@ -39,6 +39,8 @@ JUNK=re.compile(r'^(VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)|核�
 KEEP_PREFIX=('nwrt/board/','最新UBOOT-','nwrt/vendor/','nwrt/files','nwrt/patches/',
              '6.18系统备份文件/','.github/','nwrt/config/','nwrt/tests/',
              'nwrt/scripts/','nwrt/baselines/')
+# R182 · 固定文件（首页介绍 / 配置清单 / 主日志 / 契约）：引用同步与清理一律不碰
+FIXED_EXACT=set(['README.md', 'README.wds-ap.md', 'UPSTREAM-SYNC.md', 'VS010-6.18-配置清单-R179.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt', 'CHECKSUMS.sha256', 'nwrt/docs/修复日志-全量合并-R1-R179.md', 'nwrt/docs/主题仓发版契约-R179.md', 'nwrt/docs/VS010-6.18-修改大原则.md', '主题仓对接约定-R190.md', '切勿删除-保留清单.md'])
 KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-配置清单-R179.md',
             'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
             'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md','README.md',
@@ -46,7 +48,7 @@ KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-�
 KEEP_HINT=('配置优化清单','全仓文件清单','配置清单-R','免责声明与使用说明','板级摘要')
 def sha(p): return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 def protected(rel):
-    return rel in KEEP_EXACT or any(rel.startswith(x) for x in KEEP_PREFIX) or any(k in rel for k in KEEP_HINT)
+    return rel in KEEP_EXACT or rel in FIXED_EXACT or any(rel.startswith(x) for x in KEEP_PREFIX) or any(k in rel for k in KEEP_HINT)
 
 logs=[]
 for p in D.glob('修复日志-全量合并-R1-R*.md'):
@@ -98,7 +100,8 @@ old={p.name for _,p in logs[1:]}
 chg=0
 for p in R.rglob('*'):
     if not p.is_file() or '.git' in p.parts or p.suffix not in ('.md','.txt','.py','.sh','.yml'): continue
-    if p.name in ('CHECKSUMS.sha256',CUR): continue
+    rel=p.relative_to(R).as_posix()
+    if p.name in ('CHECKSUMS.sha256',CUR) or rel in FIXED_EXACT: continue   # R182 固定文件不改写
     try: t=p.read_text(encoding='utf-8',errors='replace')
     except Exception: continue
     o=t
@@ -106,7 +109,7 @@ for p in R.rglob('*'):
     if t!=o: p.write_text(t,encoding='utf-8'); chg+=1
 print(f'[清理日志] 引用同步 {chg} 个文件')
 # 收尾：先写全仓清单，再写 CHECKSUMS（顺序固定）
-if '--keep' not in sys.argv:
+if '--keep' not in sys.argv[1:]:
     skip={'CHECKSUMS.sha256',CUR}
     regs=sorted(p.relative_to(R).as_posix() for p in R.rglob('*')
                 if p.is_file() and p.relative_to(R).as_posix() not in skip and '.git' not in p.parts)

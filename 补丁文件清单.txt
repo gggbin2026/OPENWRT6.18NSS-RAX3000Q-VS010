@@ -1,17 +1,18 @@
-VS010-6.18 R181 累积补丁文件清单（逐文件字节数 + SHA256）
+VS010-6.18 R182 累积补丁文件清单（逐文件字节数 + SHA256）
 生成时间: 2026-12-19
-范围: R180/线上 6785da49f9 基线 → R181（只传这一个）
-新增 0 / 修改 9 / 删除 0
+范围: R181/线上 6785da49f9 基线 → R182（只传这一个）
+新增 0 / 修改 10 / 删除 0
 
 ── 修改 ──
-  ~     18222  42817bf06772737152c64a62e07e1fc6c5c77db933f3a9b45321d36c3857365d  .github/workflows/build.yml
-  ~     40126  e5dd69f0a09d958918549c5fb8ca478f2271ad3f9b769269424d8bad6be2caed  CHECKSUMS.sha256
-  ~     20842  774191caf87b25a03afc28541c78cb5f326e1ed77e14d6ff63bd771c6479d5d7  VS010-6.18-配置清单-R179.md
-  ~     27287  366e0b915cc996cfce90fa12bb7f0c41f6c03630d1f291842aeefeaceb25b0cc  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-  ~     29250  da4e64c3aa2e611e228b7397026b7cf717f46279fac8e9fac713b3c9ce80a11a  ci-gate.sh
-  ~     18222  42817bf06772737152c64a62e07e1fc6c5c77db933f3a9b45321d36c3857365d  nwrt/.github/workflows/build.yml
-  ~    403736  0d90b274ae9343f1153e159a7bdb5bdcef32dc7f6d032ce1b0229f71576b97b1  nwrt/docs/修复日志-全量合并-R1-R179.md
-  ~     29250  da4e64c3aa2e611e228b7397026b7cf717f46279fac8e9fac713b3c9ce80a11a  nwrt/scripts/ci-gate.sh
-  ~      7429  df0a36680e94c8eb3e5565ecde4212131b99f1c98621a2c7922bab742d5c483c  nwrt/scripts/ci/assemble-config.sh
+  ~     40126  fe3cbf911fc5abde656b7dd00853fdc08cf89e637ae84dabf8dc398dc97f9567  CHECKSUMS.sha256
+  ~     11740  ec98bc6551614662b8d1bcc8dddd14d14eca747389e51cfa6dece593dd6cd800  README.md
+  ~     23532  119b3566b5c04b04a16478792bb75ded79a1ba472fc560eda1d552598dd81d50  VS010-6.18-配置清单-R179.md
+  ~     27287  240e2cf4b29a927f85b5f01ec4cb5192dce6496449acf236f870dc2c492adb6d  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+  ~     31887  d3207690dd684d2e8ae97ebb2fad475b00ae5c6720520fc4d46276de3dcac34b  ci-gate.sh
+  ~    408262  85fe97daf5c9e7d371d008aafbac7bd752a0793fd9117a1f7cdd8a9c2b9b993e  nwrt/docs/修复日志-全量合并-R1-R179.md
+  ~     32651  d27f3cebbfeb609c694365c483d85d781bb91c8d878b9ea332e524882d716a23  nwrt/scripts/check-principles.py
+  ~     31887  d3207690dd684d2e8ae97ebb2fad475b00ae5c6720520fc4d46276de3dcac34b  nwrt/scripts/ci-gate.sh
+  ~     13089  ffe2831f007729588f46acb6951c1b13fca7408c269826f0c5569028bd3cef51  nwrt/scripts/clean-logs.sh
+  ~     11105  840fb76239ddea6830cb754940158e840aa7098dfb1ae33ab8c734ecedcf387e  nwrt/scripts/consolidate-logs.py
 
-总计 9 个变更文件 / 594364 字节
+总计 10 个变更文件 / 631566 字节

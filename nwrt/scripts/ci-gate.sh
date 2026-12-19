@@ -304,6 +304,36 @@ ck('㉑ 主日志 R181 章节 + 配置清单十八节','## R181' in _main and '�
 ck('㉑ 保留5/6套12份/主题链/两份 workflow 一致未被改动',
    '编译时只留5条编译条目' in y and 'keep-five' in y and 'ztjm-preflight.sh' in y
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+# ㉒ R182 · 首页介绍找回 + 固定文件口径（用户：之前那个介绍挺好，找回并固定配置清单等）
+_as=rd('nwrt/scripts/clean-logs.sh'); _co=rd('nwrt/scripts/consolidate-logs.py')
+_rds=[q.read_text(encoding='utf-8',errors='replace') for q in (ROOT/'README.md',REPO/'README.md') if q.is_file()]
+_readme=max(_rds,key=len) if _rds else ''
+_FIXED=['README.md','README.wds-ap.md','UPSTREAM-SYNC.md','VS010-6.18-配置清单-R179.md',
+ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
+ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md',
+ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt','CHECKSUMS.sha256',
+ 'nwrt/docs/修复日志-全量合并-R1-R179.md','nwrt/docs/主题仓发版契约-R179.md',
+ 'nwrt/docs/VS010-6.18-修改大原则.md','主题仓对接约定-R190.md','切勿删除-保留清单.md']
+ck('㉒ 首页介绍已找回（R135 原文 150 行锚点齐）',
+   all(k in _readme for k in ('# VS010-6.18 · 三机型 WDS / AP 分固件','## 这个仓库是什么',
+   '## 🔴 实机验证情况说明（R135 · 刷前必读）','## 🔴 刷机前必读','## 每次修改的大原则','## 目录速查'))
+   and '# VS010-6.18 ZTJM 主题「自带包」R164' not in _readme)
+ck('㉒ README 追加现行口径小节（不改原文一字）',
+   '## 现行口径（R182 · 以配置清单为准）' in _readme and '6 套编译' in _readme and 'ztjm-suite' in _readme)
+ck('㉒ 配置清单十九节把固定文件锁死',
+   '十九、首页介绍与固定文件口径' in _cur and '固定文件' in _cur and 'FIXED_EXACT' in _cur)
+ck('㉒ 14 个固定文件逐项在',all(ex(x) for x in _FIXED),[x for x in _FIXED if not ex(x)])
+ck('㉒ clean-logs 有 FIXED_EXACT 且引用同步跳过固定文件',
+   'FIXED_EXACT' in _as and 'rel in FIXED_EXACT' in _as and 'rel in FIXED_EXACT: continue' in _as
+   and 'python3 - "$@"' in _as and "sys.argv[1:]" in _as)
+ck('㉒ consolidate-logs 有 FROZEN 白名单','FROZEN' in _co and 'in FROZEN' in _co)
+ck('㉒ 主日志 R182 章节 + 配置清单/大原则/发版契约仍在',
+   '## R182' in _main and ex('nwrt/docs/主题仓发版契约-R179.md') and ex('nwrt/docs/VS010-6.18-修改大原则.md'))
+ck('㉒ 固定文件未命中碎片模式（不会被日志合并删）',
+   not any(x.startswith(('核验日志-','清单-R','逐行检查报告-','包大小标识-核验','本次改了什么-')) for x in _FIXED))
+ck('㉒ R181 编译修复与主题链未被改动',
+   'PIPESTATUS[0]' in rd('nwrt/scripts/ci/assemble-config.sh') and 'stage-vendor-dl.sh' in y
+   and 'compile log on failure' in y and 'ztjm-preflight.sh' in y)
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

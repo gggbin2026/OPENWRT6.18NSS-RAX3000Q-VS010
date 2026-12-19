@@ -21,6 +21,8 @@ import pathlib,re,sys,hashlib,datetime,argparse,shutil
 JUNK = re.compile(r"^(VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)|核验日志-R\d+|清单-R\d+|逐行检查报告-R\d+|包大小标识-核验.*|配置与保留5-核验清单.*|本次改了什么-.*)\.(md|txt)$")
 WHITE = set()   # R125：专题技术文档已去单轮前缀，不再需要白名单豁免
 KEEP_NAME = ("配置优化清单","全仓文件清单","免责声明与使用说明")
+# R182 · 固定文件（首页介绍/清单/契约/主日志）：合并清理绝不改写或删除
+FROZEN = set(['README.md', 'README.wds-ap.md', 'UPSTREAM-SYNC.md', 'VS010-6.18-配置清单-R179.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md', 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt', 'CHECKSUMS.sha256', 'nwrt/docs/修复日志-全量合并-R1-R179.md', 'nwrt/docs/主题仓发版契约-R179.md', 'nwrt/docs/VS010-6.18-修改大原则.md', '主题仓对接约定-R190.md'])
 CURRENT_LIST = "VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md"
 CURRENT_INV  = "VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt"
 # R125：现行清单只允许一份；根目录/docs 下其它 *基准清单* / *配置优化清单* 一律合并删除
@@ -40,7 +42,7 @@ def scan(R):
     for d in (R, R/"nwrt/docs"):
         for p in sorted(d.glob("*")):
             if not p.is_file() or p.suffix not in (".md",".txt"): continue
-            if p.name in WHITE or any(k in p.name for k in KEEP_NAME): continue
+            if p.name in WHITE or any(k in p.name for k in KEEP_NAME) or str(p.relative_to(R)) in FROZEN: continue
             if JUNK.match(p.name): junk.append(p)
     # R125：Python 缓存一律不进仓库（.gitignore 已忽略，护栏已禁止入仓）
     pyc = [p for p in R.rglob("*.pyc")] + [p for p in R.rglob("__pycache__") if p.is_dir()]
