@@ -2,7 +2,7 @@
 VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大小）
 设备: 联通 VS010 / 移动 RAX3000Q / 移动 MR3000D-CI ｜ 内核: k6.18.64 ｜ 版本: R125
 ====================================================================================================
-登记文件数 : 423 ｜ 生成时间 : 2026-12-19
+登记文件数 : 428 ｜ 生成时间 : 2026-12-19
 字段       : 字节数  sha256前16位  相对路径
 
 ── 逐文件 ──
@@ -10,12 +10,12 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       1119  128c1ec419604e7f  .r87_changed
        217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
       1422  28d668a23733d628  README.md
-      3879  b79ce3ceeb80c051  README.wds-ap.md
+      3879  668de3711130a2a5  README.wds-ap.md
       5195  a62d286726e60e8c  UPSTREAM-SYNC.md
-     15177  d6b0d29cd5b5d07d  VS010-6.18-配置清单-R178.md
-    134578  5728b67b032681d2  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
+     17649  c09df03eb0380d92  VS010-6.18-配置清单-R179.md
+    134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
       7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
-     21875  dc045ef4c5df5a2e  ci-gate.sh
+     24487  a3984049da40c259  ci-gate.sh
      14958  67556022e1772425  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
      10665  3ea1da9a08828479  nwrt/README.home.md
@@ -122,14 +122,14 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       7503  3d9a422711500ac0  nwrt/docs/LED行为.md
       4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
       3498  7c741ded4054abfa  nwrt/docs/上游同步.md
-      5304  d71ee3fda3d4057d  nwrt/docs/主题与UBNT界面.md
-      8220  adceff492f86588b  nwrt/docs/主题仓发版契约-R178.md
-    381509  79eb610849c53a3d  nwrt/docs/修复日志-全量合并-R1-R178.md
+      5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
+      9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
+    390075  3af71704ca26f63b  nwrt/docs/修复日志-全量合并-R1-R179.md
       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
      16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
       2560  52b5da68c8628f22  nwrt/docs/命名口径.md
      13532  577717d7eff6bf6b  nwrt/docs/固件下载页-示例.html
-      4015  313ab05ca1b6dea2  nwrt/docs/固件下载页说明.md
+      4015  5a2c34c95af2883d  nwrt/docs/固件下载页说明.md
      12066  eaf1e80636edd3ca  nwrt/docs/文件地图与迁移核对.md
       6476  18af2b503b43b983  nwrt/docs/板级真值.md
        504  0c1c390918d7e485  nwrt/docs/界面预览说明.md
@@ -142,7 +142,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
          3  85f29925d1d78773  nwrt/files.ap/etc/nwrt/profile
       1093  4ad08bce496daef7  nwrt/files.ap/etc/nwrt/user.cfg
      18701  06b8c95e35a465d9  nwrt/files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm
-      3350  f0d56230d355f2ce  nwrt/files.manifest
+      3575  eff173a7e06aa032  nwrt/files.manifest
       1059  3bff1db5fe63f529  nwrt/files.mr3000d-ci/etc/config/system
       1057  5c2a7c6ab5c97875  nwrt/files.rax3000q/etc/config/system
       1054  a6345690ed2c0202  nwrt/files.vs010/etc/config/system
@@ -196,8 +196,12 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       2440  ac565f44ec12ba0b  nwrt/files/etc/uci-defaults/30_ztjm-role
         97  37ea9a3890642560  nwrt/files/etc/uci-defaults/30_ztjm-rpcd
       4816  dc741d03f7267f54  nwrt/files/etc/uci-defaults/31_ztjm-plugin-policy
+      5517  09515d7905f30452  nwrt/files/etc/uci-defaults/32_ztjm-version-adapt
       8016  7fb6e2bf5f18476f  nwrt/files/etc/uci-defaults/99-nwrt-firstboot
+      1107  c1ecc9fe1337739b  nwrt/files/etc/ztjm/i18n/zh-cn.json
       4050  0d67339f41353794  nwrt/files/etc/ztjm/plugin-policy-6.18.conf
+      3711  1f72ed48841b4408  nwrt/files/etc/ztjm/version-adapt-matrix.conf
+       659  27b054db33e48861  nwrt/files/lib/upgrade/keep.d/ztjm
      12619  5502b4bd3166ce70  nwrt/files/usr/lib/lua/luci/controller/admin/nwrt.lua
      24898  3bdb999f4ce60599  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/overview.htm
       6370  e9383198266f7464  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/status.htm
@@ -238,9 +242,10 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      33682  79088e5ab5dcceae  nwrt/files/usr/sbin/ztjm-role
      10529  7410c6deb16f8c76  nwrt/files/usr/sbin/ztjm-update
        429  0b304053f907fa17  nwrt/files/usr/share/luci/menu.d/ztjm-role.json
+       405  33477bf5b4bd9d27  nwrt/files/usr/share/luci/menu.d/ztjm-zh-cn.json
        997  a301d64dbe77f5b6  nwrt/files/www/cgi-bin/nwrt-scan
      14487  e9efd696426679ac  nwrt/files/www/cgi-bin/nwrt-state
-      8893  fa8b9e5087b7a9a8  nwrt/files/www/cgi-bin/ztjm-data
+     29328  1b1b12522078e2f2  nwrt/files/www/cgi-bin/ztjm-data
      11208  ffac5022dce9d0a7  nwrt/files/www/cgi-bin/ztjm-role
      64822  f6f80a95bde81f57  nwrt/files/www/index.html
      17553  c2cd2045b09593a5  nwrt/files/www/luci-static/ubnt/cascade.css
@@ -274,7 +279,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      17124  a0bf957e49d3f4c5  nwrt/scripts/board-sync.py
       2422  649e4aab71f3b09f  nwrt/scripts/check-bdf.py
       5507  2e75e0fa14f40489  nwrt/scripts/check-luci-controller.py
-     32389  f11aa867c24cf801  nwrt/scripts/check-principles.py
+     32389  56a0c83305a00044  nwrt/scripts/check-principles.py
       5625  d8746878aeb38508  nwrt/scripts/check-upstream-fixes.py
       1006  aa8305395a1ab127  nwrt/scripts/check-upstream.sh
       5106  ea4a8ab38afc4bbd  nwrt/scripts/check-watchdog-residue.py
@@ -282,7 +287,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       6669  9949eaeba1830a5c  nwrt/scripts/check-workflow-paths.py
       6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
       1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
-     21875  dc045ef4c5df5a2e  nwrt/scripts/ci-gate.sh
+     24487  a3984049da40c259  nwrt/scripts/ci-gate.sh
       6118  0d6c6cabd7d631c0  nwrt/scripts/ci/assemble-config.sh
       2304  010f1550139bbc1b  nwrt/scripts/ci/inject-bdf.sh
       3708  288ab8401dfb9535  nwrt/scripts/ci/inject-dts.sh
@@ -295,14 +300,14 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       2780  c5ec66c2f0043c38  nwrt/scripts/ci/stage-vendor-dl.sh
       1311  a61feb1a2b3a3c84  nwrt/scripts/ci/verify-rootfs-主题回读.snippet.py
      20845  6b925c1174596078  nwrt/scripts/ci/verify-rootfs.py
-      5744  03539b018d416dba  nwrt/scripts/ci/verify-runtime-contract.sh
+      6540  5380c00b6c5c933e  nwrt/scripts/ci/verify-runtime-contract.sh
        779  38c52efa43926171  nwrt/scripts/ci/ztjm-entry.sh
-     15472  beb57af975a2ca09  nwrt/scripts/ci/ztjm-fetch-apk.sh
+     15375  f563065e671836f6  nwrt/scripts/ci/ztjm-fetch-apk.sh
       2041  90f657b196d7e1b0  nwrt/scripts/ci/ztjm-fetch-by-kernel.sh
-      5303  f0ca733b8a359ebf  nwrt/scripts/ci/ztjm-fill-vendor.sh
-     23641  f9636d739dc7605b  nwrt/scripts/ci/ztjm-preflight.sh
+      5692  4894cab5a7ee2ea4  nwrt/scripts/ci/ztjm-fill-vendor.sh
+     25309  600ab3e9de570a6b  nwrt/scripts/ci/ztjm-preflight.sh
       1565  c7ef3a2255b10160  nwrt/scripts/ci/ztjm-theme-contract.sh
-      7762  ca63e9f4758776ad  nwrt/scripts/clean-logs.sh
+      7762  cf102caa47cb1ea6  nwrt/scripts/clean-logs.sh
        253  e8cbd73b5f835f5d  nwrt/scripts/clean-runs.sh
       2849  e0a9d2cda071cf2e  nwrt/scripts/cleanup-all.sh
       4982  592aeea7343e4464  nwrt/scripts/compact-repo.sh
@@ -313,7 +318,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       1058  8b290d75d4cdf562  nwrt/scripts/inject-02network.py
       1893  dba1475103d67813  nwrt/scripts/luacheck.py
       1711  3aaef7134657b47b  nwrt/scripts/make-build-meta.py
-     40936  462791b1024b7bec  nwrt/scripts/make-download-page.py
+     40936  838214cc7176297a  nwrt/scripts/make-download-page.py
       3655  251493698272a0a9  nwrt/scripts/mock-step12.py
        885  28d465a501538e6d  nwrt/scripts/oem-stack-check
       7916  498223f293cce1ce  nwrt/scripts/offline-check.sh
@@ -357,7 +362,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      13966  cb3737ccfe6736fb  nwrt/vendor/ztjm-theme/resources-5.4/ztjm.js
          5  c1f997a45974a567  nwrt/vendor/ztjm-theme/resources-6.18/KERNEL.txt
        267  9a37c426c356ed74  nwrt/vendor/ztjm-theme/resources-6.18/MANIFEST.json
-         7  145aabe1106cd123  nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG
+         8  ea233f8d09957359  nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG
       8574  b8e3369c79248295  nwrt/vendor/ztjm-theme/resources-6.18/admin.ut
       4493  db4e9db5a0c2a89d  nwrt/vendor/ztjm-theme/resources-6.18/ap.ut
       9230  51ab1b7193821697  nwrt/vendor/ztjm-theme/resources-6.18/cascade.css
@@ -430,4 +435,4 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
        686  3867e0e29a241e82  补丁文件清单.txt
 
-原始总大小: 97,585,860 B / 95298.7 KiB / 93.07 MiB
+原始总大小: 97,638,676 B / 95350.3 KiB / 93.12 MiB

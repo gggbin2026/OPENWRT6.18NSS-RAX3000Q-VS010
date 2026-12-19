@@ -36,10 +36,10 @@ JUNK=re.compile(r'^(VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)|核�
 KEEP_PREFIX=('nwrt/board/','最新UBOOT-','nwrt/vendor/','nwrt/files','nwrt/patches/',
              '6.18系统备份文件/','.github/','主题仓快照/','nwrt/config/','nwrt/tests/',
              'nwrt/scripts/','nwrt/baselines/')
-KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-配置清单-R178.md',
+KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-配置清单-R179.md',
             'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
             'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md','README.md',
-            'README.wds-ap.md','UPSTREAM-SYNC.md','主题仓对接约定-R190.md','theme-ztjm.fragment','nwrt/docs/主题仓发版契约-R178.md'}
+            'README.wds-ap.md','UPSTREAM-SYNC.md','主题仓对接约定-R190.md','theme-ztjm.fragment','nwrt/docs/主题仓发版契约-R179.md'}
 KEEP_HINT=('配置优化清单','全仓文件清单','配置清单-R','免责声明与使用说明','板级摘要')
 def sha(p): return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 def protected(rel):

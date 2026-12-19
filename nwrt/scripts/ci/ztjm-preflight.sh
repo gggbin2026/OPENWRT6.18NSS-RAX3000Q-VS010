@@ -59,6 +59,20 @@ def download(a,dst):
             try: os.remove(dst)
             except Exception: pass
     raise RuntimeError(str(last)[:150])
+def fetch_json(url):
+    """读主题仓固定资产清单 latest-release.json（JSON）：urllib 主、curl 兜底。
+       R179：主题仓 R318 起每内核只出一个 ztjm-suite 大包，清单 schema=5
+       含 tag / recommended / assets[apk][ztjm-suite].{name,sha256,size,url}。"""
+    last=None
+    try:
+        return json.load(urllib.request.urlopen(urllib.request.Request(url,headers=H),timeout=45))
+    except Exception as e: last=e
+    try:
+        q=subprocess.run(['curl','-fsSL','--max-time','45','-A','vs010-r179',url],capture_output=True)
+        if q.returncode==0: return json.loads(q.stdout)
+        last='curl rc=%d'%(q.returncode)
+    except Exception as e: last=e
+    raise RuntimeError(str(last)[:120])
 def raw_get(url,fast=False):
     """主题仓源码 raw 路径（CDN 403 时的第二条资源来源，免 token）
        curl 优先（实测部分 CI/沙盒网络里 urllib 读 raw 会超时而 curl 正常），urllib 兜底重试。
@@ -140,48 +154,76 @@ if not BUILTIN_TAG:
         BUILTIN_TAG=open(T,encoding='utf-8').read().strip().splitlines()[0] if open(T,encoding='utf-8').read().strip() else ''
 say(f'内置兜底：vendor release={VREL} kernel={VKER} template={VTPL} / files 层已固化 tag={BUILTIN_TAG or "无"}')
 
-# ── ② 查最新 Release（三条路径兜底，不硬锁 tag/commit） ─────────────────
+# ── ② 查最新 Release（固定资产清单优先 + 三条 API 兜底，不硬锁 tag/commit） ─
+# R179：主题仓 R318 起发版必带 latest-release.json（schema=5，固定资产名 + sha256），
+#  固件仓不用拼 tag、不用猜带哈希的资产名；清单不可达时仍走原三路 API。
+list_info=None
+try:
+    j=fetch_json('https://github.com/%s/releases/latest/download/latest-release.json'%REPO)
+    if isinstance(j,dict) and j.get('tag') and int(j.get('schema',0))>=5: list_info=j
+    else: raise RuntimeError('非 schema>=5 清单')
+except Exception as e: say('固定资产清单不可达(%s)，回退 API'%str(e)[:80])
 rel=None; tag=''; api_ok=False; paths=[]
-for name,url in [('/releases/latest',API+'/repos/%s/releases/latest'%REPO),
-                 ('/releases?per_page=20',API+'/repos/%s/releases?per_page=20'%REPO)]:
-    try:
-        j=get(url)
-        if isinstance(j,list):
-            j=[r for r in j if not r.get('draft')]
-            if not j: continue
-            j=sorted(j,key=lambda x:x.get('created_at',''),reverse=True)[0]
-        if isinstance(j,dict) and j.get('tag_name'):
-            rel=j; tag=j['tag_name']; api_ok=True; paths.append(name); break
-    except Exception as e: paths.append(name+':'+str(e)[:60])
-if not rel:
-    try:
-        ts=get(API+'/repos/%s/tags?per_page=10'%REPO)
-        if isinstance(ts,list) and ts:
-            tag=ts[0].get('name',''); paths.append('/tags（无 Release，仅记 tag）'); api_ok=True
-    except Exception as e: paths.append('/tags:'+str(e)[:60])
-say('API 路径 '+(' → '.join(paths)))
+if list_info:
+    tag=list_info['tag']; api_ok=True; paths.append('latest-release.json(schema=%s, single_package=%s)'%(list_info.get('schema'),list_info.get('single_package')))
+else:
+    for name,url in [('/releases/latest',API+'/repos/%s/releases/latest'%REPO),
+                     ('/releases?per_page=20',API+'/repos/%s/releases?per_page=20'%REPO)]:
+        try:
+            j=get(url)
+            if isinstance(j,list):
+                j=[r for r in j if not r.get('draft')]
+                if not j: continue
+                j=sorted(j,key=lambda x:x.get('created_at',''),reverse=True)[0]
+            if isinstance(j,dict) and j.get('tag_name'):
+                rel=j; tag=j['tag_name']; api_ok=True; paths.append(name); break
+        except Exception as e: paths.append(name+':'+str(e)[:60])
+    if not rel:
+        try:
+            ts=get(API+'/repos/%s/tags?per_page=10'%REPO)
+            if isinstance(ts,list) and ts:
+                tag=ts[0].get('name',''); paths.append('/tags（无 Release，仅记 tag）'); api_ok=True
+        except Exception as e: paths.append('/tags:'+str(e)[:60])
+say('最新包查询路径 '+(' → '.join(paths)))
 if not api_ok:
-    warn('主题仓 API 全不可达（网络问题，无法确认是否有新版）；本次用仓内自带包 '+VREL+'，编译继续')
+    warn('主题仓 API 与固定资产清单全不可达（网络问题，无法确认是否有新版）；本次用仓内自带包 '+VREL+'，编译继续')
     env('ZTJM_LATEST_OK','0'); env('ZTJM_REQUIRE_LATEST','1' if REQ else '0')
-    summary(['## ⚠ 主题包编译前核验（R177）','- 主题仓 API 不可达，无法确认最新；本次用仓内自带 '+VREL+'（非静默，日志可查）'])
+    summary(['## ⚠ 主题包编译前核验（R179）','- 主题仓 API/清单不可达，无法确认最新；本次用仓内自带 '+VREL+'（非静默，日志可查）'])
     report({'ok':False,'reason':'api-unreachable','builtin':VREL,'paths':paths})
     sys.exit(0)
 say('主题仓当前最新 tag = '+tag+'（版本变了也能发现，不硬锁）')
 changed = bool(BUILTIN_TAG) and BUILTIN_TAG!=tag
 if changed: say('🔄 检测到主题版本变化：已固化 '+BUILTIN_TAG+' → 最新 '+tag)
 
-# ── ③ 资产核验：3 个 .apk 齐、6.18 族 ──────────────────────────────────
-WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']
+# ── ③ 资产核验：单包 ztjm-suite（旧三包 Release 兼容） ─────────────────
+WANT=['ztjm-suite']
 assets={}
-for a in (rel or {}).get('assets',[]) or []:
+if list_info:
+    a=((list_info.get('assets') or {}).get('apk') or {}).get('ztjm-suite') or {}
     n=a.get('name','')
-    if not n.endswith('.apk') or '5.4' in n or 'ipk' in n.lower(): continue
-    for k in WANT:
-        if n.startswith(k) or k.replace('-','_') in n or k in n:
-            assets.setdefault(k,a); break
+    if n.endswith('.apk'):
+        assets['ztjm-suite']={'name':n,'url':a.get('url',''),
+            'browser_download_url':'https://github.com/%s/releases/latest/download/%s'%(REPO,n),
+            'sha256':a.get('sha256',''),'size':a.get('size')}
+        say('固定资产清单 → %s (%s B, sha256=%s)'%(n,a.get('size','?'),(a.get('sha256') or '无')[:12]))
+if not assets:
+    for a in (rel or {}).get('assets',[]) or []:
+        n=a.get('name','')
+        if not n.endswith('.apk') or '5.4' in n: continue
+        if n.startswith('ztjm-suite'): assets.setdefault('ztjm-suite',a)
+    # 兼容旧三包口径：Release 没有合包但仍有三个旧包时，解到同一个 suite 缓存目录
+    if not assets:
+        WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']
+        for a in (rel or {}).get('assets',[]) or []:
+            n=a.get('name','')
+            if not n.endswith('.apk') or '5.4' in n: continue
+            for k in WANT:
+                if n.startswith(k) or k.replace('-','_') in n or k in n:
+                    assets.setdefault(k,a); break
+        if assets: say('旧三包口径兼容：%d 个 apk，合并解到同一缓存'%len(assets))
 miss=[k for k in WANT if k not in assets]
 if miss: say('Release 缺 .apk 资产 '+','.join(miss)+'，转源码 raw 路径')
-# R178 · 发版完整性：主题仓若出 <apk>.sha256，编译前逐个核对（防半截包/被改包）
+# 发版完整性：清单内 sha256 优先，否则找 <apk>.sha256 资产
 sha_assets={}
 for a0 in (rel or {}).get('assets',[]) or []:
     n=a0.get('name','')
@@ -194,109 +236,107 @@ TMP=os.path.join(OW,'.ztjm-preflight-tmp'); CACHE=os.path.join(OW,'.ztjm-preflig
 shutil.rmtree(TMP,ignore_errors=True); shutil.rmtree(CACHE,ignore_errors=True)
 os.makedirs(TMP,exist_ok=True)
 mode=''; errs=[]
+SUITE=os.path.join(TMP,'x-ztjm-suite')      # 所有包内容合并解到这一个目录（单包/旧三包通用）
 # 路径 A：Release apk 下载解包
 if not miss:
     try:
+        import hashlib
         for k,a in assets.items():
             p=os.path.join(TMP,a['name']); sz=download(a,p)
             if sz<100: raise RuntimeError('资产异常小 %d B'%sz)
-            n=unpack(p,os.path.join(TMP,'x-'+k))
+            n=unpack(p,SUITE)
             if n==0: raise RuntimeError('解包为空（apk 格式变了？）')
             say(f'{k}: {sz} B → {n} 文件')
-            if k in sha_assets:
+            exp=(a.get('sha256') or '')
+            if not exp and k in sha_assets:
                 try:
-                    download(sha_assets[k],p+'.sha256')  # 同 download 支持 API/browser 双地址
-                    exp=open(p+'.sha256',encoding='utf-8',errors='ignore').read().split()
-                    exp=next((x for x in exp if len(x)==64),'')
-                    import hashlib
-                    real=hashlib.sha256(open(p,'rb').read()).hexdigest()
-                    if not exp or exp.lower()!=real: raise RuntimeError('%s sha256 不符 (期望 %s 实际 %s)'%(k,exp[:12],real[:12]))
-                    say(f'{k}: sha256 校验 PASS')
-                except Exception as e:
-                    msg=str(e)[:140]
-                    if 'sha256 不符' in msg: raise RuntimeError('主题仓发版包校验失败: '+msg)
-                    say(f'⚠ {k} 的 .sha256 资产取不到（CDN 网络问题，不毁主路径）: {msg[:80]}')
-        # 逐文件 copyfile 复制解包结果（不用 copytree/copystat：CI 与部分文件系统上
-        # 元数据复制会 Operation not permitted；缓存只要内容，不需要 apk 二进制）
+                    download(sha_assets[k],p+'.sha256')
+                    exp=next((x for x in open(p+'.sha256',encoding='utf-8',errors='ignore').read().split() if len(x)==64),'')
+                except Exception as e: say(f'⚠ {k} 的 .sha256 资产取不到（CDN 网络问题，不毁主路径）: {str(e)[:80]}')
+            if exp:
+                real=hashlib.sha256(open(p,'rb').read()).hexdigest()
+                if exp.lower()!=real: raise RuntimeError('%s sha256 不符 (期望 %s 实际 %s)'%(k,exp[:12],real[:12]))
+                say(f'{k}: sha256 校验 PASS')
+        # 逐文件 copyfile 复制解包结果（不用 copystat，CI 上元数据复制常 Operation not permitted）
         os.makedirs(CACHE,exist_ok=True)
-        for k in WANT:
-            sd=os.path.join(TMP,'x-'+k); dd=os.path.join(CACHE,'x-'+k)
-            if not os.path.isdir(sd): continue
-            for r,_,fs in os.walk(sd):
-                for f in fs:
-                    sp=os.path.join(r,f); rel=os.path.relpath(sp,sd); dp=os.path.join(dd,rel)
-                    os.makedirs(os.path.dirname(dp),exist_ok=True); shutil.copyfile(sp,dp)
+        sd=SUITE; dd=os.path.join(CACHE,'x-ztjm-suite')
+        for r,_,fs in os.walk(sd):
+            for f in fs:
+                sp=os.path.join(r,f); rel=os.path.relpath(sp,sd); dp=os.path.join(dd,rel)
+                os.makedirs(os.path.dirname(dp),exist_ok=True); shutil.copyfile(sp,dp)
         mode='apk'
-        say('✅ 路径 A（Release apk）取到最新主题资源')
+        say('✅ 路径 A（Release %s）取到最新主题资源'%('单包 ztjm-suite' if len(assets)==1 else '旧三包合并'))
     except Exception as e:
         errs.append('apk: '+str(e)[:160]); say('⚠ 路径 A 失败：'+str(e)[:120])
 # 路径 B：资产 CDN 403 / 缺资产 / 解包失败 → 同 tag 的源码 raw 资源
 if not mode:
     try:
+        SUITEC=os.path.join(CACHE,'x-ztjm-suite')
         base='https://raw.githubusercontent.com/%s/%s/resources-6.18/resources/luci-static/ztjm/'%(REPO,tag)
-        D=os.path.join(CACHE,'x-luci-theme-ap-wds-ztjm','www','luci-static','ztjm')
+        D=os.path.join(SUITEC,'www','luci-static','ztjm')
         os.makedirs(D,exist_ok=True)
-        # 必需：css/js（与自带兜底差异最大、'高清字形'就在这两份里）
         for q in ['css/cascade.css','js/ztjm.js']:
             b=raw_get(base+q)
             if len(b)<200: raise RuntimeError('raw 资源异常小: '+q)
             p=os.path.join(D,q); os.makedirs(os.path.dirname(p),exist_ok=True)
-            with open(p,'wb') as f: f.write(b)
+            open(p,'wb').write(b)
             say(f'raw ← {q} ({len(b)} B)')
-        # 可选：业务页取不到由 ztjm-fill-vendor.sh 从 files/vendor 层补齐（实测与同 tag 逐字节一致）
-        for q in ['ap.htm','wds.htm','admin.htm']:
-            try:
-                b=raw_get(base+q); p=os.path.join(D,q)
-                os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'wb').write(b)
-                say(f'raw ← {q} ({len(b)} B)')
-            except Exception as e: say(f'⚠ 可选 {q} 未取到，交给 fill-vendor 兜底: {str(e)[:60]}')
-        # rpcd / role 包源码全量（R178：包内 13 个实体文件一个不漏，
-        #  否则"装进固件了却缺更新器/插件策略"，正是用户担心的装不上/用不起来）
+        # R179：新版 6.18 源码里业务页已是 .ut（旧版是 .htm），两种都试
+        for q0 in ['ap','wds','admin']:
+            for ext in ['.ut','.htm']:
+                try:
+                    b=raw_get(base+q0+ext)
+                    p=os.path.join(D,q0+ext); open(p,'wb').write(b)
+                    say(f'raw ← {q0+ext} ({len(b)} B)'); break
+                except Exception: pass
         rp='https://raw.githubusercontent.com/%s/%s/'%(REPO,tag)
-        ROLE=['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm',
-              'usr/lib/rpcd/acl.d/ztjm.json','usr/lib/ztjm/ztjm-role.js',
-              'usr/share/luci/menu.d/ztjm-role.json','www/cgi-bin/ztjm-role',
-              'etc/config/ztjm','etc/init.d/ztjm-role','etc/uci-defaults/30_ztjm-role',
-              'etc/uci-defaults/31_ztjm-plugin-policy','etc/ztjm/plugin-policy-6.18.conf']
-        for out in ROLE:
+        RAW=[('package/ztjm-role/files/','usr/sbin/ztjm-role'),
+             ('package/ztjm-role/files/','usr/sbin/ztjm-update'),
+             ('package/ztjm-role/files/','usr/libexec/rpcd/ztjm'),
+             ('package/ztjm-role/files/','usr/lib/rpcd/acl.d/ztjm.json'),
+             ('package/ztjm-role/files/','usr/lib/ztjm/ztjm-role.js'),
+             ('package/ztjm-role/files/','usr/share/luci/menu.d/ztjm-role.json'),
+             ('package/ztjm-role/files/','www/cgi-bin/ztjm-role'),
+             ('package/ztjm-role/files/','etc/config/ztjm'),
+             ('package/ztjm-role/files/','etc/init.d/ztjm-role'),
+             ('package/ztjm-role/files/','etc/uci-defaults/30_ztjm-role'),
+             ('package/ztjm-role/files/','etc/uci-defaults/31_ztjm-plugin-policy'),
+             ('package/ztjm-role/files/','etc/uci-defaults/32_ztjm-version-adapt'),
+             ('package/ztjm-role/files/','etc/ztjm/plugin-policy-6.18.conf'),
+             ('package/ztjm-role/files/','etc/ztjm/version-adapt-matrix.conf'),
+             ('package/ztjm-role/files/','lib/upgrade/keep.d/ztjm'),
+             ('package/ztjm-suite/files/','etc/ztjm/i18n/zh-cn.json'),
+             ('package/ztjm-suite/files/','usr/share/luci/menu.d/ztjm-zh-cn.json'),
+             ('package/ztjm-rpcd/files/','etc/uci-defaults/30_ztjm-rpcd')]
+        for prefix,out in RAW:
             try:
-                b=raw_get(rp+'package/ztjm-role/files/'+out,fast=True)
-                q=os.path.join(CACHE,'x-ztjm-role',out)
-                os.makedirs(os.path.dirname(q),exist_ok=True); open(q,'wb').write(b)
-                say(f'raw ← ztjm-role/{out} ({len(b)} B)')
+                b=raw_get(rp+prefix+out,fast=True)
+                q=os.path.join(SUITEC,out); os.makedirs(os.path.dirname(q),exist_ok=True); open(q,'wb').write(b)
+                say(f'raw ← {out} ({len(b)} B)')
             except Exception: pass
-        # Primary 只读清单：源码只有 Auxiliary 一份，实测与 apk 内 Primary 逐字节一致 → 同源双落
-        aux=os.path.join(CACHE,'x-ztjm-role','etc/ztjm/plugin-policy-6.18.conf')
+        # Primary 只读清单：与 Auxiliary 同源（R310 口径），双落
+        aux=os.path.join(SUITEC,'etc/ztjm/plugin-policy-6.18.conf')
         if os.path.isfile(aux):
-            q=os.path.join(CACHE,'x-ztjm-role','usr/lib/ztjm/policy/plugin-policy-6.18.conf')
+            q=os.path.join(SUITEC,'usr/lib/ztjm/policy/plugin-policy-6.18.conf')
             os.makedirs(os.path.dirname(q),exist_ok=True); shutil.copyfile(aux,q)
-            say('raw ← Primary policy（与 Auxiliary 同源，实测逐字节一致）')
-        for k,relp,out in [('ztjm-rpcd','package/ztjm-rpcd/files/etc/uci-defaults/30_ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd')]:
-            try:
-                b=raw_get(rp+relp,fast=True); q=os.path.join(CACHE,'x-'+k,out)
-                os.makedirs(os.path.dirname(q),exist_ok=True); open(q,'wb').write(b)
-                say(f'raw ← {k}/{out} ({len(b)} B)')
-            except Exception: pass
-        # R178 · 同源补缓存：raw 慢/个别文件取不到时，用仓内 nwrt/files 预置层
-        # （逐字取自同 tag 主题仓源码）补齐缓存，保证 role/rpcd 必件一件不缺，
-        # 且不会因单个 raw 超时把编译拖十几分钟。
+            say('raw ← Primary policy（与 Auxiliary 同源）')
+        # 同源补缓存：raw 慢/个别文件取不到 → 仓内 nwrt/files 预置层补齐（逐字取自同 tag 主题仓）
         PRE=os.path.join(NROOT,'files')
-        FILL=['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm',
+        FILL=['www/cgi-bin/ztjm-data','usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm',
               'usr/lib/rpcd/acl.d/ztjm.json','usr/lib/ztjm/ztjm-role.js',
               'usr/share/luci/menu.d/ztjm-role.json','www/cgi-bin/ztjm-role','etc/config/ztjm',
               'etc/init.d/ztjm-role','etc/uci-defaults/30_ztjm-role',
-              'etc/uci-defaults/31_ztjm-plugin-policy','etc/ztjm/plugin-policy-6.18.conf',
-              'usr/lib/ztjm/policy/plugin-policy-6.18.conf']
+              'etc/uci-defaults/31_ztjm-plugin-policy','etc/uci-defaults/32_ztjm-version-adapt',
+              'etc/ztjm/plugin-policy-6.18.conf','usr/lib/ztjm/policy/plugin-policy-6.18.conf',
+              'etc/ztjm/version-adapt-matrix.conf','lib/upgrade/keep.d/ztjm',
+              'etc/ztjm/i18n/zh-cn.json','usr/share/luci/menu.d/ztjm-zh-cn.json',
+              'etc/uci-defaults/30_ztjm-rpcd']
         for relp in FILL:
-            q=os.path.join(CACHE,'x-ztjm-role',relp)
+            q=os.path.join(SUITEC,relp)
             if os.path.isfile(q): continue
             src=os.path.join(PRE,relp)
             if os.path.isfile(src):
                 os.makedirs(os.path.dirname(q),exist_ok=True); shutil.copyfile(src,q)
-        q=os.path.join(CACHE,'x-ztjm-rpcd','www/cgi-bin/ztjm-data')
-        src=os.path.join(PRE,'www','cgi-bin','ztjm-data')
-        if not os.path.isfile(q) and os.path.isfile(src):
-            os.makedirs(os.path.dirname(q),exist_ok=True); shutil.copyfile(src,q)
         mode='raw-tag'
         say('✅ 路径 B（主题仓源码 raw，同 tag）取到最新主题资源；CDN 不通也能编出最新主题')
     except Exception as e:
@@ -307,53 +347,48 @@ if not mode:
         bad(msg+'；拒绝静默刷旧版（这就是"保证最新主题"）'); sys.exit(1)
     warn(msg+'；tag 未变化，沿用已固化资源，编译继续')
     env('ZTJM_LATEST_OK','0'); env('ZTJM_REQUIRE_LATEST','1' if REQ else '0')
-    summary(['## ⚠ 主题包编译前核验（R177）','- 最新 '+tag+' 资源取不到，已明确告警（非静默），本次用仓内自带 '+VREL])
+    summary(['## ⚠ 主题包编译前核验（R179）','- 最新 '+tag+' 资源取不到，已明确告警（非静默），本次用仓内自带 '+VREL])
     report({'ok':False,'reason':'resource-unreachable','tag':tag,'errors':errs})
     sys.exit(0)
 
-# ── ④ 统一内容契约（适用 6.18 / 零常驻 / 必需资源齐） ───────────────────
-def files_of(k):
-    d=os.path.join(CACHE,'x-'+k)
-    return set(os.path.relpath(os.path.join(r,f),d) for r,_,fs in os.walk(d) for f in fs)
-T=files_of('luci-theme-ap-wds-ztjm'); R=files_of('ztjm-rpcd'); RO=files_of('ztjm-role')
+# ── ④ 统一内容契约（适用 6.18 / 零常驻 / 单包必件齐） ───────────────────
+SUITEC=os.path.join(CACHE,'x-ztjm-suite')
+S=set(os.path.relpath(os.path.join(r,f),SUITEC) for r,_,fs in os.walk(SUITEC) for f in fs)
 TC='www/luci-static/ztjm/'
 fail=[]
 for q in [TC+'css/cascade.css',TC+'js/ztjm.js']:
-    if q not in T: fail.append('缺 '+q)
-# 业务页允许由 ztjm-fill-vendor.sh 从 files/vendor 层补齐（编译前回读会最终断言）
-# R178 · 安装包可正常使用：role 包必件齐（更新器/插件策略/两份清单）
-ROLE_MUST=['usr/sbin/ztjm-role','usr/sbin/ztjm-update','etc/uci-defaults/31_ztjm-plugin-policy',
-           'etc/ztjm/plugin-policy-6.18.conf','usr/lib/ztjm/policy/plugin-policy-6.18.conf',
-           'www/cgi-bin/ztjm-role','etc/init.d/ztjm-role','etc/uci-defaults/30_ztjm-role']
-rq=[p for p in ROLE_MUST if p not in RO]
-if rq: fail.append('role 包缺件(装了也用不起来): '+','.join(rq[:4]))
-# R178 · 抢主题扫描：任何 uci-defaults 写 mediaurlbase / index_page 都会把 ZTJM 入口抢回旧皮
+    if q not in S: fail.append('缺 '+q)
+# 单包必件（主题+取数+切换+配置+中文+版本适配；旧三包合并解包后同样命中）
+SUITE_MUST=['www/cgi-bin/ztjm-data','usr/sbin/ztjm-role','usr/sbin/ztjm-update',
+ 'usr/libexec/rpcd/ztjm','usr/lib/ztjm/ztjm-role.js','www/cgi-bin/ztjm-role',
+ 'etc/config/ztjm','etc/init.d/ztjm-role','etc/uci-defaults/30_ztjm-role',
+ 'etc/uci-defaults/31_ztjm-plugin-policy','etc/ztjm/plugin-policy-6.18.conf',
+ 'usr/lib/ztjm/policy/plugin-policy-6.18.conf','etc/uci-defaults/32_ztjm-version-adapt',
+ 'etc/ztjm/version-adapt-matrix.conf','etc/ztjm/i18n/zh-cn.json',
+ 'usr/share/luci/menu.d/ztjm-zh-cn.json','etc/uci-defaults/30_ztjm-rpcd']
+rq=[p for p in SUITE_MUST if p not in S]
+if rq: fail.append('ztjm-suite 缺件(装了也用不起来): '+','.join(rq[:4]))
+# 抢主题扫描：任何 uci-defaults 写 mediaurlbase / index_page 都会把入口抢回旧皮
 STEAL=[]
-for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role'):
-    for relp in files_of(k):
-        if relp.startswith('etc/uci-defaults/'):
-            p=os.path.join(CACHE,'x-'+k,relp)
-            try: t=open(p,encoding='utf-8',errors='ignore').read()
-            except Exception: continue
-            # 只拦【写动作】：固件侧 99-nwrt-firstboot 里有 "uci get mediaurlbase" 只读报告行，
-            # 若按关键字粗扫会误判，把正常固件链弄红。
-            if any(('set' in l and ('mediaurlbase' in l or 'index_page' in l)) for l in t.splitlines()):
-                STEAL.append(k+':'+relp)
-if STEAL: fail.append('新包 uci-defaults 会抢主题/入口(按 R282 约定应只由固件 luci-fix 设): '+','.join(STEAL[:3]))
-# 适用性：6.18 = ucode。主题仓 apk 里的 usr/lib/lua/luci/controller|view 是
-# LuCI 兼容菜单入口（固件已勾 luci-compat，R282 约定内），属正常；真正要拦的是
-# 5.4 的 Lua 主题头模板 themes/*/header.htm —— 会让 ucode LuCI 回退甚至 500 白屏。
-lua=[p for p in T|R|RO if 'themes/' in p and p.endswith(('.htm','.lua'))]
+for relp in S:
+    if relp.startswith('etc/uci-defaults/'):
+        p=os.path.join(SUITEC,relp)
+        try: t=open(p,encoding='utf-8',errors='ignore').read()
+        except Exception: continue
+        if any(('set' in l and ('mediaurlbase' in l or 'index_page' in l)) for l in t.splitlines()):
+            STEAL.append(relp)
+if STEAL: fail.append('新包 uci-defaults 会抢主题/入口: '+','.join(STEAL[:3]))
+# 适用性：6.18=ucode，5.4 Lua 主题头模板会让 ucode LuCI 回退甚至 500 白屏
+lua=[p for p in S if 'themes/' in p and p.endswith(('.htm','.lua'))]
 if lua: fail.append('混入 5.4 Lua 主题头模板 '+','.join(lua[:3]))
 RESIDENT=[]
-for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role'):
-    for relp in files_of(k):
-        if relp.startswith('etc/init.d/') or relp.endswith('.sh'):
-            p=os.path.join(CACHE,'x-'+k,relp)
-            try: t=open(p,encoding='utf-8',errors='ignore').read()
-            except Exception: continue
-            if 'USE_PROCD=1' in t or 'procd_set_param respawn' in t or 'while :' in t:
-                RESIDENT.append(k+':'+relp)
+for relp in S:
+    if relp.startswith('etc/init.d/') or relp.endswith('.sh'):
+        p=os.path.join(SUITEC,relp)
+        try: t=open(p,encoding='utf-8',errors='ignore').read()
+        except Exception: continue
+        if 'USE_PROCD=1' in t or 'procd_set_param respawn' in t or 'while :' in t:
+            RESIDENT.append(relp)
 if RESIDENT: fail.append('新版本引入常驻守护 '+','.join(RESIDENT[:3]))
 if fail:
     bad(f'最新 {tag} 内容契约不过（不适用于 6.18 或会毁长稳）：{"; ".join(fail)}')
@@ -361,21 +396,22 @@ if fail:
     warn('ZTJM_REQUIRE_LATEST=0，本次用仓内自带包继续'); sys.exit(0)
 with open(os.path.join(CACHE,'.ready'),'w',encoding='utf-8') as f: f.write(mode+'\n'+tag+'\n')
 
-# ── ⑤ 全部通过：锁定 tag / mode 给 fetch-apk 落地（避免编译中途又发新版） ─
+# ── ⑤ 全部通过：锁定 tag / mode 给 fetch-apk 落地 ───────────────────────
 env('ZTJM_LATEST_OK','1'); env('ZTJM_LATEST_TAG',tag); env('ZTJM_PKG_TAG',tag)
 env('ZTJM_REQUIRE_LATEST','1' if REQ else '0'); env('ZTJM_THEME_VER',tag)
-env('ZTJM_PKG_SRC_MODE',mode)
-obj={'ok':True,'tag':tag,'mode':mode,'changed_from':BUILTIN_TAG or None,'kernel':VKER,'template':VTPL,
-     'assets':{k:assets[k]['name'] for k in WANT if k in assets},
-     'checks':{'content_contract':2,'role_must':len(ROLE_MUST)-len(rq),'theme_steal':len(STEAL),
-               'sha256':len(sha_assets),'lua_residue':len(lua),'resident':len(RESIDENT),'errors':errs},
+env('ZTJM_PKG_SRC_MODE',mode); env('ZTJM_PKG_NAME','ztjm-suite'); env('ZTJM_SINGLE_PACKAGE','1')
+obj={'ok':True,'tag':tag,'mode':mode,'single_package':True,'package':'ztjm-suite',
+     'assets':{k:assets[k]['name'] for k in assets},'manifest_schema':(list_info or {}).get('schema'),
+     'checks':{'suite_must':len(SUITE_MUST)-len(rq),'theme_steal':len(STEAL),
+               'sha256':sum(1 for v in assets.values() if v.get('sha256'))+len(sha_assets),
+               'lua_residue':len(lua),'resident':len(RESIDENT),'errors':errs},
      'checked_at':datetime.datetime.now(datetime.timezone.utc).isoformat()}
 report(obj)
-summary(['## ✅ 主题包编译前核验（R177）',
+summary(['## ✅ 主题包编译前核验（R179 · 单包 ztjm-suite）',
          f'- 主题仓最新 **{tag}**'+('（较已固化 '+BUILTIN_TAG+' 有变化，已跟到最新）' if changed else '（与已固化一致）'),
-         f'- 资源路径 **{mode}**；必需 css/js/业务模板齐 / 6.18 ucode 适用 / 零 Lua 残留 / 零常驻守护',
+         f'- 资源路径 **{mode}**；固定资产清单 schema5 / 单包全量必件齐 / 6.18 ucode 适用 / 零常驻守护',
          '- 本轮 fetch-apk 锁定该 tag 复现；刷机后 `/etc/ztjm-release` 的 `ZTJM_PKG_TAG` 可查'])
-say(f'✅ PASS：最新 {tag} 已核验并缓存（{mode}），可落地、适用 6.18、长稳无新增常驻')
+say(f'✅ PASS：最新 {tag} 已核验并缓存（{mode}），单包可落地、适用 6.18、长稳无新增常驻')
 PY
 rc=$?
 exit $rc

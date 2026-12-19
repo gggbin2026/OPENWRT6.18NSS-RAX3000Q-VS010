@@ -114,3 +114,9 @@ etc/uci-defaults/30_ztjm-role
 etc/uci-defaults/31_ztjm-plugin-policy
 etc/ztjm/plugin-policy-6.18.conf
 usr/lib/ztjm/policy/plugin-policy-6.18.conf
+# R179 · ztjm-suite 单包新增必件（最坏网络兜底）
+etc/uci-defaults/32_ztjm-version-adapt
+etc/ztjm/version-adapt-matrix.conf
+lib/upgrade/keep.d/ztjm
+etc/ztjm/i18n/zh-cn.json
+usr/share/luci/menu.d/ztjm-zh-cn.json

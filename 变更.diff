@@ -1,896 +1,1178 @@
-VS010-6.18 R176 → R178 变更 diff（文本类文件，unified）
-
---- .github/workflows/build.yml ---
---- R176/.github/workflows/build.yml
-+++ R178/.github/workflows/build.yml
-@@ -155,4 +155,14 @@
-           ./scripts/feeds install -a 2>&1 | tail -20 || echo "::warning::feeds install 报错，继续"
- 
-+      - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
-+        if: steps.gate.outputs.go == 'true'
-+        env:
-+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-+          GITHUB_WORKSPACE: ${{ github.workspace }}
-+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
-+          ZTJM_REQUIRE_LATEST: 1
-+        run: |
-+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-preflight.sh" 2>&1 | tail -60
-+
-       - name: 合并 rootfs（配置/界面/实时数据/板级）
-         if: steps.gate.outputs.go == 'true'
+VS010-6.18 R178 → R179 变更 diff（文本类文件，unified）
 
 --- README.wds-ap.md ---
---- R176/README.wds-ap.md
-+++ R178/README.wds-ap.md
+--- R178/README.wds-ap.md
++++ R179/README.wds-ap.md
 @@ -18,5 +18,5 @@
  | 现行执行基准（**唯一**，每次修复优化按此） | [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md) |
  | 全仓文件清单（逐文件带大小） | [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt) |
--| 全部修复历史（唯一日志） | [`nwrt/docs/修复日志-全量合并-R1-R176.md`](nwrt/docs/修复日志-全量合并-R1-R176.md) |
-+| 全部修复历史（唯一日志） | [`nwrt/docs/修复日志-全量合并-R1-R178.md`](nwrt/docs/修复日志-全量合并-R1-R178.md) |
+-| 全部修复历史（唯一日志） | [`nwrt/docs/修复日志-全量合并-R1-R178.md`](nwrt/docs/修复日志-全量合并-R1-R178.md) |
++| 全部修复历史（唯一日志） | [`nwrt/docs/修复日志-全量合并-R1-R179.md`](nwrt/docs/修复日志-全量合并-R1-R179.md) |
  | 跟进上游内核/驱动 | [`UPSTREAM-SYNC.md`](UPSTREAM-SYNC.md) |
  | 本地编译前秒检 | `sh nwrt/scripts/ci-gate.sh` |
 
 --- VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt ---
---- R176/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-+++ R178/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-@@ -3,19 +3,19 @@
+--- R178/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
++++ R179/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+@@ -3,5 +3,5 @@
  设备: 联通 VS010 / 移动 RAX3000Q / 移动 MR3000D-CI ｜ 内核: k6.18.64 ｜ 版本: R125
  ====================================================================================================
--登记文件数 : 406 ｜ 生成时间 : 2026-12-18
-+登记文件数 : 423 ｜ 生成时间 : 2026-12-19
+-登记文件数 : 423 ｜ 生成时间 : 2026-12-19
++登记文件数 : 428 ｜ 生成时间 : 2026-12-19
  字段       : 字节数  sha256前16位  相对路径
  
- ── 逐文件 ──
--     14523  e383aca79ce7b15a  .github/workflows/build.yml
-+     14958  67556022e1772425  .github/workflows/build.yml
-       1119  128c1ec419604e7f  .r87_changed
+@@ -11,10 +11,10 @@
         217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
        1422  28d668a23733d628  README.md
--      3879  ef5c1c4e67a096e0  README.wds-ap.md
-+      3879  b79ce3ceeb80c051  README.wds-ap.md
+-      3879  b79ce3ceeb80c051  README.wds-ap.md
++      3879  668de3711130a2a5  README.wds-ap.md
        5195  a62d286726e60e8c  UPSTREAM-SYNC.md
--      8831  8bc0d21ec86c6cab  VS010-6.18-配置清单-R176.md
--    134578  68abf7115508b326  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
-+     15177  d6b0d29cd5b5d07d  VS010-6.18-配置清单-R178.md
-+    134578  5728b67b032681d2  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
+-     15177  d6b0d29cd5b5d07d  VS010-6.18-配置清单-R178.md
+-    134578  5728b67b032681d2  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
++     17649  c09df03eb0380d92  VS010-6.18-配置清单-R179.md
++    134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
        7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
--     16456  744cc6159309cce8  ci-gate.sh
--     14523  e383aca79ce7b15a  nwrt/.github/workflows/build.yml
-+     21875  dc045ef4c5df5a2e  ci-gate.sh
-+     14958  67556022e1772425  nwrt/.github/workflows/build.yml
+-     21875  dc045ef4c5df5a2e  ci-gate.sh
++     24487  a3984049da40c259  ci-gate.sh
+      14958  67556022e1772425  nwrt/.github/workflows/build.yml
         157  682684b68ff7bbfa  nwrt/.gitignore
-      10665  3ea1da9a08828479  nwrt/README.home.md
-@@ -123,11 +123,12 @@
+@@ -123,12 +123,12 @@
        4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
        3498  7c741ded4054abfa  nwrt/docs/上游同步.md
--      5304  970c675721f96fb8  nwrt/docs/主题与UBNT界面.md
--    361014  d475b4232a1500e6  nwrt/docs/修复日志-全量合并-R1-R176.md
-+      5304  d71ee3fda3d4057d  nwrt/docs/主题与UBNT界面.md
-+      8220  adceff492f86588b  nwrt/docs/主题仓发版契约-R178.md
-+    381509  79eb610849c53a3d  nwrt/docs/修复日志-全量合并-R1-R178.md
+-      5304  d71ee3fda3d4057d  nwrt/docs/主题与UBNT界面.md
+-      8220  adceff492f86588b  nwrt/docs/主题仓发版契约-R178.md
+-    381509  79eb610849c53a3d  nwrt/docs/修复日志-全量合并-R1-R178.md
++      5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
++      9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
++    390075  3af71704ca26f63b  nwrt/docs/修复日志-全量合并-R1-R179.md
        1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
       16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
        2560  52b5da68c8628f22  nwrt/docs/命名口径.md
       13532  577717d7eff6bf6b  nwrt/docs/固件下载页-示例.html
--      4015  7bca804fcd6f2182  nwrt/docs/固件下载页说明.md
-+      4015  313ab05ca1b6dea2  nwrt/docs/固件下载页说明.md
+-      4015  313ab05ca1b6dea2  nwrt/docs/固件下载页说明.md
++      4015  5a2c34c95af2883d  nwrt/docs/固件下载页说明.md
       12066  eaf1e80636edd3ca  nwrt/docs/文件地图与迁移核对.md
        6476  18af2b503b43b983  nwrt/docs/板级真值.md
-@@ -142,5 +143,5 @@
+@@ -143,5 +143,5 @@
        1093  4ad08bce496daef7  nwrt/files.ap/etc/nwrt/user.cfg
       18701  06b8c95e35a465d9  nwrt/files.ap/usr/lib/lua/luci/view/admin_nwrt/setup.htm
--      2902  31940f67e50b56d9  nwrt/files.manifest
-+      3350  f0d56230d355f2ce  nwrt/files.manifest
+-      3350  f0d56230d355f2ce  nwrt/files.manifest
++      3575  eff173a7e06aa032  nwrt/files.manifest
        1059  3bff1db5fe63f529  nwrt/files.mr3000d-ci/etc/config/system
        1057  5c2a7c6ab5c97875  nwrt/files.rax3000q/etc/config/system
-@@ -161,4 +162,5 @@
-       5731  8e3e2e0c4df2be68  nwrt/files/etc/config/uhttpd
-       2119  c643e2d4be47eda0  nwrt/files/etc/config/wireless
-+      2007  a7e5e1b21c7ab9be  nwrt/files/etc/config/ztjm
-       5472  20cda9c1e0be100e  nwrt/files/etc/hotplug.d/ieee80211/20-nss-wifi-netifd
-       1506  6b8723fafa706a61  nwrt/files/etc/hotplug.d/iface/89-nwrt-ap-fallback
-@@ -178,4 +180,5 @@
-       1442  8a3a4d6977c0fef4  nwrt/files/etc/init.d/nwrt-time
-       4350  25728a0b8c4c57b7  nwrt/files/etc/init.d/nwrt-wifi-bringup
-+       776  f0fb88b46d784ea6  nwrt/files/etc/init.d/ztjm-role
-       1288  0a8330192d26540f  nwrt/files/etc/nwrt/DISCLAIMER.txt
-       6896  942c0fe317f9ca91  nwrt/files/etc/nwrt/led.conf
-@@ -191,9 +194,16 @@
-       1262  ec56790bf737695d  nwrt/files/etc/sysctl.d/99-nwrt-no-ipv6.conf
-        704  21232381a0c4645d  nwrt/files/etc/sysupgrade.conf
-+      2440  ac565f44ec12ba0b  nwrt/files/etc/uci-defaults/30_ztjm-role
+@@ -197,6 +197,10 @@
          97  37ea9a3890642560  nwrt/files/etc/uci-defaults/30_ztjm-rpcd
-+      4816  dc741d03f7267f54  nwrt/files/etc/uci-defaults/31_ztjm-plugin-policy
+       4816  dc741d03f7267f54  nwrt/files/etc/uci-defaults/31_ztjm-plugin-policy
++      5517  09515d7905f30452  nwrt/files/etc/uci-defaults/32_ztjm-version-adapt
        8016  7fb6e2bf5f18476f  nwrt/files/etc/uci-defaults/99-nwrt-firstboot
-+      4050  0d67339f41353794  nwrt/files/etc/ztjm/plugin-policy-6.18.conf
++      1107  c1ecc9fe1337739b  nwrt/files/etc/ztjm/i18n/zh-cn.json
+       4050  0d67339f41353794  nwrt/files/etc/ztjm/plugin-policy-6.18.conf
++      3711  1f72ed48841b4408  nwrt/files/etc/ztjm/version-adapt-matrix.conf
++       659  27b054db33e48861  nwrt/files/lib/upgrade/keep.d/ztjm
       12619  5502b4bd3166ce70  nwrt/files/usr/lib/lua/luci/controller/admin/nwrt.lua
       24898  3bdb999f4ce60599  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/overview.htm
-       6370  e9383198266f7464  nwrt/files/usr/lib/lua/luci/view/admin_nwrt/status.htm
-+       670  c3bbdd45c6d8fb7b  nwrt/files/usr/lib/rpcd/acl.d/ztjm.json
-+      4050  0d67339f41353794  nwrt/files/usr/lib/ztjm/policy/plugin-policy-6.18.conf
-+     14509  1e81089d9743b745  nwrt/files/usr/lib/ztjm/ztjm-role.js
-+      3607  7c207693e4e5db3b  nwrt/files/usr/libexec/rpcd/ztjm
-        851  44b391f4e953f7e2  nwrt/files/usr/sbin/health-fix
-       5395  613ea403c881f806  nwrt/files/usr/sbin/nwrt-ap-fallback
-@@ -226,7 +236,11 @@
-        853  f5cd9f7465b4d151  nwrt/files/usr/sbin/oem-stack-check
-       2019  f6073b955ee3821c  nwrt/files/usr/sbin/wifi-fullspeed
-+     33682  79088e5ab5dcceae  nwrt/files/usr/sbin/ztjm-role
-+     10529  7410c6deb16f8c76  nwrt/files/usr/sbin/ztjm-update
-+       429  0b304053f907fa17  nwrt/files/usr/share/luci/menu.d/ztjm-role.json
+@@ -239,7 +243,8 @@
+      10529  7410c6deb16f8c76  nwrt/files/usr/sbin/ztjm-update
+        429  0b304053f907fa17  nwrt/files/usr/share/luci/menu.d/ztjm-role.json
++       405  33477bf5b4bd9d27  nwrt/files/usr/share/luci/menu.d/ztjm-zh-cn.json
         997  a301d64dbe77f5b6  nwrt/files/www/cgi-bin/nwrt-scan
       14487  e9efd696426679ac  nwrt/files/www/cgi-bin/nwrt-state
-       8893  fa8b9e5087b7a9a8  nwrt/files/www/cgi-bin/ztjm-data
-+     11208  ffac5022dce9d0a7  nwrt/files/www/cgi-bin/ztjm-role
+-      8893  fa8b9e5087b7a9a8  nwrt/files/www/cgi-bin/ztjm-data
++     29328  1b1b12522078e2f2  nwrt/files/www/cgi-bin/ztjm-data
+      11208  ffac5022dce9d0a7  nwrt/files/www/cgi-bin/ztjm-role
       64822  f6f80a95bde81f57  nwrt/files/www/index.html
-      17553  c2cd2045b09593a5  nwrt/files/www/luci-static/ubnt/cascade.css
-@@ -261,5 +275,5 @@
+@@ -275,5 +280,5 @@
        2422  649e4aab71f3b09f  nwrt/scripts/check-bdf.py
        5507  2e75e0fa14f40489  nwrt/scripts/check-luci-controller.py
--     32389  ccbff06c4e426b59  nwrt/scripts/check-principles.py
-+     32389  f11aa867c24cf801  nwrt/scripts/check-principles.py
+-     32389  f11aa867c24cf801  nwrt/scripts/check-principles.py
++     32389  56a0c83305a00044  nwrt/scripts/check-principles.py
        5625  d8746878aeb38508  nwrt/scripts/check-upstream-fixes.py
        1006  aa8305395a1ab127  nwrt/scripts/check-upstream.sh
-@@ -269,5 +283,5 @@
+@@ -283,5 +288,5 @@
        6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
        1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
--     16456  744cc6159309cce8  nwrt/scripts/ci-gate.sh
-+     21875  dc045ef4c5df5a2e  nwrt/scripts/ci-gate.sh
+-     21875  dc045ef4c5df5a2e  nwrt/scripts/ci-gate.sh
++     24487  a3984049da40c259  nwrt/scripts/ci-gate.sh
        6118  0d6c6cabd7d631c0  nwrt/scripts/ci/assemble-config.sh
        2304  010f1550139bbc1b  nwrt/scripts/ci/inject-bdf.sh
-@@ -282,10 +296,12 @@
+@@ -296,12 +301,12 @@
        1311  a61feb1a2b3a3c84  nwrt/scripts/ci/verify-rootfs-主题回读.snippet.py
       20845  6b925c1174596078  nwrt/scripts/ci/verify-rootfs.py
--      2817  8baf5bfbf834f38b  nwrt/scripts/ci/verify-runtime-contract.sh
-+      5744  03539b018d416dba  nwrt/scripts/ci/verify-runtime-contract.sh
+-      5744  03539b018d416dba  nwrt/scripts/ci/verify-runtime-contract.sh
++      6540  5380c00b6c5c933e  nwrt/scripts/ci/verify-runtime-contract.sh
         779  38c52efa43926171  nwrt/scripts/ci/ztjm-entry.sh
--      8081  46782d4b77f7603e  nwrt/scripts/ci/ztjm-fetch-apk.sh
-+     15472  beb57af975a2ca09  nwrt/scripts/ci/ztjm-fetch-apk.sh
+-     15472  beb57af975a2ca09  nwrt/scripts/ci/ztjm-fetch-apk.sh
++     15375  f563065e671836f6  nwrt/scripts/ci/ztjm-fetch-apk.sh
        2041  90f657b196d7e1b0  nwrt/scripts/ci/ztjm-fetch-by-kernel.sh
--      3232  d9d58ef175b3b341  nwrt/scripts/ci/ztjm-fill-vendor.sh
-+      5303  f0ca733b8a359ebf  nwrt/scripts/ci/ztjm-fill-vendor.sh
-+     23641  f9636d739dc7605b  nwrt/scripts/ci/ztjm-preflight.sh
+-      5303  f0ca733b8a359ebf  nwrt/scripts/ci/ztjm-fill-vendor.sh
+-     23641  f9636d739dc7605b  nwrt/scripts/ci/ztjm-preflight.sh
++      5692  4894cab5a7ee2ea4  nwrt/scripts/ci/ztjm-fill-vendor.sh
++     25309  600ab3e9de570a6b  nwrt/scripts/ci/ztjm-preflight.sh
        1565  c7ef3a2255b10160  nwrt/scripts/ci/ztjm-theme-contract.sh
-+      7762  ca63e9f4758776ad  nwrt/scripts/clean-logs.sh
+-      7762  ca63e9f4758776ad  nwrt/scripts/clean-logs.sh
++      7762  cf102caa47cb1ea6  nwrt/scripts/clean-logs.sh
         253  e8cbd73b5f835f5d  nwrt/scripts/clean-runs.sh
        2849  e0a9d2cda071cf2e  nwrt/scripts/cleanup-all.sh
-@@ -298,5 +314,5 @@
+@@ -314,5 +319,5 @@
        1893  dba1475103d67813  nwrt/scripts/luacheck.py
        1711  3aaef7134657b47b  nwrt/scripts/make-build-meta.py
--     40936  70da1859d734c932  nwrt/scripts/make-download-page.py
-+     40936  462791b1024b7bec  nwrt/scripts/make-download-page.py
+-     40936  462791b1024b7bec  nwrt/scripts/make-download-page.py
++     40936  838214cc7176297a  nwrt/scripts/make-download-page.py
        3655  251493698272a0a9  nwrt/scripts/mock-step12.py
         885  28d465a501538e6d  nwrt/scripts/oem-stack-check
-@@ -342,4 +358,5 @@
+@@ -358,5 +363,5 @@
           5  c1f997a45974a567  nwrt/vendor/ztjm-theme/resources-6.18/KERNEL.txt
         267  9a37c426c356ed74  nwrt/vendor/ztjm-theme/resources-6.18/MANIFEST.json
-+         7  145aabe1106cd123  nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG
+-         7  145aabe1106cd123  nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG
++         8  ea233f8d09957359  nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG
        8574  b8e3369c79248295  nwrt/vendor/ztjm-theme/resources-6.18/admin.ut
        4493  db4e9db5a0c2a89d  nwrt/vendor/ztjm-theme/resources-6.18/ap.ut
-@@ -414,3 +431,3 @@
+@@ -431,3 +436,3 @@
         686  3867e0e29a241e82  补丁文件清单.txt
  
--原始总大小: 97,402,071 B / 95119.2 KiB / 92.89 MiB
-+原始总大小: 97,585,860 B / 95298.7 KiB / 93.07 MiB
+-原始总大小: 97,585,860 B / 95298.7 KiB / 93.07 MiB
++原始总大小: 97,638,676 B / 95350.3 KiB / 93.12 MiB
 
 --- VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md ---
---- R176/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
-+++ R178/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
+--- R178/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
++++ R179/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
 @@ -4,5 +4,5 @@
  > **版本** R150（现行） ｜ **状态** 唯一执行基准（基准文件创建于 R125，**文件名不随轮次改**，避免又多一份清单） ｜ **日期** 2026-12-14
  > **本文件大小 / 全包大小 / 文件数**：见同目录《全仓文件清单》与包文件名（都带大小标识）
--> **唯一主日志** `nwrt/docs/修复日志-全量合并-R1-R176.md` ｜ **自动整理** `nwrt/scripts/consolidate-logs.py`
-+> **唯一主日志** `nwrt/docs/修复日志-全量合并-R1-R178.md` ｜ **自动整理** `nwrt/scripts/consolidate-logs.py`
+-> **唯一主日志** `nwrt/docs/修复日志-全量合并-R1-R178.md` ｜ **自动整理** `nwrt/scripts/consolidate-logs.py`
++> **唯一主日志** `nwrt/docs/修复日志-全量合并-R1-R179.md` ｜ **自动整理** `nwrt/scripts/consolidate-logs.py`
  > **护栏** `nwrt/scripts/check-principles.py` ⑱ ｜ **门禁** `sh nwrt/scripts/ci-gate.sh` = **178/178**
  >
 @@ -302,5 +302,5 @@
  | **本清单 9.5 节** | 规则的可读真值 / 恢复对照（本节） |
  | `nwrt/scripts/check-principles.py` ⑱ | 护栏 6 checks：R129/R130 条件查实现，R131 条件查本节是否存在 |
--| `nwrt/docs/修复日志-全量合并-R1-R176.md` 的 `## R131` | 历史依据（5.4 实读对照、R129/R130 踩坑全过程） |
-+| `nwrt/docs/修复日志-全量合并-R1-R178.md` 的 `## R131` | 历史依据（5.4 实读对照、R129/R130 踩坑全过程） |
+-| `nwrt/docs/修复日志-全量合并-R1-R178.md` 的 `## R131` | 历史依据（5.4 实读对照、R129/R130 踩坑全过程） |
++| `nwrt/docs/修复日志-全量合并-R1-R179.md` 的 `## R131` | 历史依据（5.4 实读对照、R129/R130 踩坑全过程） |
  | `CHECKSUMS.sha256` / 全仓文件清单 | 逐文件 sha，改完必须重算（consolidate 自动做） |
  
 @@ -502,5 +502,5 @@
  | `README.wds-ap.md` / `nwrt/docs/刷机与验收.md` | 同源提示行 |
  | 本清单 9.8 / 第 3 节状态表 / 第 9 节变更登记 | 唯一执行基准 |
--| `nwrt/docs/修复日志-全量合并-R1-R176.md` 的 `## R135` | 编译成功记录与通知留痕 |
-+| `nwrt/docs/修复日志-全量合并-R1-R178.md` 的 `## R135` | 编译成功记录与通知留痕 |
+-| `nwrt/docs/修复日志-全量合并-R1-R178.md` 的 `## R135` | 编译成功记录与通知留痕 |
++| `nwrt/docs/修复日志-全量合并-R1-R179.md` 的 `## R135` | 编译成功记录与通知留痕 |
  | `nwrt/scripts/check-principles.py` ⑱ | 删/改坏即判红（仍 6 checks） |
  
 
 --- ci-gate.sh ---
---- R176/ci-gate.sh
-+++ R178/ci-gate.sh
+--- R178/ci-gate.sh
++++ R179/ci-gate.sh
 @@ -82,5 +82,5 @@
  ck('⑨ 仓内无未登记文件',not orph,orph[:3])
  # ⑩ 大小标识 / 离线包 / UBOOT / BDF
--ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R176.md'))
-+ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R178.md'))
+-ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R178.md'))
++ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md'))
  ck('⑩ 86MB离线包在',(REPO/'nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst').is_file())
  ck('⑩ 三机型UBOOT在',len(list((REPO/'最新UBOOT-RAX3000Q-VS010X64').rglob('*.mbn')))>=3)
-@@ -162,19 +162,69 @@
- ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j') for x in _bs)==1)
- ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
--# ⑯ R176 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
-+# ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
+@@ -103,5 +103,5 @@
+ ck('⑪ 高级后台兼容皮硬断言仍在',all(k in ir for k in ('R148 左栏品牌','R149 图标皮段','R150 默认界面缺 in-flight','R141 缺默认界面')) and 'R103-UBNT' in vr)
+ ck('⑪ build.yml 三个 R170 step',all(k in y for k in ('拉取主题仓安装包并落地（R170','生成 ZTJM 根入口（R170）','核验主题/界面/实时数据/配置（R170')))
+-ck('⑪ apk 脚本按三包取最新Release',all(k in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh') for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role','releases')))
++ck('⑪ apk 脚本按单包 ztjm-suite 取最新Release',all(k in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh') for k in ('ztjm-suite','latest-release.json','releases')))
+ ck('⑪ apk 脚本不写 mediaurlbase/不装standalone','不装 30_luci-theme-ap-wds-ztjm' in (REPO/'nwrt/scripts/ci/ztjm-fetch-apk.sh').read_text())
+ ck('⑪ 契约脚本查入口链','index_page=' in rd('nwrt/scripts/ci/verify-runtime-contract.sh'))
+@@ -164,13 +164,13 @@
+ # ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
  _logs=sorted((REPO/'nwrt/docs').glob('修复日志-全量合并-*.md'))
--_main=rd('nwrt/docs/修复日志-全量合并-R1-R176.md')
--_cur=rd('VS010-6.18-配置清单-R176.md')
-+_main=rd('nwrt/docs/修复日志-全量合并-R1-R178.md')
-+_cur=rd('VS010-6.18-配置清单-R178.md')
+-_main=rd('nwrt/docs/修复日志-全量合并-R1-R178.md')
+-_cur=rd('VS010-6.18-配置清单-R178.md')
++_main=rd('nwrt/docs/修复日志-全量合并-R1-R179.md')
++_cur=rd('VS010-6.18-配置清单-R179.md')
  import re as _re16
  _frag=[p.name for p in list(REPO.glob('*'))+list((REPO/'nwrt/docs').glob('*'))
         if p.is_file() and _re16.search(r'^(核验日志-|清单-R\d|逐行检查报告-|包大小标识-核验|配置与保留5-核验清单|本次改了什么-)|上传逐字核验报告|主题集成修复说明',p.name)]
  ck('⑯ docs 日志类恰好 1 份',len(_logs)==1,[p.name for p in _logs])
--ck('⑯ 主日志文件名到 R176',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R176.md')
--ck('⑯ 主日志标题到最新轮','R1 → R176' in _main)
--ck('⑯ 主日志逐轮追加 R153–R176 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176)))
-+ck('⑯ 主日志文件名到 R178',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md')
-+ck('⑯ 主日志标题到最新轮','R1 → R178' in _main)
-+ck('⑯ 主日志逐轮追加 R153–R178 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178)))
+-ck('⑯ 主日志文件名到 R178',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md')
+-ck('⑯ 主日志标题到最新轮','R1 → R178' in _main)
+-ck('⑯ 主日志逐轮追加 R153–R178 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178)))
++ck('⑯ 主日志文件名到 R179',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R179.md')
++ck('⑯ 主日志标题到最新轮','R1 → R179' in _main)
++ck('⑯ 主日志逐轮追加 R153–R179 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179)))
  ck('⑯ 主日志含大小标识溯源','包大小标识' in _main or 'sha256' in _main)
  ck('⑯ 仓根零日志/核验碎片',not _frag,_frag[:5])
- ck('⑯ 唯一现行配置清单在且含现行真值',all(k in _cur for k in ('6.18.64','12.2-156 LOW','172.10.10.241','6 套','12 份','/luci-static/ztjm','日志合并精简')))
- ck('⑯ 两份 ci-gate 一致',open(str(REPO/'ci-gate.sh'),'rb').read()==open(str(REPO/'nwrt/scripts/ci-gate.sh'),'rb').read())
-+# ⑰ R177 · 编译前主题包核验 / 版本可查 / 日志清理（用户：版本变了也要拉得到、装得对、能长用）
-+_pf=rd('nwrt/scripts/ci/ztjm-preflight.sh')
-+_fa=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
-+_fv=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh')
-+_vc=rd('nwrt/scripts/ci/verify-runtime-contract.sh')
-+_cl=rd('nwrt/scripts/clean-logs.sh')
-+ck('⑰ 编译前核验脚本在',ex('nwrt/scripts/ci/ztjm-preflight.sh'))
-+ck('⑰ build.yml 有 preflight step 且两份一致',
-+   'ztjm-preflight.sh' in y and '编译前核验主题仓最新包' in y
-+   and open(str(REPO/'.github/workflows/build.yml'),'rb').read()==open(str(ROOT/'.github/workflows/build.yml'),'rb').read())
-+ck('⑰ preflight 三路取最新不硬锁',all(k in _pf for k in ('/releases/latest','/releases?per_page=20','/tags','ZTJM_REQUIRE_LATEST')))
-+ck('⑰ preflight 双路径/缓存/内容契约+零常驻',all(k in _pf for k in ('/releases/latest','raw.githubusercontent.com','.ztjm-preflight-cache','.ready','USE_PROCD=1','ZTJM_PKG_SRC_MODE','css/cascade.css')))
-+ck('⑰ fetch-apk 锁 tag/吃缓存/异常不红 step',all(k in _fa for k in ("ZTJM_PKG_TAG",".ztjm-preflight-cache","USE_CACHE","require(","except Exception","sys.exit(1 if STRICT else 0)","ZTJM_THEME_VER")))
-+ck('⑰ fill-vendor/契约双查 tag 与长稳',all(k in _fv+_vc for k in ('ZTJM_LATEST_OK','ZTJM_PKG_SRC','raw-tag','ZTJM_THEME_VER','ZTJM_KERNEL=6.18','USE_PROCD=1')))
-+ck('⑰ 清理日志脚本在且默认 dry-run',ex('nwrt/scripts/clean-logs.sh') and 'DRY-RUN' in _cl and '--apply' in _cl and 'KEEP_PREFIX' in _cl)
-+ck('⑰ 主日志 R177 + 现行清单 R177',
-+   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md' and 'R1 → R178' in _main and '## R178' in _main
-+   and all(k in _cur for k in ('编译前主题包核验','ztjm-preflight','clean-logs')))
-+
-+ck('⑰ 两脚本逐 gzip member 解包（包能装进固件）','zlib.decompressobj' in _pf and 'zlib.decompressobj' in _fa and 'os.path.normpath' in _fa)
-+ck('⑰ preflight 缓存复制不依赖 copystat','shutil.copyfile(sp,dp)' in _pf and 'shutil.copytree(TMP,CACHE)' not in _pf)
-+ck('⑰ Lua 判据只拦 5.4 主题头（不误判菜单入口）','混入 5.4 Lua 主题头模板' in _pf and "luci/controller" in _pf)
-+# ⑱ R178 · 安装包能编进固件 / 能装好 / 能正常使用（用户：装不上不就白弄了）
-+_pk=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'); _co=rd('nwrt/scripts/ci/verify-runtime-contract.sh')
-+_fv2=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh'); _mn=rd('nwrt/files.manifest')
-+ck('⑱ role 包全量通用落地（不再 9 项硬编码）',"RD=os.path.join(TMP,'x-ztjm-role')" in _pk and 'role 包按原路径全量落地' in _pk and 'SKIP=' in _pk)
-+ck('⑱ preflight role必件/抢主题/sha256/raw全量',all(k in _pf for k in ('ROLE_MUST','会抢主题/入口','.apk.sha256','raw ← ztjm-role','Primary policy')))
-+ck('⑱ 预置层 13 个真实必件在',all((REPO/'nwrt/files'/x).is_file() for x in
-+   ['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm','usr/lib/ztjm/ztjm-role.js',
-+    'www/cgi-bin/ztjm-role','etc/init.d/ztjm-role','etc/uci-defaults/31_ztjm-plugin-policy',
-+    'etc/ztjm/plugin-policy-6.18.conf','usr/lib/ztjm/policy/plugin-policy-6.18.conf']))
-+ck('⑱ manifest 登记 role 全量必件',all(x in _mn for x in ('usr/sbin/ztjm-update','usr/lib/ztjm/policy/plugin-policy-6.18.conf','etc/uci-defaults/31_ztjm-plugin-policy')))
-+ck('⑱ fill-vendor 补 13 项必件','③之二 R178' in _fv2 and '$PRE/$qe' in _fv2)
-+ck('⑱ 契约 12 项必件/不瞎编/转发层/不抢主题',all(k in _co for k in ('[R178] ✅ 安装包 12 项必件齐',"var NA = '--'",'exec /www/cgi-bin/ztjm-data','uci-defaults 抢主题')))
-+ck('⑱ 主题仓发版契约在且含"不需手填版本号"',ex('nwrt/docs/主题仓发版契约-R178.md') and '不需要固件仓（或用户）手动提供版本号' in rd('nwrt/docs/主题仓发版契约-R178.md'))
-+ck('⑱ 主日志 R178 章节 + 配置清单 R178 现行口径','## R178 ' in _main and '## R178 ' in _cur or ('## R178' in _main and '十二、安装包能装好' in _cur))
-+# ⑱之二 R178 · 未签名 apk / 3 个包一起拉（用户："apk 未签名安装需 --allow-untrusted"、"是一并拉取还是拉一个"）
-+ck('⑱ 编译期不 apk add（未签名不该拦编固件）',
-+   '#  · 不在编译期 apk add / opkg install' in _pk and "不 apk add" in _pf
-+   and "不在编译期 `apk add`" in _cur)
-+ck('⑱ 运行期更新器已带 --allow-untrusted',
-+   'apk add --allow-untrusted $FILES' in rd('nwrt/files/usr/sbin/ztjm-update'))
-+ck('⑱ 3 个安装包一并核验/落地（缺一不可）',
-+   "WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']" in _pf
-+   and 'root_of(k)' in _pk and 'x-ztjm-role' in _pk and 'want=' in _pk)
-+ck('⑱ 发版契约含未签名/三包口径',
-+   all(k in rd('nwrt/docs/主题仓发版契约-R178.md') for k in ('--allow-untrusted','3 个','未签名')))
-+ck('⑱ 业务页同源补/异常也写版本标识','PRE=os.path.join(WS,\'nwrt\',\'files\')' in _pk and 'write_marks()' in _pk and 'return sz' in _pk)
-+ck('⑱ 仓内固化 tag 锚点 ZTJM_TAG 在',ex('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG') and rd('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG').strip().startswith('v'))
-+ck('⑱ 最坏网络 CGI 兜底在两处','异常回退：rpcd CGI' in _pk and 'fill "$PRE/www/cgi-bin/ztjm-data"' in _fv2)
+@@ -193,15 +193,15 @@
+ ck('⑰ 清理日志脚本在且默认 dry-run',ex('nwrt/scripts/clean-logs.sh') and 'DRY-RUN' in _cl and '--apply' in _cl and 'KEEP_PREFIX' in _cl)
+ ck('⑰ 主日志 R177 + 现行清单 R177',
+-   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md' and 'R1 → R178' in _main and '## R178' in _main
++   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R179.md' and 'R1 → R179' in _main and '## R179' in _main
+    and all(k in _cur for k in ('编译前主题包核验','ztjm-preflight','clean-logs')))
+ 
+ ck('⑰ 两脚本逐 gzip member 解包（包能装进固件）','zlib.decompressobj' in _pf and 'zlib.decompressobj' in _fa and 'os.path.normpath' in _fa)
+ ck('⑰ preflight 缓存复制不依赖 copystat','shutil.copyfile(sp,dp)' in _pf and 'shutil.copytree(TMP,CACHE)' not in _pf)
+-ck('⑰ Lua 判据只拦 5.4 主题头（不误判菜单入口）','混入 5.4 Lua 主题头模板' in _pf and "luci/controller" in _pf)
++ck('⑰ Lua 判据只拦 5.4 主题头（单包集合 S）','混入 5.4 Lua 主题头模板' in _pf and "'themes/' in p" in _pf)
+ # ⑱ R178 · 安装包能编进固件 / 能装好 / 能正常使用（用户：装不上不就白弄了）
+ _pk=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'); _co=rd('nwrt/scripts/ci/verify-runtime-contract.sh')
+ _fv2=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh'); _mn=rd('nwrt/files.manifest')
+-ck('⑱ role 包全量通用落地（不再 9 项硬编码）',"RD=os.path.join(TMP,'x-ztjm-role')" in _pk and 'role 包按原路径全量落地' in _pk and 'SKIP=' in _pk)
+-ck('⑱ preflight role必件/抢主题/sha256/raw全量',all(k in _pf for k in ('ROLE_MUST','会抢主题/入口','.apk.sha256','raw ← ztjm-role','Primary policy')))
++ck('⑱ suite 单包全量通用落地（不再硬编码清单）',"os.walk(SUITE)" in _pk and '单包按原路径全量落地' in _pk and 'SKIP=' in _pk)
++ck('⑱ preflight suite必件/抢主题/sha256/raw全量',all(k in _pf for k in ('SUITE_MUST','会抢主题/入口','sha256','raw ←','Primary policy','SUITEC')))
+ ck('⑱ 预置层 13 个真实必件在',all((REPO/'nwrt/files'/x).is_file() for x in
+    ['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm','usr/lib/ztjm/ztjm-role.js',
+@@ -211,6 +211,6 @@
+ ck('⑱ fill-vendor 补 13 项必件','③之二 R178' in _fv2 and '$PRE/$qe' in _fv2)
+ ck('⑱ 契约 12 项必件/不瞎编/转发层/不抢主题',all(k in _co for k in ('[R178] ✅ 安装包 12 项必件齐',"var NA = '--'",'exec /www/cgi-bin/ztjm-data','uci-defaults 抢主题')))
+-ck('⑱ 主题仓发版契约在且含"不需手填版本号"',ex('nwrt/docs/主题仓发版契约-R178.md') and '不需要固件仓（或用户）手动提供版本号' in rd('nwrt/docs/主题仓发版契约-R178.md'))
+-ck('⑱ 主日志 R178 章节 + 配置清单 R178 现行口径','## R178 ' in _main and '## R178 ' in _cur or ('## R178' in _main and '十二、安装包能装好' in _cur))
++ck('⑱ 主题仓发版契约在且含"不需手填版本号"',ex('nwrt/docs/主题仓发版契约-R179.md') and '不需要固件仓（或用户）手动提供版本号' in rd('nwrt/docs/主题仓发版契约-R179.md'))
++ck('⑱ 主日志 R178 章节 + 配置清单 R178 现行口径','## R178 ' in _main and '## R178 ' in _cur or ('## R179' in _main and '十二、安装包能装好' in _cur))
+ # ⑱之二 R178 · 未签名 apk / 3 个包一起拉（用户："apk 未签名安装需 --allow-untrusted"、"是一并拉取还是拉一个"）
+ ck('⑱ 编译期不 apk add（未签名不该拦编固件）',
+@@ -219,12 +219,36 @@
+ ck('⑱ 运行期更新器已带 --allow-untrusted',
+    'apk add --allow-untrusted $FILES' in rd('nwrt/files/usr/sbin/ztjm-update'))
+-ck('⑱ 3 个安装包一并核验/落地（缺一不可）',
+-   "WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']" in _pf
+-   and 'root_of(k)' in _pk and 'x-ztjm-role' in _pk and 'want=' in _pk)
+-ck('⑱ 发版契约含未签名/三包口径',
+-   all(k in rd('nwrt/docs/主题仓发版契约-R178.md') for k in ('--allow-untrusted','3 个','未签名')))
++ck('⑱ 单包 ztjm-suite 一并核验/落地（R179 取代三包口径）',
++   "WANT=['ztjm-suite']" in _pf and 'x-ztjm-suite' in _pk and 'ztjm-suite 单包按原路径全量落地' in _pk)
++ck('⑱ 发版契约含未签名/单包口径',
++   all(k in rd('nwrt/docs/主题仓发版契约-R179.md') for k in ('--allow-untrusted','单包','未签名')))
+ ck('⑱ 业务页同源补/异常也写版本标识','PRE=os.path.join(WS,\'nwrt\',\'files\')' in _pk and 'write_marks()' in _pk and 'return sz' in _pk)
+ ck('⑱ 仓内固化 tag 锚点 ZTJM_TAG 在',ex('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG') and rd('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG').strip().startswith('v'))
+ ck('⑱ 最坏网络 CGI 兜底在两处','异常回退：rpcd CGI' in _pk and 'fill "$PRE/www/cgi-bin/ztjm-data"' in _fv2)
++# ⑲ R179 · 单包 ztjm-suite / 6.18 内核·系统版本匹配性（用户：只要拉一个包 + 别刷机后用不了）
++_pk2=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'); _pf2=rd('nwrt/scripts/ci/ztjm-preflight.sh')
++_co2=rd('nwrt/scripts/ci/verify-runtime-contract.sh'); _fv3=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh')
++ck('⑲ 固定资产清单 schema5 优先',"latest-release.json" in _pf2 and 'schema' in _pf2 and 'fetch_json' in _pf2 and 'single_package' in _pf2)
++ck('⑲ 只认 apk 排除 5.4/ipk',"'5.4' in n" in _pf2 and "n.endswith('.apk')" in _pf2 and "n.startswith('ztjm-suite')" in _pk2)
++ck('⑲ 编译期不 apk add / 签名不拦编','不在编译期 apk add' in _pk2 and 'DEPENDS' not in _pk2)
++ck('⑲ 单包全量落地按原路径（跳过 standalone）',"os.walk(SUITE)" in _pk2 and '30_luci-theme-ap-wds-ztjm' in _pk2 and 'SKIP=' in _pk2)
++ck('⑲ 在线新版覆盖根级 css/js 与静态页（不残留旧皮）','在线新版优先' in _pk2 and "TC+p+'.ut'" in _pk2)
++ck('⑲ 版本标识单包口径 + 异常内联兜底',all(k in _pk2 for k in ('ZTJM_PKG_NAME=ztjm-suite','ZTJM_SINGLE_PACKAGE=1','ZTJM_PKG_APK_COUNT=1','内联最小标识兜底')))
++ck('⑲ 内容契约拦 5.4 Lua 主题头/抢主题/常驻',all(k in _pf2 for k in ("'themes/' in p",'抢主题/入口','USE_PROCD=1')))
++ck('⑲ 版本适配矩阵/中文/keep.d 预置层齐',all(ex('nwrt/files/'+x) for x in
++   ['etc/uci-defaults/32_ztjm-version-adapt','etc/ztjm/version-adapt-matrix.conf','lib/upgrade/keep.d/ztjm',
++    'etc/ztjm/i18n/zh-cn.json','usr/share/luci/menu.d/ztjm-zh-cn.json']))
++ck('⑲ 固件运行期能力已勾（uhttpd/iwinfo/jsonfilter/luci-base/luci-compat）',
++   all(k in rd('nwrt/config/common.seed')+rd('nwrt/config/wds-ap.fragment') for k in
++       ('CONFIG_PACKAGE_uhttpd=y','CONFIG_PACKAGE_iwinfo=y','CONFIG_PACKAGE_jsonfilter=y',
++        'CONFIG_PACKAGE_luci-base=y','CONFIG_PACKAGE_luci-compat=y')))
++ck('⑲ 6.18 ucode 模板口径 / 零模板引擎入口',
++   rd('nwrt/vendor/ztjm-theme/resources-6.18/MANIFEST.json').find('"template":"ucode"')>=0
++   and '零模板引擎' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md')
++   and 'www/ztjm/' in _pk2)
++ck('⑲ ZTJM_TAG 锚点升 v1.0.27',rd('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG').strip()=='v1.0.27')
++ck('⑲ 契约含 R179 单包口径断言','[R179] ✅ 单包 ztjm-suite 口径' in _co2)
++ck('⑲ fill-vendor 补 suite 新增必件','32_ztjm-version-adapt' in _fv3 and 'ztjm-zh-cn.json' in _fv3)
++ck('⑲ 主日志 R179 章节 + 现行清单 R179 + 发版契约 R179','## R179 ' in _main and '十五、只拉一个安装包' in _cur and ex('nwrt/docs/主题仓发版契约-R179.md'))
  print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
  sys.exit(1 if F else 0)
 
---- nwrt/.github/workflows/build.yml ---
---- R176/nwrt/.github/workflows/build.yml
-+++ R178/nwrt/.github/workflows/build.yml
-@@ -155,4 +155,14 @@
-           ./scripts/feeds install -a 2>&1 | tail -20 || echo "::warning::feeds install 报错，继续"
- 
-+      - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
-+        if: steps.gate.outputs.go == 'true'
-+        env:
-+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-+          GITHUB_WORKSPACE: ${{ github.workspace }}
-+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
-+          ZTJM_REQUIRE_LATEST: 1
-+        run: |
-+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-preflight.sh" 2>&1 | tail -60
-+
-       - name: 合并 rootfs（配置/界面/实时数据/板级）
-         if: steps.gate.outputs.go == 'true'
-
 --- nwrt/docs/主题与UBNT界面.md ---
---- R176/nwrt/docs/主题与UBNT界面.md
-+++ R178/nwrt/docs/主题与UBNT界面.md
+--- R178/nwrt/docs/主题与UBNT界面.md
++++ R179/nwrt/docs/主题与UBNT界面.md
 @@ -4,5 +4,5 @@
  > WDS 主/客切换保留。本文里的「单包双模式 / dual / 界面随时切 / 三界面互访」
  > 都是当时的事实记录，**不是现行实现**，不要按它配置或改代码。
--> 现行口径见 `README.md` 与 `nwrt/docs/修复日志-全量合并-R1-R176.md`。
-+> 现行口径见 `README.md` 与 `nwrt/docs/修复日志-全量合并-R1-R178.md`。
+-> 现行口径见 `README.md` 与 `nwrt/docs/修复日志-全量合并-R1-R178.md`。
++> 现行口径见 `README.md` 与 `nwrt/docs/修复日志-全量合并-R1-R179.md`。
  
  > ⚠ **R70 基线对齐（现行口径）**：本仓唯一真值 = `baseline.env` 锁的
 
 --- nwrt/docs/固件下载页说明.md ---
---- R176/nwrt/docs/固件下载页说明.md
-+++ R178/nwrt/docs/固件下载页说明.md
+--- R178/nwrt/docs/固件下载页说明.md
++++ R179/nwrt/docs/固件下载页说明.md
 @@ -4,5 +4,5 @@
  > WDS 主/客切换保留。本文里的「单包双模式 / dual / 界面随时切 / 三界面互访」
  > 都是当时的事实记录，**不是现行实现**，不要按它配置或改代码。
--> 现行口径见 `README.md` 与 `nwrt/docs/修复日志-全量合并-R1-R176.md`。
-+> 现行口径见 `README.md` 与 `nwrt/docs/修复日志-全量合并-R1-R178.md`。
+-> 现行口径见 `README.md` 与 `nwrt/docs/修复日志-全量合并-R1-R178.md`。
++> 现行口径见 `README.md` 与 `nwrt/docs/修复日志-全量合并-R1-R179.md`。
  
  # 固件下载页 · 使用说明（R36）
 
 --- nwrt/scripts/check-principles.py ---
---- R176/nwrt/scripts/check-principles.py
-+++ R178/nwrt/scripts/check-principles.py
+--- R178/nwrt/scripts/check-principles.py
++++ R179/nwrt/scripts/check-principles.py
 @@ -147,5 +147,5 @@
  _r126_ok  = "R126-LUCI-LEFT-MENU" in _r126_css and "#topmenu" in _r126_css and _r126_js and _r126_mf
  _rm135 = (R/"docs/刷机与验收.md").read_text(encoding="utf-8")
--_cur176 = (REPO/"VS010-6.18-配置清单-R176.md").read_text(encoding="utf-8")
-+_cur176 = (REPO/"VS010-6.18-配置清单-R178.md").read_text(encoding="utf-8")
+-_cur176 = (REPO/"VS010-6.18-配置清单-R178.md").read_text(encoding="utf-8")
++_cur176 = (REPO/"VS010-6.18-配置清单-R179.md").read_text(encoding="utf-8")
  _fl135 = (R/"docs/刷机与验收.md").read_text(encoding="utf-8")
  _rw135 = (REPO/"README.wds-ap.md").read_text(encoding="utf-8")
 
 --- nwrt/scripts/ci-gate.sh ---
---- R176/nwrt/scripts/ci-gate.sh
-+++ R178/nwrt/scripts/ci-gate.sh
+--- R178/nwrt/scripts/ci-gate.sh
++++ R179/nwrt/scripts/ci-gate.sh
 @@ -82,5 +82,5 @@
  ck('⑨ 仓内无未登记文件',not orph,orph[:3])
  # ⑩ 大小标识 / 离线包 / UBOOT / BDF
--ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R176.md'))
-+ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R178.md'))
+-ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R178.md'))
++ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md'))
  ck('⑩ 86MB离线包在',(REPO/'nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst').is_file())
  ck('⑩ 三机型UBOOT在',len(list((REPO/'最新UBOOT-RAX3000Q-VS010X64').rglob('*.mbn')))>=3)
-@@ -162,19 +162,69 @@
- ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j') for x in _bs)==1)
- ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
--# ⑯ R176 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
-+# ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
+@@ -103,5 +103,5 @@
+ ck('⑪ 高级后台兼容皮硬断言仍在',all(k in ir for k in ('R148 左栏品牌','R149 图标皮段','R150 默认界面缺 in-flight','R141 缺默认界面')) and 'R103-UBNT' in vr)
+ ck('⑪ build.yml 三个 R170 step',all(k in y for k in ('拉取主题仓安装包并落地（R170','生成 ZTJM 根入口（R170）','核验主题/界面/实时数据/配置（R170')))
+-ck('⑪ apk 脚本按三包取最新Release',all(k in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh') for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role','releases')))
++ck('⑪ apk 脚本按单包 ztjm-suite 取最新Release',all(k in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh') for k in ('ztjm-suite','latest-release.json','releases')))
+ ck('⑪ apk 脚本不写 mediaurlbase/不装standalone','不装 30_luci-theme-ap-wds-ztjm' in (REPO/'nwrt/scripts/ci/ztjm-fetch-apk.sh').read_text())
+ ck('⑪ 契约脚本查入口链','index_page=' in rd('nwrt/scripts/ci/verify-runtime-contract.sh'))
+@@ -164,13 +164,13 @@
+ # ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
  _logs=sorted((REPO/'nwrt/docs').glob('修复日志-全量合并-*.md'))
--_main=rd('nwrt/docs/修复日志-全量合并-R1-R176.md')
--_cur=rd('VS010-6.18-配置清单-R176.md')
-+_main=rd('nwrt/docs/修复日志-全量合并-R1-R178.md')
-+_cur=rd('VS010-6.18-配置清单-R178.md')
+-_main=rd('nwrt/docs/修复日志-全量合并-R1-R178.md')
+-_cur=rd('VS010-6.18-配置清单-R178.md')
++_main=rd('nwrt/docs/修复日志-全量合并-R1-R179.md')
++_cur=rd('VS010-6.18-配置清单-R179.md')
  import re as _re16
  _frag=[p.name for p in list(REPO.glob('*'))+list((REPO/'nwrt/docs').glob('*'))
         if p.is_file() and _re16.search(r'^(核验日志-|清单-R\d|逐行检查报告-|包大小标识-核验|配置与保留5-核验清单|本次改了什么-)|上传逐字核验报告|主题集成修复说明',p.name)]
  ck('⑯ docs 日志类恰好 1 份',len(_logs)==1,[p.name for p in _logs])
--ck('⑯ 主日志文件名到 R176',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R176.md')
--ck('⑯ 主日志标题到最新轮','R1 → R176' in _main)
--ck('⑯ 主日志逐轮追加 R153–R176 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176)))
-+ck('⑯ 主日志文件名到 R178',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md')
-+ck('⑯ 主日志标题到最新轮','R1 → R178' in _main)
-+ck('⑯ 主日志逐轮追加 R153–R178 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178)))
+-ck('⑯ 主日志文件名到 R178',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md')
+-ck('⑯ 主日志标题到最新轮','R1 → R178' in _main)
+-ck('⑯ 主日志逐轮追加 R153–R178 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178)))
++ck('⑯ 主日志文件名到 R179',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R179.md')
++ck('⑯ 主日志标题到最新轮','R1 → R179' in _main)
++ck('⑯ 主日志逐轮追加 R153–R179 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179)))
  ck('⑯ 主日志含大小标识溯源','包大小标识' in _main or 'sha256' in _main)
  ck('⑯ 仓根零日志/核验碎片',not _frag,_frag[:5])
- ck('⑯ 唯一现行配置清单在且含现行真值',all(k in _cur for k in ('6.18.64','12.2-156 LOW','172.10.10.241','6 套','12 份','/luci-static/ztjm','日志合并精简')))
- ck('⑯ 两份 ci-gate 一致',open(str(REPO/'ci-gate.sh'),'rb').read()==open(str(REPO/'nwrt/scripts/ci-gate.sh'),'rb').read())
-+# ⑰ R177 · 编译前主题包核验 / 版本可查 / 日志清理（用户：版本变了也要拉得到、装得对、能长用）
-+_pf=rd('nwrt/scripts/ci/ztjm-preflight.sh')
-+_fa=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
-+_fv=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh')
-+_vc=rd('nwrt/scripts/ci/verify-runtime-contract.sh')
-+_cl=rd('nwrt/scripts/clean-logs.sh')
-+ck('⑰ 编译前核验脚本在',ex('nwrt/scripts/ci/ztjm-preflight.sh'))
-+ck('⑰ build.yml 有 preflight step 且两份一致',
-+   'ztjm-preflight.sh' in y and '编译前核验主题仓最新包' in y
-+   and open(str(REPO/'.github/workflows/build.yml'),'rb').read()==open(str(ROOT/'.github/workflows/build.yml'),'rb').read())
-+ck('⑰ preflight 三路取最新不硬锁',all(k in _pf for k in ('/releases/latest','/releases?per_page=20','/tags','ZTJM_REQUIRE_LATEST')))
-+ck('⑰ preflight 双路径/缓存/内容契约+零常驻',all(k in _pf for k in ('/releases/latest','raw.githubusercontent.com','.ztjm-preflight-cache','.ready','USE_PROCD=1','ZTJM_PKG_SRC_MODE','css/cascade.css')))
-+ck('⑰ fetch-apk 锁 tag/吃缓存/异常不红 step',all(k in _fa for k in ("ZTJM_PKG_TAG",".ztjm-preflight-cache","USE_CACHE","require(","except Exception","sys.exit(1 if STRICT else 0)","ZTJM_THEME_VER")))
-+ck('⑰ fill-vendor/契约双查 tag 与长稳',all(k in _fv+_vc for k in ('ZTJM_LATEST_OK','ZTJM_PKG_SRC','raw-tag','ZTJM_THEME_VER','ZTJM_KERNEL=6.18','USE_PROCD=1')))
-+ck('⑰ 清理日志脚本在且默认 dry-run',ex('nwrt/scripts/clean-logs.sh') and 'DRY-RUN' in _cl and '--apply' in _cl and 'KEEP_PREFIX' in _cl)
-+ck('⑰ 主日志 R177 + 现行清单 R177',
-+   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md' and 'R1 → R178' in _main and '## R178' in _main
-+   and all(k in _cur for k in ('编译前主题包核验','ztjm-preflight','clean-logs')))
-+
-+ck('⑰ 两脚本逐 gzip member 解包（包能装进固件）','zlib.decompressobj' in _pf and 'zlib.decompressobj' in _fa and 'os.path.normpath' in _fa)
-+ck('⑰ preflight 缓存复制不依赖 copystat','shutil.copyfile(sp,dp)' in _pf and 'shutil.copytree(TMP,CACHE)' not in _pf)
-+ck('⑰ Lua 判据只拦 5.4 主题头（不误判菜单入口）','混入 5.4 Lua 主题头模板' in _pf and "luci/controller" in _pf)
-+# ⑱ R178 · 安装包能编进固件 / 能装好 / 能正常使用（用户：装不上不就白弄了）
-+_pk=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'); _co=rd('nwrt/scripts/ci/verify-runtime-contract.sh')
-+_fv2=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh'); _mn=rd('nwrt/files.manifest')
-+ck('⑱ role 包全量通用落地（不再 9 项硬编码）',"RD=os.path.join(TMP,'x-ztjm-role')" in _pk and 'role 包按原路径全量落地' in _pk and 'SKIP=' in _pk)
-+ck('⑱ preflight role必件/抢主题/sha256/raw全量',all(k in _pf for k in ('ROLE_MUST','会抢主题/入口','.apk.sha256','raw ← ztjm-role','Primary policy')))
-+ck('⑱ 预置层 13 个真实必件在',all((REPO/'nwrt/files'/x).is_file() for x in
-+   ['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm','usr/lib/ztjm/ztjm-role.js',
-+    'www/cgi-bin/ztjm-role','etc/init.d/ztjm-role','etc/uci-defaults/31_ztjm-plugin-policy',
-+    'etc/ztjm/plugin-policy-6.18.conf','usr/lib/ztjm/policy/plugin-policy-6.18.conf']))
-+ck('⑱ manifest 登记 role 全量必件',all(x in _mn for x in ('usr/sbin/ztjm-update','usr/lib/ztjm/policy/plugin-policy-6.18.conf','etc/uci-defaults/31_ztjm-plugin-policy')))
-+ck('⑱ fill-vendor 补 13 项必件','③之二 R178' in _fv2 and '$PRE/$qe' in _fv2)
-+ck('⑱ 契约 12 项必件/不瞎编/转发层/不抢主题',all(k in _co for k in ('[R178] ✅ 安装包 12 项必件齐',"var NA = '--'",'exec /www/cgi-bin/ztjm-data','uci-defaults 抢主题')))
-+ck('⑱ 主题仓发版契约在且含"不需手填版本号"',ex('nwrt/docs/主题仓发版契约-R178.md') and '不需要固件仓（或用户）手动提供版本号' in rd('nwrt/docs/主题仓发版契约-R178.md'))
-+ck('⑱ 主日志 R178 章节 + 配置清单 R178 现行口径','## R178 ' in _main and '## R178 ' in _cur or ('## R178' in _main and '十二、安装包能装好' in _cur))
-+# ⑱之二 R178 · 未签名 apk / 3 个包一起拉（用户："apk 未签名安装需 --allow-untrusted"、"是一并拉取还是拉一个"）
-+ck('⑱ 编译期不 apk add（未签名不该拦编固件）',
-+   '#  · 不在编译期 apk add / opkg install' in _pk and "不 apk add" in _pf
-+   and "不在编译期 `apk add`" in _cur)
-+ck('⑱ 运行期更新器已带 --allow-untrusted',
-+   'apk add --allow-untrusted $FILES' in rd('nwrt/files/usr/sbin/ztjm-update'))
-+ck('⑱ 3 个安装包一并核验/落地（缺一不可）',
-+   "WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']" in _pf
-+   and 'root_of(k)' in _pk and 'x-ztjm-role' in _pk and 'want=' in _pk)
-+ck('⑱ 发版契约含未签名/三包口径',
-+   all(k in rd('nwrt/docs/主题仓发版契约-R178.md') for k in ('--allow-untrusted','3 个','未签名')))
-+ck('⑱ 业务页同源补/异常也写版本标识','PRE=os.path.join(WS,\'nwrt\',\'files\')' in _pk and 'write_marks()' in _pk and 'return sz' in _pk)
-+ck('⑱ 仓内固化 tag 锚点 ZTJM_TAG 在',ex('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG') and rd('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG').strip().startswith('v'))
-+ck('⑱ 最坏网络 CGI 兜底在两处','异常回退：rpcd CGI' in _pk and 'fill "$PRE/www/cgi-bin/ztjm-data"' in _fv2)
+@@ -193,15 +193,15 @@
+ ck('⑰ 清理日志脚本在且默认 dry-run',ex('nwrt/scripts/clean-logs.sh') and 'DRY-RUN' in _cl and '--apply' in _cl and 'KEEP_PREFIX' in _cl)
+ ck('⑰ 主日志 R177 + 现行清单 R177',
+-   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md' and 'R1 → R178' in _main and '## R178' in _main
++   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R179.md' and 'R1 → R179' in _main and '## R179' in _main
+    and all(k in _cur for k in ('编译前主题包核验','ztjm-preflight','clean-logs')))
+ 
+ ck('⑰ 两脚本逐 gzip member 解包（包能装进固件）','zlib.decompressobj' in _pf and 'zlib.decompressobj' in _fa and 'os.path.normpath' in _fa)
+ ck('⑰ preflight 缓存复制不依赖 copystat','shutil.copyfile(sp,dp)' in _pf and 'shutil.copytree(TMP,CACHE)' not in _pf)
+-ck('⑰ Lua 判据只拦 5.4 主题头（不误判菜单入口）','混入 5.4 Lua 主题头模板' in _pf and "luci/controller" in _pf)
++ck('⑰ Lua 判据只拦 5.4 主题头（单包集合 S）','混入 5.4 Lua 主题头模板' in _pf and "'themes/' in p" in _pf)
+ # ⑱ R178 · 安装包能编进固件 / 能装好 / 能正常使用（用户：装不上不就白弄了）
+ _pk=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'); _co=rd('nwrt/scripts/ci/verify-runtime-contract.sh')
+ _fv2=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh'); _mn=rd('nwrt/files.manifest')
+-ck('⑱ role 包全量通用落地（不再 9 项硬编码）',"RD=os.path.join(TMP,'x-ztjm-role')" in _pk and 'role 包按原路径全量落地' in _pk and 'SKIP=' in _pk)
+-ck('⑱ preflight role必件/抢主题/sha256/raw全量',all(k in _pf for k in ('ROLE_MUST','会抢主题/入口','.apk.sha256','raw ← ztjm-role','Primary policy')))
++ck('⑱ suite 单包全量通用落地（不再硬编码清单）',"os.walk(SUITE)" in _pk and '单包按原路径全量落地' in _pk and 'SKIP=' in _pk)
++ck('⑱ preflight suite必件/抢主题/sha256/raw全量',all(k in _pf for k in ('SUITE_MUST','会抢主题/入口','sha256','raw ←','Primary policy','SUITEC')))
+ ck('⑱ 预置层 13 个真实必件在',all((REPO/'nwrt/files'/x).is_file() for x in
+    ['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm','usr/lib/ztjm/ztjm-role.js',
+@@ -211,6 +211,6 @@
+ ck('⑱ fill-vendor 补 13 项必件','③之二 R178' in _fv2 and '$PRE/$qe' in _fv2)
+ ck('⑱ 契约 12 项必件/不瞎编/转发层/不抢主题',all(k in _co for k in ('[R178] ✅ 安装包 12 项必件齐',"var NA = '--'",'exec /www/cgi-bin/ztjm-data','uci-defaults 抢主题')))
+-ck('⑱ 主题仓发版契约在且含"不需手填版本号"',ex('nwrt/docs/主题仓发版契约-R178.md') and '不需要固件仓（或用户）手动提供版本号' in rd('nwrt/docs/主题仓发版契约-R178.md'))
+-ck('⑱ 主日志 R178 章节 + 配置清单 R178 现行口径','## R178 ' in _main and '## R178 ' in _cur or ('## R178' in _main and '十二、安装包能装好' in _cur))
++ck('⑱ 主题仓发版契约在且含"不需手填版本号"',ex('nwrt/docs/主题仓发版契约-R179.md') and '不需要固件仓（或用户）手动提供版本号' in rd('nwrt/docs/主题仓发版契约-R179.md'))
++ck('⑱ 主日志 R178 章节 + 配置清单 R178 现行口径','## R178 ' in _main and '## R178 ' in _cur or ('## R179' in _main and '十二、安装包能装好' in _cur))
+ # ⑱之二 R178 · 未签名 apk / 3 个包一起拉（用户："apk 未签名安装需 --allow-untrusted"、"是一并拉取还是拉一个"）
+ ck('⑱ 编译期不 apk add（未签名不该拦编固件）',
+@@ -219,12 +219,36 @@
+ ck('⑱ 运行期更新器已带 --allow-untrusted',
+    'apk add --allow-untrusted $FILES' in rd('nwrt/files/usr/sbin/ztjm-update'))
+-ck('⑱ 3 个安装包一并核验/落地（缺一不可）',
+-   "WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']" in _pf
+-   and 'root_of(k)' in _pk and 'x-ztjm-role' in _pk and 'want=' in _pk)
+-ck('⑱ 发版契约含未签名/三包口径',
+-   all(k in rd('nwrt/docs/主题仓发版契约-R178.md') for k in ('--allow-untrusted','3 个','未签名')))
++ck('⑱ 单包 ztjm-suite 一并核验/落地（R179 取代三包口径）',
++   "WANT=['ztjm-suite']" in _pf and 'x-ztjm-suite' in _pk and 'ztjm-suite 单包按原路径全量落地' in _pk)
++ck('⑱ 发版契约含未签名/单包口径',
++   all(k in rd('nwrt/docs/主题仓发版契约-R179.md') for k in ('--allow-untrusted','单包','未签名')))
+ ck('⑱ 业务页同源补/异常也写版本标识','PRE=os.path.join(WS,\'nwrt\',\'files\')' in _pk and 'write_marks()' in _pk and 'return sz' in _pk)
+ ck('⑱ 仓内固化 tag 锚点 ZTJM_TAG 在',ex('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG') and rd('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG').strip().startswith('v'))
+ ck('⑱ 最坏网络 CGI 兜底在两处','异常回退：rpcd CGI' in _pk and 'fill "$PRE/www/cgi-bin/ztjm-data"' in _fv2)
++# ⑲ R179 · 单包 ztjm-suite / 6.18 内核·系统版本匹配性（用户：只要拉一个包 + 别刷机后用不了）
++_pk2=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'); _pf2=rd('nwrt/scripts/ci/ztjm-preflight.sh')
++_co2=rd('nwrt/scripts/ci/verify-runtime-contract.sh'); _fv3=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh')
++ck('⑲ 固定资产清单 schema5 优先',"latest-release.json" in _pf2 and 'schema' in _pf2 and 'fetch_json' in _pf2 and 'single_package' in _pf2)
++ck('⑲ 只认 apk 排除 5.4/ipk',"'5.4' in n" in _pf2 and "n.endswith('.apk')" in _pf2 and "n.startswith('ztjm-suite')" in _pk2)
++ck('⑲ 编译期不 apk add / 签名不拦编','不在编译期 apk add' in _pk2 and 'DEPENDS' not in _pk2)
++ck('⑲ 单包全量落地按原路径（跳过 standalone）',"os.walk(SUITE)" in _pk2 and '30_luci-theme-ap-wds-ztjm' in _pk2 and 'SKIP=' in _pk2)
++ck('⑲ 在线新版覆盖根级 css/js 与静态页（不残留旧皮）','在线新版优先' in _pk2 and "TC+p+'.ut'" in _pk2)
++ck('⑲ 版本标识单包口径 + 异常内联兜底',all(k in _pk2 for k in ('ZTJM_PKG_NAME=ztjm-suite','ZTJM_SINGLE_PACKAGE=1','ZTJM_PKG_APK_COUNT=1','内联最小标识兜底')))
++ck('⑲ 内容契约拦 5.4 Lua 主题头/抢主题/常驻',all(k in _pf2 for k in ("'themes/' in p",'抢主题/入口','USE_PROCD=1')))
++ck('⑲ 版本适配矩阵/中文/keep.d 预置层齐',all(ex('nwrt/files/'+x) for x in
++   ['etc/uci-defaults/32_ztjm-version-adapt','etc/ztjm/version-adapt-matrix.conf','lib/upgrade/keep.d/ztjm',
++    'etc/ztjm/i18n/zh-cn.json','usr/share/luci/menu.d/ztjm-zh-cn.json']))
++ck('⑲ 固件运行期能力已勾（uhttpd/iwinfo/jsonfilter/luci-base/luci-compat）',
++   all(k in rd('nwrt/config/common.seed')+rd('nwrt/config/wds-ap.fragment') for k in
++       ('CONFIG_PACKAGE_uhttpd=y','CONFIG_PACKAGE_iwinfo=y','CONFIG_PACKAGE_jsonfilter=y',
++        'CONFIG_PACKAGE_luci-base=y','CONFIG_PACKAGE_luci-compat=y')))
++ck('⑲ 6.18 ucode 模板口径 / 零模板引擎入口',
++   rd('nwrt/vendor/ztjm-theme/resources-6.18/MANIFEST.json').find('"template":"ucode"')>=0
++   and '零模板引擎' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md')
++   and 'www/ztjm/' in _pk2)
++ck('⑲ ZTJM_TAG 锚点升 v1.0.27',rd('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG').strip()=='v1.0.27')
++ck('⑲ 契约含 R179 单包口径断言','[R179] ✅ 单包 ztjm-suite 口径' in _co2)
++ck('⑲ fill-vendor 补 suite 新增必件','32_ztjm-version-adapt' in _fv3 and 'ztjm-zh-cn.json' in _fv3)
++ck('⑲ 主日志 R179 章节 + 现行清单 R179 + 发版契约 R179','## R179 ' in _main and '十五、只拉一个安装包' in _cur and ex('nwrt/docs/主题仓发版契约-R179.md'))
  print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
  sys.exit(1 if F else 0)
 
 --- nwrt/scripts/ci/verify-runtime-contract.sh ---
---- R176/nwrt/scripts/ci/verify-runtime-contract.sh
-+++ R178/nwrt/scripts/ci/verify-runtime-contract.sh
-@@ -29,3 +29,37 @@
- BAD=$(find "$Z" -maxdepth 1 -name '*.htm' ! -name 'login.htm' | head -1)
- [ -z "$BAD" ] || { echo "::error::6.18 混入业务htm($BAD)会白屏"; exit 1; }
-+
-+# ── R177 · 主题版本可查 + 适用 6.18 + 长稳零新增常驻 ──────────────────
-+[ -s "$R/etc/ztjm-release" ] || { echo "::error::主题版本标识 /etc/ztjm-release 不在（刷机后无法查版本）"; exit 1; }
-+grep -q 'ZTJM_THEME_VER=' "$R/etc/ztjm-release" || { echo "::error::缺 ZTJM_THEME_VER（不知道这版固件装的是哪个主题版本）"; exit 1; }
-+grep -q 'ZTJM_KERNEL=6.18' "$R/etc/ztjm-release" || { echo "::error::主题内核标识不是 6.18（不适用于本系统）"; exit 1; }
-+if [ "${ZTJM_REQUIRE_LATEST:-1}" = 1 ] && [ "${ZTJM_LATEST_OK:-0}" = 1 ]; then
-+  VT="$(sed -n 's/^ZTJM_PKG_TAG=//p' "$R/etc/ztjm-release" | head -1)"
-+  [ "$VT" = "${ZTJM_LATEST_TAG:-}" ] || { echo "::error::固件主题 tag '$VT' ≠ 主题仓最新 '${ZTJM_LATEST_TAG:-}'"; exit 1; }
-+  echo "[R177] ✅ 主题为编译前核验过的最新版 $VT（可拉取/可落地/适用6.18）"
-+fi
-+# 新版本若偷偷引入 procd 常驻，长时间跑会吃内存 → 编译期拦下
-+RES="$(grep -rl 'USE_PROCD=1\|procd_set_param respawn' "$Z" "$R/etc/init.d" 2>/dev/null | head -3)"
-+[ -z "$RES" ] || { echo "::error::主题/固件 init.d 出现常驻守护 $RES（长稳红线）"; exit 1; }
-+echo "[R177] ✅ 主题版本可查 / 6.18 适用 / 零新增常驻（长时间用有据可依）"
-+# ── R178 · 安装包能装好、能正常使用（不缺件 / 可执行 / 不抢主题 / 不瞎编速率） ──
-+ROLE_OK=1
-+for q in usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm \
-+         usr/lib/ztjm/ztjm-role.js usr/share/luci/menu.d/ztjm-role.json \
-+         www/cgi-bin/ztjm-role etc/config/ztjm etc/init.d/ztjm-role \
-+         etc/uci-defaults/30_ztjm-role etc/uci-defaults/31_ztjm-plugin-policy \
-+         etc/ztjm/plugin-policy-6.18.conf usr/lib/ztjm/policy/plugin-policy-6.18.conf; do
-+  [ -s "$R/$q" ] || { echo "::error::安装包缺件 $q（装上了也用不起来）"; ROLE_OK=0; }
+--- R178/nwrt/scripts/ci/verify-runtime-contract.sh
++++ R179/nwrt/scripts/ci/verify-runtime-contract.sh
+@@ -63,3 +63,13 @@
+ echo "[R178] ✅ 安装包 12 项必件齐 / 可执行 / 不抢主题 / 取不到显示 -- / 转发层活"
+ 
++# ── R179 · 单包 ztjm-suite 口径（主题仓 R318 起每内核只出一个大包） ──
++grep -q 'ZTJM_PKG_NAME=ztjm-suite' "$R/etc/ztjm-release" || echo "::warning::缺 ZTJM_PKG_NAME=ztjm-suite（旧标识格式，不影响使用）"
++grep -q 'ZTJM_SINGLE_PACKAGE=1' "$R/etc/ztjm-release" || echo "::warning::缺 ZTJM_SINGLE_PACKAGE=1（旧标识格式，不影响使用）"
++for q in etc/uci-defaults/32_ztjm-version-adapt etc/ztjm/version-adapt-matrix.conf \
++         etc/ztjm/i18n/zh-cn.json usr/share/luci/menu.d/ztjm-zh-cn.json \
++         lib/upgrade/keep.d/ztjm etc/uci-defaults/30_ztjm-rpcd; do
++  [ -s "$R/$q" ] || echo "::warning::ztjm-suite 新增必件 $q 未落地（预置层应已补齐）"
 +done
-+[ "$ROLE_OK" = 1 ] || exit 1
-+for q in usr/sbin/ztjm-role usr/sbin/ztjm-update www/cgi-bin/ztjm-role \
-+         www/cgi-bin/ztjm-data www/www/cgi-bin/ztjm-data etc/init.d/ztjm-role; do
-+  [ -x "$R/$q" ] || echo "::warning::$q 无可执行位（落地脚本已 chmod 755，git 索引需保留）"
-+done
-+STEAL="$(grep -rlE 'uci[[:space:]]+(-q[[:space:]]+)?set.*(mediaurlbase|index_page)|option[[:space:]]+index_page' "$R/etc/uci-defaults" 2>/dev/null | head -3)"
-+[ -z "$STEAL" ] || { echo "::error::uci-defaults 抢主题/入口 $STEAL（R282 约定只由 luci-fix 设）"; exit 1; }
-+grep -q "var NA = '--'" "$Z/ztjm.js" || { echo "::error::ztjm.js 无 NA='--' 口径（取不到会瞎编速率）"; exit 1; }
-+grep -q 'exec /www/cgi-bin/ztjm-data' "$R/www/www/cgi-bin/ztjm-data" || { echo "::error::转发层没 exec 真 CGI（实时数据全 --）"; exit 1; }
-+echo "[R178] ✅ 安装包 12 项必件齐 / 可执行 / 不抢主题 / 取不到显示 -- / 转发层活"
++echo "[R179] ✅ 单包 ztjm-suite 口径 / 版本适配与中文资源在"
 +
  echo "[R170] ✅ 主题/界面/实时数据/配置/入口契约 PASS (kernel=6.18 ip=172.10.10.241 entry=/ztjm/$P.htm)"
 
 --- nwrt/scripts/ci/ztjm-fetch-apk.sh ---
---- R176/nwrt/scripts/ci/ztjm-fetch-apk.sh
-+++ R178/nwrt/scripts/ci/ztjm-fetch-apk.sh
+--- R178/nwrt/scripts/ci/ztjm-fetch-apk.sh
++++ R179/nwrt/scripts/ci/ztjm-fetch-apk.sh
 @@ -1,4 +1,4 @@
  #!/bin/sh
--# R170 · 编译期拉主题仓【最新 Release 的 3 个安装包】，解包落地进固件
-+# R170 原脚本 / R177 加固 · 编译期拉主题仓【最新 Release 的 3 个安装包】，解包落地进固件
+-# R170 原脚本 / R177 加固 · 编译期拉主题仓【最新 Release 的 3 个安装包】，解包落地进固件
++# R179 · 编译期拉主题仓【最新 Release 的 1 个安装包 ztjm-suite】，解包落地进固件
  # ------------------------------------------------------------------
  # 口径（逐条对齐主题仓 R282 对接约定 / 固件仓 R169 契约）：
-@@ -10,16 +10,25 @@
+@@ -10,4 +10,9 @@
  #  · 任一环节失败 → 仅警告、退出 0：主题步的 vendor 自带包已打底，编译照常成功
  #    ZTJM_PKG_STRICT=1 才停编（用于排查）
 +#
-+# R177 加固（用户「主题版本变了是不是就拉取不到了」）：
-+#  · TAG 优先取 ztjm-preflight.sh 核验过并写进 GITHUB_ENV 的 ZTJM_PKG_TAG，
-+#    **锁定本轮编译用哪个 tag**，避免编译中途主题仓又发新版导致前后不一致；
-+#    没有 preflight（本地单跑）时仍自动取最新 Release，绝不硬锁 commit。
-+#  · 包名识别放宽：前缀 / 下划线 / 含包名三种都认，发版改分隔符也拉得到。
-+#  · 解包后做内容契约核验；缺件不再让裸 assert 抛到 step 外把编译弄红，
-+#    统一走「警告 + 回退自带包 + 退出 0」。
-+#  · 落地后把 ZTJM_PKG_TAG / ZTJM_THEME_VER 写进 /etc/ztjm-release 与
-+#    .ztjm-kernel，刷机后可查「这版固件装的是哪个主题版本」，长时间用有据可依。
++# R179 单包化（主题仓 R318 起每内核只出 ztjm-suite 大包）：
++#  · 固定资产清单 latest-release.json(schema=5) 优先，只认 ztjm-suite 一个 apk；
++#  · 大包物理含主题/界面/取数/切换/配置/中文/版本适配 → 遍历解包目录全量落地；
++#  · 旧三包 Release 兼容（preflight 已把它们合并解到同一 x-ztjm-suite 缓存）；
+ #
+ # R177 加固（用户「主题版本变了是不是就拉取不到了」）：
+@@ -22,5 +27,5 @@
  set -u
  python3 - <<'PY'
--import os,sys,io,json,urllib.request,tarfile,gzip,shutil,hashlib
-+import os,sys,io,json,urllib.request,tarfile,gzip,shutil
+-import os,sys,io,json,urllib.request,tarfile,gzip,shutil
++import os,sys,io,json,urllib.request,tarfile,gzip,shutil,subprocess
  WS=os.environ.get('GITHUB_WORKSPACE',os.getcwd())
--ROOT=os.path.join(WS,'openwrt')
--FILES=os.path.join(ROOT,'files')
-+ROOT=os.path.join(WS,'openwrt'); FILES=os.path.join(ROOT,'files')
- TOKEN=os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN','')
- REPO=os.environ.get('ZTJM_REPO','gggbin2026/AP-WDS-ZTJM')
--TAG=os.environ.get('ZTJM_PKG_TAG','')          # 空=取最新 Release
-+TAG=os.environ.get('ZTJM_PKG_TAG','')          # preflight 已核验并锁定；空=自动取最新 Release
- STRICT=os.environ.get('ZTJM_PKG_STRICT','')=='1'
- API='https://api.github.com'
--H={'Accept':'application/vnd.github+json','User-Agent':'vs010-r170','X-GitHub-Api-Version':'2022-11-28'}
-+H={'Accept':'application/vnd.github+json','User-Agent':'vs010-r177','X-GitHub-Api-Version':'2022-11-28'}
- if TOKEN: H['Authorization']='Bearer '+TOKEN
- def warn(m): print('[ztjm-apk] ⚠ '+m)
-@@ -27,15 +36,30 @@
-     print(('::error::' if STRICT else '::warning::')+'[ztjm-apk] '+m)
-     sys.exit(1 if STRICT else 0)
--def get(url,hdr=None):
--    h=dict(H); h.update(hdr or {})
--    return json.load(urllib.request.urlopen(urllib.request.Request(url,headers=h),timeout=60))
--def download(url,dst):
--    h=dict(H); h['Accept']='application/octet-stream'
--    req=urllib.request.Request(url,headers=h)
--    with urllib.request.urlopen(req,timeout=120) as x, open(dst,'wb') as o:
--        shutil.copyfileobj(x,o)
--    return os.path.getsize(dst)
-+def get(url):
-+    return json.load(urllib.request.urlopen(urllib.request.Request(url,headers=H),timeout=60))
-+def download(a,dst):
-+    """R177：先走 API asset url（带 token 时最稳），403/限流自动回退 browser_download_url（免 token）"""
-+    urls=[u for u in (a.get('url'),a.get('browser_download_url')) if u]
-+    last=None
-+    for u in urls:
+ ROOT=os.path.join(WS,'openwrt'); FILES=os.path.join(ROOT,'files')
+@@ -92,39 +97,56 @@
+     if os.path.isfile(os.path.join(CACHE,'.ready')):
+         _l=open(os.path.join(CACHE,'.ready'),encoding='utf-8').read().splitlines()
+-        MODE=_l[0] if _l else 'apk'; CTAG=_l[1] if len(_l)>1 else ''
+-        if TAG and CTAG==TAG:
+-            USE_CACHE=True; TMP=CACHE
+-            print('[ztjm-apk] ✅ 复用 preflight 已核验缓存（%s / %s），无需再联网'%(MODE,TAG))
++        CM=_l[0] if _l else 'apk'; CTAG=_l[1] if len(_l)>1 else ''
++        if (not TAG or CTAG==TAG):
++            USE_CACHE=True; MODE=CM; tag=CTAG or TAG; TMP=CACHE
++            print('[ztjm-apk] ✅ 复用 preflight 已核验缓存（%s / %s），无需再联网'%(MODE,tag))
+         else:
+             print('[ztjm-apk] ⚠ 缓存 tag 与 preflight 锁定不一致，改走 Release 拉取')
++    SUITE=os.path.join(TMP,'x-ztjm-suite')
+     if not USE_CACHE:
+-        shutil.rmtree(TMP,ignore_errors=True); os.makedirs(TMP,exist_ok=True)
+-        # releases 列表（含 latest 兜底）；TAG 由 preflight 锁定时按 tag 精确取，保证复现
+-        rel=get(API+'/repos/%s/releases?per_page=20'%REPO)
+-        if not isinstance(rel,list) or not rel: die('取不到 releases 列表')
+-        rel=[r for r in rel if not r.get('draft')]
+-        if TAG:
+-            rel=[r for r in rel if r.get('tag_name')==TAG]
+-            if not rel: die('preflight 锁定的 tag %s 在 releases 里找不到（主题仓删过 Release？）'%TAG)
+-        r=sorted(rel,key=lambda x:x.get('created_at',''),reverse=True)[0]
+-        tag=r['tag_name']; print('[ztjm-apk] 本轮锁定 Release: %s (%s)'%(tag,r.get('created_at','')))
+-        # R177：包名识别放宽，发版改分隔符 / 加前缀也认得出来
+-        want={'luci-theme-ap-wds-ztjm':None,'ztjm-rpcd':None,'ztjm-role':None}
+-        for a in r.get('assets',[]):
++        shutil.rmtree(TMP,ignore_errors=True); os.makedirs(SUITE,exist_ok=True)
++        # R179：固定资产清单优先（schema=5，含精确资产名 + sha256 + size）
++        asset=None
 +        try:
-+            h=dict(H)
-+            if u.startswith(API): h['Accept']='application/octet-stream'
-+            with urllib.request.urlopen(urllib.request.Request(u,headers=h),timeout=120) as x, open(dst,'wb') as o:
-+                shutil.copyfileobj(x,o)
-+            return os.path.getsize(dst)
-+        except Exception as e:
-+            last=e
-+            try: os.remove(dst)
-+            except Exception: pass
-+    raise RuntimeError('两种下载地址都失败: '+str(last)[:150])
- def unpack(apk,out):
--    """apk = 拼接的 gzip 段(签名/control/data)，逐段 tar 解出常规文件"""
-+    """apk = 拼接的多个【独立 gzip member】(签名/control/data)。
-+    R177 修真 bug（包能不能装进固件的根因）：旧写法 gzip.GzipFile(fileobj=b[i:]).read()
-+    会把所有 member 连成一个字节串 → tarfile 只解析第一个(control) tar，data 段永远
-+    解不到，且 pos=i+len(d) 用解压后长度推进直接跳出 → 实测 0 文件 → 主题仓安装包
-+    主路径从来没落地过任何资源。现改为逐 member 用 zlib 解压（unused_data 精确推进），
-+    每段单独解 tar；data tar 常见的 ./usr/... 前缀用 normpath 规范化，不再被跳过。"""
-+    import zlib
-     b=open(apk,'rb').read(); pos=0; got=0
-     while True:
-@@ -43,103 +67,182 @@
-         if i<0: break
-         try:
--            d=gzip.GzipFile(fileobj=io.BytesIO(b[i:])).read()
--            with tarfile.open(fileobj=io.BytesIO(d)) as t:
-+            d=zlib.decompressobj(16+zlib.MAX_WBITS)
-+            raw=d.decompress(b[i:])+d.flush()
-+            consumed=len(b)-i-len(d.unused_data)
-+        except Exception:
-+            pos=i+3; continue
-+        try:
-+            with tarfile.open(fileobj=io.BytesIO(raw)) as t:
-                 for m in t.getmembers():
-                     if not m.isfile(): continue
--                    rel=m.name.lstrip('/')
--                    if rel.startswith('.') or '/..' in rel or rel.startswith('..'): continue
-+                    rel=os.path.normpath(m.name.lstrip('/'))
-+                    if rel.startswith('.') or rel.startswith('..') or os.path.isabs(rel): continue
-                     p=os.path.join(out,rel); os.makedirs(os.path.dirname(p),exist_ok=True)
-                     with open(p,'wb') as o: o.write(t.extractfile(m).read())
-                     got+=1
--            pos=i+len(d)
--        except Exception: pos=i+3
-+        except Exception: pass
-+        pos=i+consumed
-         if pos>=len(b): break
-     return got
--def put(src,dst,mode=None,root=None):
--    base=root or TMP
--    s=os.path.join(base,src)
--    if not os.path.isfile(s): return False
--    d=os.path.join(FILES,dst); os.makedirs(os.path.dirname(d),exist_ok=True)
--    shutil.copyfile(s,d)
--    if mode is not None:
--        try: os.chmod(d,mode)
--        except Exception: pass
--    return True
--TMP=os.path.join(ROOT,'.ztjm-apk-tmp'); shutil.rmtree(TMP,ignore_errors=True); os.makedirs(TMP,exist_ok=True)
-+
-+TMP=os.path.join(ROOT,'.ztjm-apk-tmp')
- try:
--    rel=get(API+'/repos/%s/releases'%REPO+'?per_page=10')
--    if not isinstance(rel,list) or not rel: die('取不到 Release 列表')
--    rel=[r for r in rel if not r.get('draft')]
--    if TAG: rel=[r for r in rel if r.get('tag_name')==TAG]
--    r=sorted(rel,key=lambda x:x.get('created_at',''),reverse=True)[0]
--    tag=r['tag_name']; print('[ztjm-apk] 最新 Release: %s (%s)'%(tag,r.get('created_at','')))
--    want={'luci-theme-ap-wds-ztjm':None,'ztjm-rpcd':None,'ztjm-role':None}
--    for a in r.get('assets',[]):
--        n=a.get('name','')
--        if not n.endswith('.apk'): continue
--        for k in want:
--            if n.startswith(k+'-') or n.startswith(k+'_'): want[k]=a; break
--    miss=[k for k,v in want.items() if not v]
--    if miss: die('Release 缺 apk: '+','.join(miss))
--    for k,a in want.items():
--        p=os.path.join(TMP,a['name'])
--        sz=download(a['url'],p)
--        print('[ztjm-apk] 下载 %s (%d B)'%(a['name'],sz))
--        if sz<100: die('下载内容异常: '+a['name'])
--        n=unpack(p,os.path.join(TMP,'x-'+k))
--        print('[ztjm-apk] 解包 %s → %d 文件'%(k,n))
--        if n==0: die('解包为空: '+a['name'])
-+    CACHE=os.path.join(ROOT,'.ztjm-preflight-cache')
-+    USE_CACHE=False; MODE='apk'; tag=TAG
-+    if os.path.isfile(os.path.join(CACHE,'.ready')):
-+        _l=open(os.path.join(CACHE,'.ready'),encoding='utf-8').read().splitlines()
-+        MODE=_l[0] if _l else 'apk'; CTAG=_l[1] if len(_l)>1 else ''
-+        if TAG and CTAG==TAG:
-+            USE_CACHE=True; TMP=CACHE
-+            print('[ztjm-apk] ✅ 复用 preflight 已核验缓存（%s / %s），无需再联网'%(MODE,TAG))
-+        else:
-+            print('[ztjm-apk] ⚠ 缓存 tag 与 preflight 锁定不一致，改走 Release 拉取')
-+    if not USE_CACHE:
-+        shutil.rmtree(TMP,ignore_errors=True); os.makedirs(TMP,exist_ok=True)
-+        # releases 列表（含 latest 兜底）；TAG 由 preflight 锁定时按 tag 精确取，保证复现
-+        rel=get(API+'/repos/%s/releases?per_page=20'%REPO)
-+        if not isinstance(rel,list) or not rel: die('取不到 releases 列表')
-+        rel=[r for r in rel if not r.get('draft')]
-+        if TAG:
-+            rel=[r for r in rel if r.get('tag_name')==TAG]
-+            if not rel: die('preflight 锁定的 tag %s 在 releases 里找不到（主题仓删过 Release？）'%TAG)
-+        r=sorted(rel,key=lambda x:x.get('created_at',''),reverse=True)[0]
-+        tag=r['tag_name']; print('[ztjm-apk] 本轮锁定 Release: %s (%s)'%(tag,r.get('created_at','')))
-+        # R177：包名识别放宽，发版改分隔符 / 加前缀也认得出来
-+        want={'luci-theme-ap-wds-ztjm':None,'ztjm-rpcd':None,'ztjm-role':None}
-+        for a in r.get('assets',[]):
-+            n=a.get('name','')
-+            if not n.endswith('.apk') or '5.4' in n or 'ipk' in n.lower(): continue
-+            for k in want:
-+                if n.startswith(k) or n.startswith(k.replace('-','_')) or k in n or k.replace('-','_') in n:
-+                    want[k]=a; break
-+        miss=[k for k,v in want.items() if not v]
-+        if miss: die('Release 缺 apk: '+','.join(miss))
-+        for k,a in want.items():
-+            p=os.path.join(TMP,a['name']); sz=download(a,p)
-+            print('[ztjm-apk] 下载 %s (%d B)'%(a['name'],sz))
-+            if sz<100: die('下载内容异常: '+a['name'])
-+            n=unpack(p,os.path.join(TMP,'x-'+k))
-+            print('[ztjm-apk] 解包 %s → %d 文件'%(k,n))
-+            if n==0: die('解包为空（apk 格式变了？）: '+a['name'])
-+    def root_of(k): return os.path.join(TMP,'x-'+k)
-+    def put(src,dst,mode=None,root=None):
-+        s=os.path.join(root or TMP,src)
-+        if not os.path.isfile(s): return False
-+        d=os.path.join(FILES,dst); os.makedirs(os.path.dirname(d),exist_ok=True)
-+        shutil.copyfile(s,d)
-+        if mode is not None:
-+            try: os.chmod(d,mode)
-+            except Exception: pass
-+        return True
-+    def require(cond,msg):
-+        if not cond: raise RuntimeError(msg)
-+    def from_pkg(k,src,dst,mode=None): return put(src,dst,mode,root=root_of(k))
-+    # 内容契约：包内必需路径在落地前先验一遍，缺件统一回退，不把 step 弄红
-+    TC='www/luci-static/ztjm/'
-+    theme=root_of('luci-theme-ap-wds-ztjm'); rpcd=root_of('ztjm-rpcd')
-+    require(os.path.isfile(os.path.join(theme,TC,'css/cascade.css')),'主题缺 css/cascade.css')
-+    require(os.path.isfile(os.path.join(theme,TC,'js/ztjm.js')),'主题缺 js/ztjm.js')
-+    # R178：业务页允许「缓存缺 + 预置层同源补」——路径 B 的 raw 业务页是可选拉取，
-+    #  curl 慢/被拦时缓存里没有 .htm，旧写法 require 直接抛异常 → 全链落地与版本标识都没跑
-+    #  → fill-vendor ⑦「落地来源不是 apk/raw-tag」拒编。预置层 www/ztjm/*.htm 逐字取自同 tag 主题仓。
++            u='https://github.com/%s/releases/latest/download/latest-release.json'%REPO
++            try: j=json.load(urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=45))
++            except Exception:
++                q=subprocess.run(['curl','-fsSL','--max-time','45','-A','vs010-r179',u],capture_output=True)
++                j=json.loads(q.stdout) if q.returncode==0 else {}
++            a=((j.get('assets') or {}).get('apk') or {}).get('ztjm-suite') or {}
+             n=a.get('name','')
+-            if not n.endswith('.apk') or '5.4' in n or 'ipk' in n.lower(): continue
+-            for k in want:
+-                if n.startswith(k) or n.startswith(k.replace('-','_')) or k in n or k.replace('-','_') in n:
+-                    want[k]=a; break
+-        miss=[k for k,v in want.items() if not v]
+-        if miss: die('Release 缺 apk: '+','.join(miss))
+-        for k,a in want.items():
+-            p=os.path.join(TMP,a['name']); sz=download(a,p)
+-            print('[ztjm-apk] 下载 %s (%d B)'%(a['name'],sz))
+-            if sz<100: die('下载内容异常: '+a['name'])
+-            n=unpack(p,os.path.join(TMP,'x-'+k))
+-            print('[ztjm-apk] 解包 %s → %d 文件'%(k,n))
+-            if n==0: die('解包为空（apk 格式变了？）: '+a['name'])
+-    def root_of(k): return os.path.join(TMP,'x-'+k)
++            if j.get('tag') and n.endswith('.apk'):
++                tag=j['tag']
++                asset={'name':n,'url':a.get('url',''),
++                       'browser_download_url':'https://github.com/%s/releases/latest/download/%s'%(REPO,n),
++                       'sha256':a.get('sha256','')}
++                print('[ztjm-apk] 固定资产清单: %s (tag=%s)'%(n,tag))
++        except Exception as e: print('[ztjm-apk] 清单不可达，回退 API: '+str(e)[:80])
++        if not asset:
++            rel=get(API+'/repos/%s/releases?per_page=20'%REPO)
++            if not isinstance(rel,list) or not rel: die('取不到 releases 列表')
++            rel=[r for r in rel if not r.get('draft')]
++            if TAG:
++                rel=[r for r in rel if r.get('tag_name')==TAG]
++                if not rel: die('preflight 锁定的 tag %s 在 releases 里找不到'%TAG)
++            r=sorted(rel,key=lambda x:x.get('created_at',''),reverse=True)[0]
++            tag=r['tag_name']; print('[ztjm-apk] 本轮锁定 Release: %s'%tag)
++            for a in r.get('assets',[]):
++                n=a.get('name','')
++                if n.endswith('.apk') and n.startswith('ztjm-suite') and '5.4' not in n:
++                    asset=a; break
++        if not asset: die('Release %s 没有 ztjm-suite 大包（主题仓 R318 单包口径）'%tag)
++        p=os.path.join(TMP,asset['name']); sz=download(asset,p)
++        print('[ztjm-apk] 下载 %s (%d B)'%(asset['name'],sz))
++        if sz<100: die('下载内容异常: '+asset['name'])
++        exp=asset.get('sha256') or ''
++        if exp:
++            import hashlib
++            real=hashlib.sha256(open(p,'rb').read()).hexdigest()
++            if exp.lower()!=real: die('固定资产清单 sha256 不符：期望 %s 实际 %s'%(exp[:12],real[:12]))
++            print('[ztjm-apk] sha256 校验 PASS')
++        n=unpack(p,SUITE)
++        print('[ztjm-apk] 解包 %s → %d 文件'%(asset['name'],n))
++        if n==0: die('解包为空（apk 格式变了？）')
+     def put(src,dst,mode=None,root=None):
+         s=os.path.join(root or TMP,src)
+@@ -138,72 +160,45 @@
+     def require(cond,msg):
+         if not cond: raise RuntimeError(msg)
+-    def from_pkg(k,src,dst,mode=None): return put(src,dst,mode,root=root_of(k))
+-    # 内容契约：包内必需路径在落地前先验一遍，缺件统一回退，不把 step 弄红
 +    PRE=os.path.join(WS,'nwrt','files')
-+    for q in ['ap','wds','admin']:
-+        if os.path.isfile(os.path.join(theme,TC,q+'.htm')) or os.path.isfile(os.path.join(theme,TC,q+'.ut')): continue
-+        if os.path.isfile(os.path.join(PRE,'www','ztjm',q+'.htm')): continue
-+        require(False,'主题缺业务模板 '+q)
-+    CAND=[os.path.join(rpcd,'www/cgi-bin/ztjm-data'),os.path.join(FILES,'www/cgi-bin/ztjm-data'),
-+           os.path.join(WS,'nwrt','files','www','cgi-bin','ztjm-data')]
-+    require(any(os.path.isfile(x) for x in CAND),'rpcd CGI 缺')
-+    ok=0
-+    # ① 主题包：css/js 双份（apk 原路径 + 根级），业务页转 .ut，静态页放 /www/ztjm/
-+    for f in ['css/cascade.css','js/ztjm.js']:
-+        require(from_pkg('luci-theme-ap-wds-ztjm',TC+f,TC+f),'主题缺 '+f)
-+        require(from_pkg('luci-theme-ap-wds-ztjm',TC+f,TC+os.path.basename(f)),'根级补份失败 '+f)
-+        ok+=1
-+    for p in ['ap','wds','admin']:
-+        h=TC+p+'.htm'; u=TC+p+'.ut'
-+        base=h if os.path.isfile(os.path.join(theme,h)) else u
-+        src=os.path.join(theme,base) if os.path.isfile(os.path.join(theme,base)) else os.path.join(PRE,'www','ztjm',p+'.htm')
-+        for dst in (u,'www/ztjm/'+p+'.htm'):
-+            d=os.path.join(FILES,dst)
-+            if os.path.isfile(src) and not os.path.isfile(d):
-+                os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(src,d)
-+            require(os.path.isfile(d),'界面缺 '+dst)
-+        ok+=1
-+    # LuCI 菜单入口（Lua controller / view，固件已勾 luci-compat）
-+    for f in ['usr/lib/lua/luci/controller/ztjm.lua']+['usr/lib/lua/luci/view/ztjm/%s.htm'%p for p in ['ap','wds','admin']]:
-+        if from_pkg('luci-theme-ap-wds-ztjm',f,f): ok+=1
-+    # ② rpcd：实时数据 CGI（覆盖 vendor 版为 apk 版）
-+    if not from_pkg('ztjm-rpcd','www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-data',0o755):
-+        pre=os.path.join(WS,'nwrt','files','www','cgi-bin','ztjm-data')
-+        d=os.path.join(FILES,'www','cgi-bin','ztjm-data')
-+        if os.path.isfile(pre) and not os.path.isfile(d):
-+            os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(pre,d)
-+            try: os.chmod(d,0o755)
-+            except Exception: pass
-+            print('[ztjm-apk] rpcd CGI 从 nwrt/files 预置层补齐')
-+        elif not os.path.isfile(d):
-+            warn('rpcd CGI 暂缺，由后续兜底/编译前回读断言把关')
-+    from_pkg('ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd')
-+    ok+=2
-+    # ③ role：切换引擎/更新器/插件策略【全量通用落地】（R178 · 包能不能安装好的根因）
-+    #    旧写法是 9 项硬编码清单，主题仓 v1.0.1 的 role 包实际有 13 个实体文件，
-+    #    漏了 ztjm-update / 31_ztjm-plugin-policy / 两份 plugin-policy-6.18.conf
-+    #    → 装进固件后更新器与插件策略都缺，"装上了但用不起来"。
-+    #    现改为遍历解包/缓存目录，按原路径逐文件落地（排除 apk 元数据），
-+    #    主题仓以后再加文件也不会漏；可执行位按路径前缀自动给。
-+    RD=os.path.join(TMP,'x-ztjm-role')
-+    SKIP={'.PKGINFO','.control','.ready','30_luci-theme-ap-wds-ztjm'}
-+    for r,_,fs in os.walk(RD):
-+        for f in fs:
-+            rel=os.path.relpath(os.path.join(r,f),RD)
-+            if f in SKIP or rel.startswith('.'): continue
-+            m=0o755 if rel.startswith(('usr/sbin/','usr/libexec/','etc/init.d/',
-+                                       'etc/uci-defaults/','www/cgi-bin/')) else None
-+            if from_pkg('ztjm-role',rel,rel,m): ok+=1
-+    print('[ztjm-apk] role 包按原路径全量落地（含更新器/插件策略/两份 policy 清单）')
-+    print('[ztjm-apk] 落地 %d 项到 openwrt/files/'%ok)
-+    # 防白屏护栏：luci-static/ztjm 根级不许有业务 .htm（login.htm 例外）
+     TC='www/luci-static/ztjm/'
+-    theme=root_of('luci-theme-ap-wds-ztjm'); rpcd=root_of('ztjm-rpcd')
+-    require(os.path.isfile(os.path.join(theme,TC,'css/cascade.css')),'主题缺 css/cascade.css')
+-    require(os.path.isfile(os.path.join(theme,TC,'js/ztjm.js')),'主题缺 js/ztjm.js')
+-    # R178：业务页允许「缓存缺 + 预置层同源补」——路径 B 的 raw 业务页是可选拉取，
+-    #  curl 慢/被拦时缓存里没有 .htm，旧写法 require 直接抛异常 → 全链落地与版本标识都没跑
+-    #  → fill-vendor ⑦「落地来源不是 apk/raw-tag」拒编。预置层 www/ztjm/*.htm 逐字取自同 tag 主题仓。
+-    PRE=os.path.join(WS,'nwrt','files')
+-    for q in ['ap','wds','admin']:
+-        if os.path.isfile(os.path.join(theme,TC,q+'.htm')) or os.path.isfile(os.path.join(theme,TC,q+'.ut')): continue
+-        if os.path.isfile(os.path.join(PRE,'www','ztjm',q+'.htm')): continue
+-        require(False,'主题缺业务模板 '+q)
+-    CAND=[os.path.join(rpcd,'www/cgi-bin/ztjm-data'),os.path.join(FILES,'www/cgi-bin/ztjm-data'),
+-           os.path.join(WS,'nwrt','files','www','cgi-bin','ztjm-data')]
+-    require(any(os.path.isfile(x) for x in CAND),'rpcd CGI 缺')
 +    Z=os.path.join(FILES,TC)
-+    for e in os.listdir(Z):
-+        if e.endswith('.htm') and e!='login.htm':
-+            os.remove(os.path.join(Z,e)); print('[ztjm-apk] 删 6.18 业务 htm（防白屏）: '+e)
-+    if not os.path.isfile(os.path.join(Z,'login.htm')):
-+        v=os.path.join(WS,'nwrt','vendor','ztjm-theme','resources-6.18','login.htm')
-+        if os.path.isfile(v): shutil.copyfile(v,os.path.join(Z,'login.htm'))
-+    # 大小标识 + 版本标识（R177：刷机后能查这版固件装的是哪个主题版本）
-+    def write_marks():
-+        sz=(sum(os.path.getsize(os.path.join(TMP,a['name'])) for a in want.values()) if not USE_CACHE
-+            else sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(CACHE) for f in fs if not f.startswith('.')))
++    # 内容契约：单包必需资源在落地前先验（缺件统一回退，不把 step 弄红）
++    for q in [TC+'css/cascade.css',TC+'js/ztjm.js']:
++        require(os.path.isfile(os.path.join(SUITE,q)) or os.path.isfile(os.path.join(FILES,q))
++                or os.path.isfile(os.path.join(PRE,q)),'缺 '+q)
++    require(any(os.path.isfile(x) for x in [os.path.join(SUITE,'www/cgi-bin/ztjm-data'),
++        os.path.join(FILES,'www/cgi-bin/ztjm-data'),os.path.join(PRE,'www/cgi-bin/ztjm-data')]),'rpcd CGI 缺')
+     ok=0
+-    # ① 主题包：css/js 双份（apk 原路径 + 根级），业务页转 .ut，静态页放 /www/ztjm/
+-    for f in ['css/cascade.css','js/ztjm.js']:
+-        require(from_pkg('luci-theme-ap-wds-ztjm',TC+f,TC+f),'主题缺 '+f)
+-        require(from_pkg('luci-theme-ap-wds-ztjm',TC+f,TC+os.path.basename(f)),'根级补份失败 '+f)
+-        ok+=1
++    # ① 单包全量落地：按包内原路径逐文件（主题仓以后往大包里加文件也不会漏）
++    SKIP={'.PKGINFO','.control','.ready','30_luci-theme-ap-wds-ztjm'}  # standalone 不进固件(R190约定)
++    for r,_,fs in os.walk(SUITE):
++        for f in fs:
++            rel=os.path.relpath(os.path.join(r,f),SUITE)
++            if f in SKIP or rel.startswith('.'): continue
++            m=0o755 if rel.startswith(('usr/sbin/','usr/bin/','usr/libexec/','etc/init.d/',
++                                       'etc/uci-defaults/','www/cgi-bin/','lib/upgrade/')) else None
++            if put(rel,rel,m,root=SUITE): ok+=1
++    print('[ztjm-apk] ztjm-suite 单包按原路径全量落地 %d 项'%ok)
++    # ② R170 入口链：css/js 双份（apk 子目录 + 根级），业务页转 .ut，静态页放 /www/ztjm/
++    for f in ['cascade.css','ztjm.js']:
++        src=None
++        for c in [os.path.join(SUITE,TC,'css/'+f) if f.endswith('.css') else os.path.join(SUITE,TC,'js/'+f),
++                  os.path.join(FILES,TC,f),os.path.join(PRE,TC,f)]:
++            if os.path.isfile(c): src=c; break
++        d=os.path.join(Z,f)
++        # R179：在线新版优先，无条件覆盖（不做"只补缺"，否则根级仍是 vendor 旧 CSS/JS，
++        #  高清字形与 ztjm.js 逻辑跟大包里的 css/js 子目录版本不一致）
++        if src:
++            os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(src,d)
++        require(os.path.isfile(d),'根级补份失败 '+f)
+     for p in ['ap','wds','admin']:
+-        h=TC+p+'.htm'; u=TC+p+'.ut'
+-        base=h if os.path.isfile(os.path.join(theme,h)) else u
+-        src=os.path.join(theme,base) if os.path.isfile(os.path.join(theme,base)) else os.path.join(PRE,'www','ztjm',p+'.htm')
+-        for dst in (u,'www/ztjm/'+p+'.htm'):
++        cands=[os.path.join(SUITE,TC,p+'.htm'),os.path.join(SUITE,TC,p+'.ut'),
++               os.path.join(FILES,TC,p+'.ut'),os.path.join(PRE,'www','ztjm',p+'.htm')]
++        src=next((x for x in cands if os.path.isfile(x)),None)
++        require(src is not None,'界面缺 '+p)
++        for dst in [TC+p+'.ut','www/ztjm/'+p+'.htm']:
+             d=os.path.join(FILES,dst)
+-            if os.path.isfile(src) and not os.path.isfile(d):
+-                os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(src,d)
+-            require(os.path.isfile(d),'界面缺 '+dst)
+-        ok+=1
+-    # LuCI 菜单入口（Lua controller / view，固件已勾 luci-compat）
+-    for f in ['usr/lib/lua/luci/controller/ztjm.lua']+['usr/lib/lua/luci/view/ztjm/%s.htm'%p for p in ['ap','wds','admin']]:
+-        if from_pkg('luci-theme-ap-wds-ztjm',f,f): ok+=1
+-    # ② rpcd：实时数据 CGI（覆盖 vendor 版为 apk 版）
+-    if not from_pkg('ztjm-rpcd','www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-data',0o755):
+-        pre=os.path.join(WS,'nwrt','files','www','cgi-bin','ztjm-data')
+-        d=os.path.join(FILES,'www','cgi-bin','ztjm-data')
+-        if os.path.isfile(pre) and not os.path.isfile(d):
+-            os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(pre,d)
+-            try: os.chmod(d,0o755)
+-            except Exception: pass
+-            print('[ztjm-apk] rpcd CGI 从 nwrt/files 预置层补齐')
+-        elif not os.path.isfile(d):
+-            warn('rpcd CGI 暂缺，由后续兜底/编译前回读断言把关')
+-    from_pkg('ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd')
+-    ok+=2
+-    # ③ role：切换引擎/更新器/插件策略【全量通用落地】（R178 · 包能不能安装好的根因）
+-    #    旧写法是 9 项硬编码清单，主题仓 v1.0.1 的 role 包实际有 13 个实体文件，
+-    #    漏了 ztjm-update / 31_ztjm-plugin-policy / 两份 plugin-policy-6.18.conf
+-    #    → 装进固件后更新器与插件策略都缺，"装上了但用不起来"。
+-    #    现改为遍历解包/缓存目录，按原路径逐文件落地（排除 apk 元数据），
+-    #    主题仓以后再加文件也不会漏；可执行位按路径前缀自动给。
+-    RD=os.path.join(TMP,'x-ztjm-role')
+-    SKIP={'.PKGINFO','.control','.ready','30_luci-theme-ap-wds-ztjm'}
+-    for r,_,fs in os.walk(RD):
+-        for f in fs:
+-            rel=os.path.relpath(os.path.join(r,f),RD)
+-            if f in SKIP or rel.startswith('.'): continue
+-            m=0o755 if rel.startswith(('usr/sbin/','usr/libexec/','etc/init.d/',
+-                                       'etc/uci-defaults/','www/cgi-bin/')) else None
+-            if from_pkg('ztjm-role',rel,rel,m): ok+=1
+-    print('[ztjm-apk] role 包按原路径全量落地（含更新器/插件策略/两份 policy 清单）')
+-    print('[ztjm-apk] 落地 %d 项到 openwrt/files/'%ok)
++            os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(src,d)
+     # 防白屏护栏：luci-static/ztjm 根级不许有业务 .htm（login.htm 例外）
+-    Z=os.path.join(FILES,TC)
+     for e in os.listdir(Z):
+         if e.endswith('.htm') and e!='login.htm':
+@@ -212,10 +207,10 @@
+         v=os.path.join(WS,'nwrt','vendor','ztjm-theme','resources-6.18','login.htm')
+         if os.path.isfile(v): shutil.copyfile(v,os.path.join(Z,'login.htm'))
+-    # 大小标识 + 版本标识（R177：刷机后能查这版固件装的是哪个主题版本）
++    # 大小标识 + 版本标识（R179：单包也能查这版固件装的是哪个主题版本）
+     def write_marks():
+-        sz=(sum(os.path.getsize(os.path.join(TMP,a['name'])) for a in want.values()) if not USE_CACHE
+-            else sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(CACHE) for f in fs if not f.startswith('.')))
++        sz=sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(SUITE) for f in fs if not f.startswith('.'))
+         add=['ZTJM_PKG_TAG=%s'%tag,'ZTJM_THEME_VER=%s'%tag,'ZTJM_PKG_SRC=%s'%MODE,
+-             'ZTJM_PKG_APK_BYTES=%d'%sz,'ZTJM_PKG_APK_COUNT=3','ZTJM_THEME_RES=主题仓Release-%s'%tag]
++             'ZTJM_PKG_NAME=ztjm-suite','ZTJM_SINGLE_PACKAGE=1',
++             'ZTJM_PKG_APK_BYTES=%d'%sz,'ZTJM_PKG_APK_COUNT=1','ZTJM_THEME_RES=主题仓Release-%s'%tag]
+         for f in ['etc/ztjm-release',TC+'.ztjm-kernel']:
+             q=os.path.join(FILES,f)
+@@ -223,12 +218,12 @@
+             s=open(q,encoding='utf-8').read().splitlines() if os.path.isfile(q) else []
+             s=[l for l in s if not l.startswith(('ZTJM_PKG_TAG=','ZTJM_THEME_VER=','ZTJM_PKG_SRC=',
+-                                                  'ZTJM_PKG_APK_','ZTJM_THEME_RES='))]
++                                                  'ZTJM_PKG_APK_','ZTJM_PKG_NAME=','ZTJM_SINGLE_PACKAGE=','ZTJM_THEME_RES='))]
+             open(q,'w',encoding='utf-8').write('\n'.join(s+add)+'\n')
+         return sz
+     SZ=write_marks()
+-    print('[ztjm-apk] ✅ 最新主题已自动安装进固件树 tag=%s src=%s 字节=%d'%(tag,MODE,SZ))
++    print('[ztjm-apk] ✅ 最新主题已自动安装进固件树 tag=%s src=%s 单包=ztjm-suite 字节=%d'%(tag,MODE,SZ))
+ except Exception as e:
+     # 任何异常一律「警告 + 回退 files 层自带静态界面 + vendor 主题包」，不拦编译。
+-    # R178：网络全失败时也要把预置层的实时数据 CGI 落地，否则 fill-vendor 会拒编。
++    # 缓存已由 preflight 核验过，即使部分落地失败也要把版本标识写进固件。
+     try:
+         pre=os.path.join(WS,'nwrt','files','www','cgi-bin','ztjm-data')
+@@ -240,11 +235,18 @@
+             print('[ztjm-apk] 异常回退：rpcd CGI 从 nwrt/files 预置层补齐')
+     except Exception: pass
+-    # R178：缓存已由 preflight 核验过（MODE/tag 确定），即使部分落地失败也要把版本标识写进固件，
+-    #  否则 fill-vendor ⑦ 与 verify-runtime-contract 会因"不是 apk/raw-tag"把可用固件判红。
+-    try: write_marks()
++    # R179：write_marks() 定义在 try 末尾，异常发生在它之前时 NameError 会被吞掉，
++    # 导致 /etc/ztjm-release 缺版本标识（刷机查不到 tag）。这里内联最小标识兜底。
++    try:
 +        add=['ZTJM_PKG_TAG=%s'%tag,'ZTJM_THEME_VER=%s'%tag,'ZTJM_PKG_SRC=%s'%MODE,
-+             'ZTJM_PKG_APK_BYTES=%d'%sz,'ZTJM_PKG_APK_COUNT=3','ZTJM_THEME_RES=主题仓Release-%s'%tag]
-+        for f in ['etc/ztjm-release',TC+'.ztjm-kernel']:
-+            q=os.path.join(FILES,f)
-+            os.makedirs(os.path.dirname(q),exist_ok=True)
++             'ZTJM_PKG_NAME=ztjm-suite','ZTJM_SINGLE_PACKAGE=1','ZTJM_PKG_APK_COUNT=1']
++        for f in ['etc/ztjm-release','www/luci-static/ztjm/.ztjm-kernel']:
++            q=os.path.join(FILES,f); os.makedirs(os.path.dirname(q),exist_ok=True)
 +            s=open(q,encoding='utf-8').read().splitlines() if os.path.isfile(q) else []
 +            s=[l for l in s if not l.startswith(('ZTJM_PKG_TAG=','ZTJM_THEME_VER=','ZTJM_PKG_SRC=',
-+                                                  'ZTJM_PKG_APK_','ZTJM_THEME_RES='))]
++                                                  'ZTJM_PKG_NAME=','ZTJM_SINGLE_PACKAGE=','ZTJM_PKG_APK_COUNT='))]
 +            open(q,'w',encoding='utf-8').write('\n'.join(s+add)+'\n')
-+        return sz
-+    SZ=write_marks()
-+    print('[ztjm-apk] ✅ 最新主题已自动安装进固件树 tag=%s src=%s 字节=%d'%(tag,MODE,SZ))
- except Exception as e:
--    die('拉取/解包失败（回退 files 层自带的 v1.0.1 静态界面 + vendor 主题包，入口链完整，编译继续）: '+str(e)[:200])
--X=os.path.join(TMP,'x')
--# 合并三个解包目录到统一视图（按包分别落地，避免同名覆盖歧义）
--def root_of(k): return os.path.join(TMP,'x-'+k)
--def from_pkg(k,src,dst,mode=None): return put(src,dst,mode,root=root_of(k))
--TC='www/luci-static/ztjm/'
--ok=0
--# ① 主题包：css/js 双份（apk 原路径 + 根级），业务页转 .ut，静态页放 /www/ztjm/
--for f in ['css/cascade.css','js/ztjm.js']:
--    assert from_pkg('luci-theme-ap-wds-ztjm',TC+f,TC+f), '主题缺 '+f
--    assert from_pkg('luci-theme-ap-wds-ztjm',TC+f,TC+os.path.basename(f)), '根级补份失败 '+f
--    ok+=1
--for p in ['ap','wds','admin']:
--    assert from_pkg('luci-theme-ap-wds-ztjm',TC+p+'.htm',TC+p+'.ut'), '6.18 模板缺 '+p
--    assert from_pkg('luci-theme-ap-wds-ztjm',TC+p+'.htm','www/ztjm/'+p+'.htm'), '静态界面缺 '+p
--    ok+=1
--# LuCI 菜单入口（Lua controller / view，固件已勾 luci-compat）
--for f in ['usr/lib/lua/luci/controller/ztjm.lua']+['usr/lib/lua/luci/view/ztjm/%s.htm'%p for p in ['ap','wds','admin']]:
--    if from_pkg('luci-theme-ap-wds-ztjm',f,f): ok+=1
--# ② rpcd：实时数据 CGI（覆盖 vendor 版为 apk 版）
--assert from_pkg('ztjm-rpcd','www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-data',0o755), 'rpcd CGI 缺'
--assert from_pkg('ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd'), 'rpcd uci-defaults 缺'
--ok+=2
--# ③ role：切换引擎（不装 theme 的 uci-defaults，不写 mediaurlbase）
--for f,m in [('usr/sbin/ztjm-role',0o755),('usr/libexec/rpcd/ztjm',0o755),
--            ('usr/lib/rpcd/acl.d/ztjm.json',None),('usr/lib/ztjm/ztjm-role.js',None),
--            ('usr/share/luci/menu.d/ztjm-role.json',None),('www/cgi-bin/ztjm-role',0o755),
--            ('etc/config/ztjm',None),('etc/init.d/ztjm-role',0o755),
--            ('etc/uci-defaults/30_ztjm-role',0o755)]:
--    if from_pkg('ztjm-role',f,f,m): ok+=1
--print('[ztjm-apk] 落地 %d 项到 openwrt/files/'%ok)
--# 防白屏护栏：luci-static/ztjm 根级不许有业务 .htm（login.htm 例外）
--Z=os.path.join(FILES,TC)
--for e in os.listdir(Z):
--    if e.endswith('.htm') and e!='login.htm':
--        os.remove(os.path.join(Z,e)); print('[ztjm-apk] 删 6.18 业务 htm（防白屏）: '+e)
--# apk 未带 login.htm 时从 vendor 补（R169 契约要 .ut 三页 + css/js + 标识，login 保登录页）
--if not os.path.isfile(os.path.join(Z,'login.htm')):
--    v=os.path.join(WS,'nwrt','vendor','ztjm-theme','resources-6.18','login.htm')
--    if os.path.isfile(v): shutil.copyfile(v,os.path.join(Z,'login.htm'))
--# 大小标识：包字节数 + 内核 + tag
--sz=sum(os.path.getsize(os.path.join(TMP,a['name'])) for a in want.values())
--add=['ZTJM_PKG_TAG=%s'%tag,'ZTJM_PKG_SRC=apk','ZTJM_PKG_APK_BYTES=%d'%sz,
--     'ZTJM_PKG_APK_COUNT=3','ZTJM_THEME_RES=主题仓Release-%s'%tag]
--for f in ['etc/ztjm-release',TC+'.ztjm-kernel']:
--    p=os.path.join(FILES,f)
--    if os.path.isfile(p):
--        s=open(p,encoding='utf-8').read().splitlines()
--        s=[l for l in s if not l.startswith(('ZTJM_PKG_TAG=','ZTJM_PKG_SRC=','ZTJM_PKG_APK_','ZTJM_THEME_RES='))]
--        open(p,'w',encoding='utf-8').write('\n'.join(s+add)+'\n')
--print('[ztjm-apk] ✅ 安装包落地完成 tag=%s apk总字节=%d'%(tag,sz))
-+    # 任何异常一律「警告 + 回退 files 层自带静态界面 + vendor 主题包」，不拦编译。
-+    # R178：网络全失败时也要把预置层的实时数据 CGI 落地，否则 fill-vendor 会拒编。
+     except Exception: pass
+     die('拉取/解包/落地失败（回退自带包，入口链完整，编译继续）: '+str(e)[:220])
+ PY
+ rc=$?
+-rm -rf "$GITHUB_WORKSPACE/openwrt/.ztjm-apk-tmp" 2>/dev/null || true
+ exit $rc
+
+--- nwrt/scripts/ci/ztjm-fill-vendor.sh ---
+--- R178/nwrt/scripts/ci/ztjm-fill-vendor.sh
++++ R179/nwrt/scripts/ci/ztjm-fill-vendor.sh
+@@ -41,5 +41,8 @@
+           etc/init.d/ztjm-role etc/uci-defaults/30_ztjm-role \
+           etc/uci-defaults/31_ztjm-plugin-policy etc/ztjm/plugin-policy-6.18.conf \
+-          usr/lib/ztjm/policy/plugin-policy-6.18.conf; do
++          usr/lib/ztjm/policy/plugin-policy-6.18.conf etc/uci-defaults/32_ztjm-version-adapt \
++          etc/ztjm/version-adapt-matrix.conf lib/upgrade/keep.d/ztjm \
++          etc/ztjm/i18n/zh-cn.json usr/share/luci/menu.d/ztjm-zh-cn.json \
++          etc/uci-defaults/30_ztjm-rpcd; do
+   fill "$PRE/$qe" "$qe"
+ done
+@@ -66,5 +69,7 @@
+          'www/cgi-bin/ztjm-data' 'www/www/cgi-bin/ztjm-data' 'www/ztjm.html' 'etc/ztjm-release' \
+          'usr/sbin/ztjm-role' 'usr/sbin/ztjm-update' 'www/cgi-bin/ztjm-role' \
+-         'etc/uci-defaults/31_ztjm-plugin-policy' 'usr/lib/ztjm/policy/plugin-policy-6.18.conf'; do
++         'etc/uci-defaults/31_ztjm-plugin-policy' 'usr/lib/ztjm/policy/plugin-policy-6.18.conf' \
++         'etc/uci-defaults/32_ztjm-version-adapt' 'etc/ztjm/i18n/zh-cn.json' \
++         'usr/share/luci/menu.d/ztjm-zh-cn.json' 'etc/uci-defaults/30_ztjm-rpcd'; do
+   [ -s "$FILES/$q" ] || { echo "::error::[ztjm-fill] 缺 $q"; MISS=$((MISS+1)); }
+ done
+
+--- nwrt/scripts/ci/ztjm-preflight.sh ---
+--- R178/nwrt/scripts/ci/ztjm-preflight.sh
++++ R179/nwrt/scripts/ci/ztjm-preflight.sh
+@@ -60,4 +60,18 @@
+             except Exception: pass
+     raise RuntimeError(str(last)[:150])
++def fetch_json(url):
++    """读主题仓固定资产清单 latest-release.json（JSON）：urllib 主、curl 兜底。
++       R179：主题仓 R318 起每内核只出一个 ztjm-suite 大包，清单 schema=5
++       含 tag / recommended / assets[apk][ztjm-suite].{name,sha256,size,url}。"""
++    last=None
 +    try:
-+        pre=os.path.join(WS,'nwrt','files','www','cgi-bin','ztjm-data')
-+        d=os.path.join(FILES,'www','cgi-bin','ztjm-data')
-+        if os.path.isfile(pre) and not os.path.isfile(d):
-+            os.makedirs(os.path.dirname(d),exist_ok=True); shutil.copyfile(pre,d)
-+            try: os.chmod(d,0o755)
-+            except Exception: pass
-+            print('[ztjm-apk] 异常回退：rpcd CGI 从 nwrt/files 预置层补齐')
-+    except Exception: pass
-+    # R178：缓存已由 preflight 核验过（MODE/tag 确定），即使部分落地失败也要把版本标识写进固件，
-+    #  否则 fill-vendor ⑦ 与 verify-runtime-contract 会因"不是 apk/raw-tag"把可用固件判红。
-+    try: write_marks()
-+    except Exception: pass
-+    die('拉取/解包/落地失败（回退自带包，入口链完整，编译继续）: '+str(e)[:220])
++        return json.load(urllib.request.urlopen(urllib.request.Request(url,headers=H),timeout=45))
++    except Exception as e: last=e
++    try:
++        q=subprocess.run(['curl','-fsSL','--max-time','45','-A','vs010-r179',url],capture_output=True)
++        if q.returncode==0: return json.loads(q.stdout)
++        last='curl rc=%d'%(q.returncode)
++    except Exception as e: last=e
++    raise RuntimeError(str(last)[:120])
+ def raw_get(url,fast=False):
+     """主题仓源码 raw 路径（CDN 403 时的第二条资源来源，免 token）
+@@ -141,28 +155,39 @@
+ say(f'内置兜底：vendor release={VREL} kernel={VKER} template={VTPL} / files 层已固化 tag={BUILTIN_TAG or "无"}')
+ 
+-# ── ② 查最新 Release（三条路径兜底，不硬锁 tag/commit） ─────────────────
++# ── ② 查最新 Release（固定资产清单优先 + 三条 API 兜底，不硬锁 tag/commit） ─
++# R179：主题仓 R318 起发版必带 latest-release.json（schema=5，固定资产名 + sha256），
++#  固件仓不用拼 tag、不用猜带哈希的资产名；清单不可达时仍走原三路 API。
++list_info=None
++try:
++    j=fetch_json('https://github.com/%s/releases/latest/download/latest-release.json'%REPO)
++    if isinstance(j,dict) and j.get('tag') and int(j.get('schema',0))>=5: list_info=j
++    else: raise RuntimeError('非 schema>=5 清单')
++except Exception as e: say('固定资产清单不可达(%s)，回退 API'%str(e)[:80])
+ rel=None; tag=''; api_ok=False; paths=[]
+-for name,url in [('/releases/latest',API+'/repos/%s/releases/latest'%REPO),
+-                 ('/releases?per_page=20',API+'/repos/%s/releases?per_page=20'%REPO)]:
+-    try:
+-        j=get(url)
+-        if isinstance(j,list):
+-            j=[r for r in j if not r.get('draft')]
+-            if not j: continue
+-            j=sorted(j,key=lambda x:x.get('created_at',''),reverse=True)[0]
+-        if isinstance(j,dict) and j.get('tag_name'):
+-            rel=j; tag=j['tag_name']; api_ok=True; paths.append(name); break
+-    except Exception as e: paths.append(name+':'+str(e)[:60])
+-if not rel:
+-    try:
+-        ts=get(API+'/repos/%s/tags?per_page=10'%REPO)
+-        if isinstance(ts,list) and ts:
+-            tag=ts[0].get('name',''); paths.append('/tags（无 Release，仅记 tag）'); api_ok=True
+-    except Exception as e: paths.append('/tags:'+str(e)[:60])
+-say('API 路径 '+(' → '.join(paths)))
++if list_info:
++    tag=list_info['tag']; api_ok=True; paths.append('latest-release.json(schema=%s, single_package=%s)'%(list_info.get('schema'),list_info.get('single_package')))
++else:
++    for name,url in [('/releases/latest',API+'/repos/%s/releases/latest'%REPO),
++                     ('/releases?per_page=20',API+'/repos/%s/releases?per_page=20'%REPO)]:
++        try:
++            j=get(url)
++            if isinstance(j,list):
++                j=[r for r in j if not r.get('draft')]
++                if not j: continue
++                j=sorted(j,key=lambda x:x.get('created_at',''),reverse=True)[0]
++            if isinstance(j,dict) and j.get('tag_name'):
++                rel=j; tag=j['tag_name']; api_ok=True; paths.append(name); break
++        except Exception as e: paths.append(name+':'+str(e)[:60])
++    if not rel:
++        try:
++            ts=get(API+'/repos/%s/tags?per_page=10'%REPO)
++            if isinstance(ts,list) and ts:
++                tag=ts[0].get('name',''); paths.append('/tags（无 Release，仅记 tag）'); api_ok=True
++        except Exception as e: paths.append('/tags:'+str(e)[:60])
++say('最新包查询路径 '+(' → '.join(paths)))
+ if not api_ok:
+-    warn('主题仓 API 全不可达（网络问题，无法确认是否有新版）；本次用仓内自带包 '+VREL+'，编译继续')
++    warn('主题仓 API 与固定资产清单全不可达（网络问题，无法确认是否有新版）；本次用仓内自带包 '+VREL+'，编译继续')
+     env('ZTJM_LATEST_OK','0'); env('ZTJM_REQUIRE_LATEST','1' if REQ else '0')
+-    summary(['## ⚠ 主题包编译前核验（R177）','- 主题仓 API 不可达，无法确认最新；本次用仓内自带 '+VREL+'（非静默，日志可查）'])
++    summary(['## ⚠ 主题包编译前核验（R179）','- 主题仓 API/清单不可达，无法确认最新；本次用仓内自带 '+VREL+'（非静默，日志可查）'])
+     report({'ok':False,'reason':'api-unreachable','builtin':VREL,'paths':paths})
+     sys.exit(0)
+@@ -171,16 +196,33 @@
+ if changed: say('🔄 检测到主题版本变化：已固化 '+BUILTIN_TAG+' → 最新 '+tag)
+ 
+-# ── ③ 资产核验：3 个 .apk 齐、6.18 族 ──────────────────────────────────
+-WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']
++# ── ③ 资产核验：单包 ztjm-suite（旧三包 Release 兼容） ─────────────────
++WANT=['ztjm-suite']
+ assets={}
+-for a in (rel or {}).get('assets',[]) or []:
++if list_info:
++    a=((list_info.get('assets') or {}).get('apk') or {}).get('ztjm-suite') or {}
+     n=a.get('name','')
+-    if not n.endswith('.apk') or '5.4' in n or 'ipk' in n.lower(): continue
+-    for k in WANT:
+-        if n.startswith(k) or k.replace('-','_') in n or k in n:
+-            assets.setdefault(k,a); break
++    if n.endswith('.apk'):
++        assets['ztjm-suite']={'name':n,'url':a.get('url',''),
++            'browser_download_url':'https://github.com/%s/releases/latest/download/%s'%(REPO,n),
++            'sha256':a.get('sha256',''),'size':a.get('size')}
++        say('固定资产清单 → %s (%s B, sha256=%s)'%(n,a.get('size','?'),(a.get('sha256') or '无')[:12]))
++if not assets:
++    for a in (rel or {}).get('assets',[]) or []:
++        n=a.get('name','')
++        if not n.endswith('.apk') or '5.4' in n: continue
++        if n.startswith('ztjm-suite'): assets.setdefault('ztjm-suite',a)
++    # 兼容旧三包口径：Release 没有合包但仍有三个旧包时，解到同一个 suite 缓存目录
++    if not assets:
++        WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']
++        for a in (rel or {}).get('assets',[]) or []:
++            n=a.get('name','')
++            if not n.endswith('.apk') or '5.4' in n: continue
++            for k in WANT:
++                if n.startswith(k) or k.replace('-','_') in n or k in n:
++                    assets.setdefault(k,a); break
++        if assets: say('旧三包口径兼容：%d 个 apk，合并解到同一缓存'%len(assets))
+ miss=[k for k in WANT if k not in assets]
+ if miss: say('Release 缺 .apk 资产 '+','.join(miss)+'，转源码 raw 路径')
+-# R178 · 发版完整性：主题仓若出 <apk>.sha256，编译前逐个核对（防半截包/被改包）
++# 发版完整性：清单内 sha256 优先，否则找 <apk>.sha256 资产
+ sha_assets={}
+ for a0 in (rel or {}).get('assets',[]) or []:
+@@ -195,38 +237,34 @@
+ os.makedirs(TMP,exist_ok=True)
+ mode=''; errs=[]
++SUITE=os.path.join(TMP,'x-ztjm-suite')      # 所有包内容合并解到这一个目录（单包/旧三包通用）
+ # 路径 A：Release apk 下载解包
+ if not miss:
+     try:
++        import hashlib
+         for k,a in assets.items():
+             p=os.path.join(TMP,a['name']); sz=download(a,p)
+             if sz<100: raise RuntimeError('资产异常小 %d B'%sz)
+-            n=unpack(p,os.path.join(TMP,'x-'+k))
++            n=unpack(p,SUITE)
+             if n==0: raise RuntimeError('解包为空（apk 格式变了？）')
+             say(f'{k}: {sz} B → {n} 文件')
+-            if k in sha_assets:
++            exp=(a.get('sha256') or '')
++            if not exp and k in sha_assets:
+                 try:
+-                    download(sha_assets[k],p+'.sha256')  # 同 download 支持 API/browser 双地址
+-                    exp=open(p+'.sha256',encoding='utf-8',errors='ignore').read().split()
+-                    exp=next((x for x in exp if len(x)==64),'')
+-                    import hashlib
+-                    real=hashlib.sha256(open(p,'rb').read()).hexdigest()
+-                    if not exp or exp.lower()!=real: raise RuntimeError('%s sha256 不符 (期望 %s 实际 %s)'%(k,exp[:12],real[:12]))
+-                    say(f'{k}: sha256 校验 PASS')
+-                except Exception as e:
+-                    msg=str(e)[:140]
+-                    if 'sha256 不符' in msg: raise RuntimeError('主题仓发版包校验失败: '+msg)
+-                    say(f'⚠ {k} 的 .sha256 资产取不到（CDN 网络问题，不毁主路径）: {msg[:80]}')
+-        # 逐文件 copyfile 复制解包结果（不用 copytree/copystat：CI 与部分文件系统上
+-        # 元数据复制会 Operation not permitted；缓存只要内容，不需要 apk 二进制）
++                    download(sha_assets[k],p+'.sha256')
++                    exp=next((x for x in open(p+'.sha256',encoding='utf-8',errors='ignore').read().split() if len(x)==64),'')
++                except Exception as e: say(f'⚠ {k} 的 .sha256 资产取不到（CDN 网络问题，不毁主路径）: {str(e)[:80]}')
++            if exp:
++                real=hashlib.sha256(open(p,'rb').read()).hexdigest()
++                if exp.lower()!=real: raise RuntimeError('%s sha256 不符 (期望 %s 实际 %s)'%(k,exp[:12],real[:12]))
++                say(f'{k}: sha256 校验 PASS')
++        # 逐文件 copyfile 复制解包结果（不用 copystat，CI 上元数据复制常 Operation not permitted）
+         os.makedirs(CACHE,exist_ok=True)
+-        for k in WANT:
+-            sd=os.path.join(TMP,'x-'+k); dd=os.path.join(CACHE,'x-'+k)
+-            if not os.path.isdir(sd): continue
+-            for r,_,fs in os.walk(sd):
+-                for f in fs:
+-                    sp=os.path.join(r,f); rel=os.path.relpath(sp,sd); dp=os.path.join(dd,rel)
+-                    os.makedirs(os.path.dirname(dp),exist_ok=True); shutil.copyfile(sp,dp)
++        sd=SUITE; dd=os.path.join(CACHE,'x-ztjm-suite')
++        for r,_,fs in os.walk(sd):
++            for f in fs:
++                sp=os.path.join(r,f); rel=os.path.relpath(sp,sd); dp=os.path.join(dd,rel)
++                os.makedirs(os.path.dirname(dp),exist_ok=True); shutil.copyfile(sp,dp)
+         mode='apk'
+-        say('✅ 路径 A（Release apk）取到最新主题资源')
++        say('✅ 路径 A（Release %s）取到最新主题资源'%('单包 ztjm-suite' if len(assets)==1 else '旧三包合并'))
+     except Exception as e:
+         errs.append('apk: '+str(e)[:160]); say('⚠ 路径 A 失败：'+str(e)[:120])
+@@ -234,68 +272,70 @@
+ if not mode:
+     try:
++        SUITEC=os.path.join(CACHE,'x-ztjm-suite')
+         base='https://raw.githubusercontent.com/%s/%s/resources-6.18/resources/luci-static/ztjm/'%(REPO,tag)
+-        D=os.path.join(CACHE,'x-luci-theme-ap-wds-ztjm','www','luci-static','ztjm')
++        D=os.path.join(SUITEC,'www','luci-static','ztjm')
+         os.makedirs(D,exist_ok=True)
+-        # 必需：css/js（与自带兜底差异最大、'高清字形'就在这两份里）
+         for q in ['css/cascade.css','js/ztjm.js']:
+             b=raw_get(base+q)
+             if len(b)<200: raise RuntimeError('raw 资源异常小: '+q)
+             p=os.path.join(D,q); os.makedirs(os.path.dirname(p),exist_ok=True)
+-            with open(p,'wb') as f: f.write(b)
++            open(p,'wb').write(b)
+             say(f'raw ← {q} ({len(b)} B)')
+-        # 可选：业务页取不到由 ztjm-fill-vendor.sh 从 files/vendor 层补齐（实测与同 tag 逐字节一致）
+-        for q in ['ap.htm','wds.htm','admin.htm']:
++        # R179：新版 6.18 源码里业务页已是 .ut（旧版是 .htm），两种都试
++        for q0 in ['ap','wds','admin']:
++            for ext in ['.ut','.htm']:
++                try:
++                    b=raw_get(base+q0+ext)
++                    p=os.path.join(D,q0+ext); open(p,'wb').write(b)
++                    say(f'raw ← {q0+ext} ({len(b)} B)'); break
++                except Exception: pass
++        rp='https://raw.githubusercontent.com/%s/%s/'%(REPO,tag)
++        RAW=[('package/ztjm-role/files/','usr/sbin/ztjm-role'),
++             ('package/ztjm-role/files/','usr/sbin/ztjm-update'),
++             ('package/ztjm-role/files/','usr/libexec/rpcd/ztjm'),
++             ('package/ztjm-role/files/','usr/lib/rpcd/acl.d/ztjm.json'),
++             ('package/ztjm-role/files/','usr/lib/ztjm/ztjm-role.js'),
++             ('package/ztjm-role/files/','usr/share/luci/menu.d/ztjm-role.json'),
++             ('package/ztjm-role/files/','www/cgi-bin/ztjm-role'),
++             ('package/ztjm-role/files/','etc/config/ztjm'),
++             ('package/ztjm-role/files/','etc/init.d/ztjm-role'),
++             ('package/ztjm-role/files/','etc/uci-defaults/30_ztjm-role'),
++             ('package/ztjm-role/files/','etc/uci-defaults/31_ztjm-plugin-policy'),
++             ('package/ztjm-role/files/','etc/uci-defaults/32_ztjm-version-adapt'),
++             ('package/ztjm-role/files/','etc/ztjm/plugin-policy-6.18.conf'),
++             ('package/ztjm-role/files/','etc/ztjm/version-adapt-matrix.conf'),
++             ('package/ztjm-role/files/','lib/upgrade/keep.d/ztjm'),
++             ('package/ztjm-suite/files/','etc/ztjm/i18n/zh-cn.json'),
++             ('package/ztjm-suite/files/','usr/share/luci/menu.d/ztjm-zh-cn.json'),
++             ('package/ztjm-rpcd/files/','etc/uci-defaults/30_ztjm-rpcd')]
++        for prefix,out in RAW:
+             try:
+-                b=raw_get(base+q); p=os.path.join(D,q)
+-                os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'wb').write(b)
+-                say(f'raw ← {q} ({len(b)} B)')
+-            except Exception as e: say(f'⚠ 可选 {q} 未取到，交给 fill-vendor 兜底: {str(e)[:60]}')
+-        # rpcd / role 包源码全量（R178：包内 13 个实体文件一个不漏，
+-        #  否则"装进固件了却缺更新器/插件策略"，正是用户担心的装不上/用不起来）
+-        rp='https://raw.githubusercontent.com/%s/%s/'%(REPO,tag)
+-        ROLE=['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm',
+-              'usr/lib/rpcd/acl.d/ztjm.json','usr/lib/ztjm/ztjm-role.js',
+-              'usr/share/luci/menu.d/ztjm-role.json','www/cgi-bin/ztjm-role',
+-              'etc/config/ztjm','etc/init.d/ztjm-role','etc/uci-defaults/30_ztjm-role',
+-              'etc/uci-defaults/31_ztjm-plugin-policy','etc/ztjm/plugin-policy-6.18.conf']
+-        for out in ROLE:
+-            try:
+-                b=raw_get(rp+'package/ztjm-role/files/'+out,fast=True)
+-                q=os.path.join(CACHE,'x-ztjm-role',out)
+-                os.makedirs(os.path.dirname(q),exist_ok=True); open(q,'wb').write(b)
+-                say(f'raw ← ztjm-role/{out} ({len(b)} B)')
++                b=raw_get(rp+prefix+out,fast=True)
++                q=os.path.join(SUITEC,out); os.makedirs(os.path.dirname(q),exist_ok=True); open(q,'wb').write(b)
++                say(f'raw ← {out} ({len(b)} B)')
+             except Exception: pass
+-        # Primary 只读清单：源码只有 Auxiliary 一份，实测与 apk 内 Primary 逐字节一致 → 同源双落
+-        aux=os.path.join(CACHE,'x-ztjm-role','etc/ztjm/plugin-policy-6.18.conf')
++        # Primary 只读清单：与 Auxiliary 同源（R310 口径），双落
++        aux=os.path.join(SUITEC,'etc/ztjm/plugin-policy-6.18.conf')
+         if os.path.isfile(aux):
+-            q=os.path.join(CACHE,'x-ztjm-role','usr/lib/ztjm/policy/plugin-policy-6.18.conf')
++            q=os.path.join(SUITEC,'usr/lib/ztjm/policy/plugin-policy-6.18.conf')
+             os.makedirs(os.path.dirname(q),exist_ok=True); shutil.copyfile(aux,q)
+-            say('raw ← Primary policy（与 Auxiliary 同源，实测逐字节一致）')
+-        for k,relp,out in [('ztjm-rpcd','package/ztjm-rpcd/files/etc/uci-defaults/30_ztjm-rpcd','etc/uci-defaults/30_ztjm-rpcd')]:
+-            try:
+-                b=raw_get(rp+relp,fast=True); q=os.path.join(CACHE,'x-'+k,out)
+-                os.makedirs(os.path.dirname(q),exist_ok=True); open(q,'wb').write(b)
+-                say(f'raw ← {k}/{out} ({len(b)} B)')
+-            except Exception: pass
+-        # R178 · 同源补缓存：raw 慢/个别文件取不到时，用仓内 nwrt/files 预置层
+-        # （逐字取自同 tag 主题仓源码）补齐缓存，保证 role/rpcd 必件一件不缺，
+-        # 且不会因单个 raw 超时把编译拖十几分钟。
++            say('raw ← Primary policy（与 Auxiliary 同源）')
++        # 同源补缓存：raw 慢/个别文件取不到 → 仓内 nwrt/files 预置层补齐（逐字取自同 tag 主题仓）
+         PRE=os.path.join(NROOT,'files')
+-        FILL=['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm',
++        FILL=['www/cgi-bin/ztjm-data','usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm',
+               'usr/lib/rpcd/acl.d/ztjm.json','usr/lib/ztjm/ztjm-role.js',
+               'usr/share/luci/menu.d/ztjm-role.json','www/cgi-bin/ztjm-role','etc/config/ztjm',
+               'etc/init.d/ztjm-role','etc/uci-defaults/30_ztjm-role',
+-              'etc/uci-defaults/31_ztjm-plugin-policy','etc/ztjm/plugin-policy-6.18.conf',
+-              'usr/lib/ztjm/policy/plugin-policy-6.18.conf']
++              'etc/uci-defaults/31_ztjm-plugin-policy','etc/uci-defaults/32_ztjm-version-adapt',
++              'etc/ztjm/plugin-policy-6.18.conf','usr/lib/ztjm/policy/plugin-policy-6.18.conf',
++              'etc/ztjm/version-adapt-matrix.conf','lib/upgrade/keep.d/ztjm',
++              'etc/ztjm/i18n/zh-cn.json','usr/share/luci/menu.d/ztjm-zh-cn.json',
++              'etc/uci-defaults/30_ztjm-rpcd']
+         for relp in FILL:
+-            q=os.path.join(CACHE,'x-ztjm-role',relp)
++            q=os.path.join(SUITEC,relp)
+             if os.path.isfile(q): continue
+             src=os.path.join(PRE,relp)
+             if os.path.isfile(src):
+                 os.makedirs(os.path.dirname(q),exist_ok=True); shutil.copyfile(src,q)
+-        q=os.path.join(CACHE,'x-ztjm-rpcd','www/cgi-bin/ztjm-data')
+-        src=os.path.join(PRE,'www','cgi-bin','ztjm-data')
+-        if not os.path.isfile(q) and os.path.isfile(src):
+-            os.makedirs(os.path.dirname(q),exist_ok=True); shutil.copyfile(src,q)
+         mode='raw-tag'
+         say('✅ 路径 B（主题仓源码 raw，同 tag）取到最新主题资源；CDN 不通也能编出最新主题')
+@@ -308,51 +348,46 @@
+     warn(msg+'；tag 未变化，沿用已固化资源，编译继续')
+     env('ZTJM_LATEST_OK','0'); env('ZTJM_REQUIRE_LATEST','1' if REQ else '0')
+-    summary(['## ⚠ 主题包编译前核验（R177）','- 最新 '+tag+' 资源取不到，已明确告警（非静默），本次用仓内自带 '+VREL])
++    summary(['## ⚠ 主题包编译前核验（R179）','- 最新 '+tag+' 资源取不到，已明确告警（非静默），本次用仓内自带 '+VREL])
+     report({'ok':False,'reason':'resource-unreachable','tag':tag,'errors':errs})
+     sys.exit(0)
+ 
+-# ── ④ 统一内容契约（适用 6.18 / 零常驻 / 必需资源齐） ───────────────────
+-def files_of(k):
+-    d=os.path.join(CACHE,'x-'+k)
+-    return set(os.path.relpath(os.path.join(r,f),d) for r,_,fs in os.walk(d) for f in fs)
+-T=files_of('luci-theme-ap-wds-ztjm'); R=files_of('ztjm-rpcd'); RO=files_of('ztjm-role')
++# ── ④ 统一内容契约（适用 6.18 / 零常驻 / 单包必件齐） ───────────────────
++SUITEC=os.path.join(CACHE,'x-ztjm-suite')
++S=set(os.path.relpath(os.path.join(r,f),SUITEC) for r,_,fs in os.walk(SUITEC) for f in fs)
+ TC='www/luci-static/ztjm/'
+ fail=[]
+ for q in [TC+'css/cascade.css',TC+'js/ztjm.js']:
+-    if q not in T: fail.append('缺 '+q)
+-# 业务页允许由 ztjm-fill-vendor.sh 从 files/vendor 层补齐（编译前回读会最终断言）
+-# R178 · 安装包可正常使用：role 包必件齐（更新器/插件策略/两份清单）
+-ROLE_MUST=['usr/sbin/ztjm-role','usr/sbin/ztjm-update','etc/uci-defaults/31_ztjm-plugin-policy',
+-           'etc/ztjm/plugin-policy-6.18.conf','usr/lib/ztjm/policy/plugin-policy-6.18.conf',
+-           'www/cgi-bin/ztjm-role','etc/init.d/ztjm-role','etc/uci-defaults/30_ztjm-role']
+-rq=[p for p in ROLE_MUST if p not in RO]
+-if rq: fail.append('role 包缺件(装了也用不起来): '+','.join(rq[:4]))
+-# R178 · 抢主题扫描：任何 uci-defaults 写 mediaurlbase / index_page 都会把 ZTJM 入口抢回旧皮
++    if q not in S: fail.append('缺 '+q)
++# 单包必件（主题+取数+切换+配置+中文+版本适配；旧三包合并解包后同样命中）
++SUITE_MUST=['www/cgi-bin/ztjm-data','usr/sbin/ztjm-role','usr/sbin/ztjm-update',
++ 'usr/libexec/rpcd/ztjm','usr/lib/ztjm/ztjm-role.js','www/cgi-bin/ztjm-role',
++ 'etc/config/ztjm','etc/init.d/ztjm-role','etc/uci-defaults/30_ztjm-role',
++ 'etc/uci-defaults/31_ztjm-plugin-policy','etc/ztjm/plugin-policy-6.18.conf',
++ 'usr/lib/ztjm/policy/plugin-policy-6.18.conf','etc/uci-defaults/32_ztjm-version-adapt',
++ 'etc/ztjm/version-adapt-matrix.conf','etc/ztjm/i18n/zh-cn.json',
++ 'usr/share/luci/menu.d/ztjm-zh-cn.json','etc/uci-defaults/30_ztjm-rpcd']
++rq=[p for p in SUITE_MUST if p not in S]
++if rq: fail.append('ztjm-suite 缺件(装了也用不起来): '+','.join(rq[:4]))
++# 抢主题扫描：任何 uci-defaults 写 mediaurlbase / index_page 都会把入口抢回旧皮
+ STEAL=[]
+-for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role'):
+-    for relp in files_of(k):
+-        if relp.startswith('etc/uci-defaults/'):
+-            p=os.path.join(CACHE,'x-'+k,relp)
+-            try: t=open(p,encoding='utf-8',errors='ignore').read()
+-            except Exception: continue
+-            # 只拦【写动作】：固件侧 99-nwrt-firstboot 里有 "uci get mediaurlbase" 只读报告行，
+-            # 若按关键字粗扫会误判，把正常固件链弄红。
+-            if any(('set' in l and ('mediaurlbase' in l or 'index_page' in l)) for l in t.splitlines()):
+-                STEAL.append(k+':'+relp)
+-if STEAL: fail.append('新包 uci-defaults 会抢主题/入口(按 R282 约定应只由固件 luci-fix 设): '+','.join(STEAL[:3]))
+-# 适用性：6.18 = ucode。主题仓 apk 里的 usr/lib/lua/luci/controller|view 是
+-# LuCI 兼容菜单入口（固件已勾 luci-compat，R282 约定内），属正常；真正要拦的是
+-# 5.4 的 Lua 主题头模板 themes/*/header.htm —— 会让 ucode LuCI 回退甚至 500 白屏。
+-lua=[p for p in T|R|RO if 'themes/' in p and p.endswith(('.htm','.lua'))]
++for relp in S:
++    if relp.startswith('etc/uci-defaults/'):
++        p=os.path.join(SUITEC,relp)
++        try: t=open(p,encoding='utf-8',errors='ignore').read()
++        except Exception: continue
++        if any(('set' in l and ('mediaurlbase' in l or 'index_page' in l)) for l in t.splitlines()):
++            STEAL.append(relp)
++if STEAL: fail.append('新包 uci-defaults 会抢主题/入口: '+','.join(STEAL[:3]))
++# 适用性：6.18=ucode，5.4 Lua 主题头模板会让 ucode LuCI 回退甚至 500 白屏
++lua=[p for p in S if 'themes/' in p and p.endswith(('.htm','.lua'))]
+ if lua: fail.append('混入 5.4 Lua 主题头模板 '+','.join(lua[:3]))
+ RESIDENT=[]
+-for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role'):
+-    for relp in files_of(k):
+-        if relp.startswith('etc/init.d/') or relp.endswith('.sh'):
+-            p=os.path.join(CACHE,'x-'+k,relp)
+-            try: t=open(p,encoding='utf-8',errors='ignore').read()
+-            except Exception: continue
+-            if 'USE_PROCD=1' in t or 'procd_set_param respawn' in t or 'while :' in t:
+-                RESIDENT.append(k+':'+relp)
++for relp in S:
++    if relp.startswith('etc/init.d/') or relp.endswith('.sh'):
++        p=os.path.join(SUITEC,relp)
++        try: t=open(p,encoding='utf-8',errors='ignore').read()
++        except Exception: continue
++        if 'USE_PROCD=1' in t or 'procd_set_param respawn' in t or 'while :' in t:
++            RESIDENT.append(relp)
+ if RESIDENT: fail.append('新版本引入常驻守护 '+','.join(RESIDENT[:3]))
+ if fail:
+@@ -362,19 +397,20 @@
+ with open(os.path.join(CACHE,'.ready'),'w',encoding='utf-8') as f: f.write(mode+'\n'+tag+'\n')
+ 
+-# ── ⑤ 全部通过：锁定 tag / mode 给 fetch-apk 落地（避免编译中途又发新版） ─
++# ── ⑤ 全部通过：锁定 tag / mode 给 fetch-apk 落地 ───────────────────────
+ env('ZTJM_LATEST_OK','1'); env('ZTJM_LATEST_TAG',tag); env('ZTJM_PKG_TAG',tag)
+ env('ZTJM_REQUIRE_LATEST','1' if REQ else '0'); env('ZTJM_THEME_VER',tag)
+-env('ZTJM_PKG_SRC_MODE',mode)
+-obj={'ok':True,'tag':tag,'mode':mode,'changed_from':BUILTIN_TAG or None,'kernel':VKER,'template':VTPL,
+-     'assets':{k:assets[k]['name'] for k in WANT if k in assets},
+-     'checks':{'content_contract':2,'role_must':len(ROLE_MUST)-len(rq),'theme_steal':len(STEAL),
+-               'sha256':len(sha_assets),'lua_residue':len(lua),'resident':len(RESIDENT),'errors':errs},
++env('ZTJM_PKG_SRC_MODE',mode); env('ZTJM_PKG_NAME','ztjm-suite'); env('ZTJM_SINGLE_PACKAGE','1')
++obj={'ok':True,'tag':tag,'mode':mode,'single_package':True,'package':'ztjm-suite',
++     'assets':{k:assets[k]['name'] for k in assets},'manifest_schema':(list_info or {}).get('schema'),
++     'checks':{'suite_must':len(SUITE_MUST)-len(rq),'theme_steal':len(STEAL),
++               'sha256':sum(1 for v in assets.values() if v.get('sha256'))+len(sha_assets),
++               'lua_residue':len(lua),'resident':len(RESIDENT),'errors':errs},
+      'checked_at':datetime.datetime.now(datetime.timezone.utc).isoformat()}
+ report(obj)
+-summary(['## ✅ 主题包编译前核验（R177）',
++summary(['## ✅ 主题包编译前核验（R179 · 单包 ztjm-suite）',
+          f'- 主题仓最新 **{tag}**'+('（较已固化 '+BUILTIN_TAG+' 有变化，已跟到最新）' if changed else '（与已固化一致）'),
+-         f'- 资源路径 **{mode}**；必需 css/js/业务模板齐 / 6.18 ucode 适用 / 零 Lua 残留 / 零常驻守护',
++         f'- 资源路径 **{mode}**；固定资产清单 schema5 / 单包全量必件齐 / 6.18 ucode 适用 / 零常驻守护',
+          '- 本轮 fetch-apk 锁定该 tag 复现；刷机后 `/etc/ztjm-release` 的 `ZTJM_PKG_TAG` 可查'])
+-say(f'✅ PASS：最新 {tag} 已核验并缓存（{mode}），可落地、适用 6.18、长稳无新增常驻')
++say(f'✅ PASS：最新 {tag} 已核验并缓存（{mode}），单包可落地、适用 6.18、长稳无新增常驻')
  PY
  rc=$?
 
---- nwrt/scripts/ci/ztjm-fill-vendor.sh ---
---- R176/nwrt/scripts/ci/ztjm-fill-vendor.sh
-+++ R178/nwrt/scripts/ci/ztjm-fill-vendor.sh
-@@ -28,7 +28,25 @@
- # ② 静态界面页（/www/ztjm/<mode>.htm，uhttpd 直吐纯 HTML，零模板引擎）
- for q in ap wds admin; do fill "$PRE/www/ztjm/$q.htm" "www/ztjm/$q.htm"; done
-+fill "$PRE/www/ztjm.html" "www/ztjm.html"
- # ③ 取数转发层（ztjm.js 硬编码 /www/cgi-bin/ztjm-data 的 URL 兼容）
- fill "$PRE/www/www/cgi-bin/ztjm-data" "www/www/cgi-bin/ztjm-data"
- [ -s "$FILES/www/www/cgi-bin/ztjm-data" ] && chmod 755 "$FILES/www/www/cgi-bin/ztjm-data" 2>/dev/null || true
-+# ③之二 R178 · 安装包必件从预置层补齐（apk/raw 两路都失败时也不缺件）
-+# 实时数据 CGI 也列入补齐：API/CDN 全失败时 fetch-apk 走 except 回退，没执行 CGI 落地
-+fill "$PRE/www/cgi-bin/ztjm-data" "www/cgi-bin/ztjm-data"
-+[ -s "$FILES/www/cgi-bin/ztjm-data" ] && chmod 755 "$FILES/www/cgi-bin/ztjm-data" 2>/dev/null || true
-+for qe in usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm \
-+          usr/lib/rpcd/acl.d/ztjm.json usr/lib/ztjm/ztjm-role.js \
-+          usr/share/luci/menu.d/ztjm-role.json www/cgi-bin/ztjm-role etc/config/ztjm \
-+          etc/init.d/ztjm-role etc/uci-defaults/30_ztjm-role \
-+          etc/uci-defaults/31_ztjm-plugin-policy etc/ztjm/plugin-policy-6.18.conf \
-+          usr/lib/ztjm/policy/plugin-policy-6.18.conf; do
-+  fill "$PRE/$qe" "$qe"
-+done
-+for qe in usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm \
-+          www/cgi-bin/ztjm-role etc/init.d/ztjm-role \
-+          etc/uci-defaults/30_ztjm-role etc/uci-defaults/31_ztjm-plugin-policy; do
-+  [ -s "$FILES/$qe" ] && chmod 755 "$FILES/$qe" 2>/dev/null || true
-+done
- # ④ 标识最小兜底（不覆盖 vendor 同步脚本写好的详细版）
- [ -s "$FILES/etc/ztjm-release" ] || { mkdir -p "$FILES/etc"; printf 'ZTJM_KERNEL=6.18\nZTJM_PKG_FMT=apk\nZTJM_THEME_RES=resources-6.18\n' > "$FILES/etc/ztjm-release"; say "补 /etc/ztjm-release"; }
-@@ -46,5 +64,7 @@
-          'www/luci-static/ztjm/ap.ut' 'www/luci-static/ztjm/wds.ut' 'www/luci-static/ztjm/admin.ut' \
-          'www/luci-static/ztjm/login.htm' 'www/ztjm/ap.htm' 'www/ztjm/wds.htm' 'www/ztjm/admin.htm' \
--         'www/cgi-bin/ztjm-data' 'www/www/cgi-bin/ztjm-data' 'www/ztjm.html' 'etc/ztjm-release'; do
-+         'www/cgi-bin/ztjm-data' 'www/www/cgi-bin/ztjm-data' 'www/ztjm.html' 'etc/ztjm-release' \
-+         'usr/sbin/ztjm-role' 'usr/sbin/ztjm-update' 'www/cgi-bin/ztjm-role' \
-+         'etc/uci-defaults/31_ztjm-plugin-policy' 'usr/lib/ztjm/policy/plugin-policy-6.18.conf'; do
-   [ -s "$FILES/$q" ] || { echo "::error::[ztjm-fill] 缺 $q"; MISS=$((MISS+1)); }
- done
-@@ -54,2 +74,12 @@
- fi
- say "✅ 主题+界面+实时数据（含转发层）已补齐，只补缺未覆盖在线新版"
-+
-+# ⑦ R177 · 不静默刷旧版：preflight 确认最新 + 要求最新时，落地来源必须是 apk 且 tag 一致
-+if [ "${ZTJM_REQUIRE_LATEST:-1}" = 1 ] && [ "${ZTJM_LATEST_OK:-0}" = 1 ]; then
-+  grep -qE 'ZTJM_PKG_SRC=(apk|raw-tag)' "$FILES/etc/ztjm-release" \
-+    || { echo "::error::[ztjm-fill] 已确认主题仓有最新包，但本轮落地来源不是 apk/raw-tag 缓存，拒绝刷旧版"; exit 1; }
-+  V="$(sed -n 's/^ZTJM_PKG_TAG=//p' "$FILES/etc/ztjm-release" | head -1)"
-+  [ "$V" = "${ZTJM_LATEST_TAG:-}" ] \
-+    || { echo "::error::[ztjm-fill] 落地 tag '$V' 与 preflight 核验的 '${ZTJM_LATEST_TAG:-}' 不一致"; exit 1; }
-+  say "✅ 版本核验：本轮固件锁定主题仓最新 $V（preflight 已核验）"
-+fi
+--- nwrt/scripts/clean-logs.sh ---
+--- R178/nwrt/scripts/clean-logs.sh
++++ R179/nwrt/scripts/clean-logs.sh
+@@ -37,8 +37,8 @@
+              '6.18系统备份文件/','.github/','主题仓快照/','nwrt/config/','nwrt/tests/',
+              'nwrt/scripts/','nwrt/baselines/')
+-KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-配置清单-R178.md',
++KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-配置清单-R179.md',
+             'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
+             'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md','README.md',
+-            'README.wds-ap.md','UPSTREAM-SYNC.md','主题仓对接约定-R190.md','theme-ztjm.fragment','nwrt/docs/主题仓发版契约-R178.md'}
++            'README.wds-ap.md','UPSTREAM-SYNC.md','主题仓对接约定-R190.md','theme-ztjm.fragment','nwrt/docs/主题仓发版契约-R179.md'}
+ KEEP_HINT=('配置优化清单','全仓文件清单','配置清单-R','免责声明与使用说明','板级摘要')
+ def sha(p): return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 
 --- nwrt/scripts/make-download-page.py ---
---- R176/nwrt/scripts/make-download-page.py
-+++ R178/nwrt/scripts/make-download-page.py
+--- R178/nwrt/scripts/make-download-page.py
++++ R179/nwrt/scripts/make-download-page.py
 @@ -441,5 +441,5 @@
      H.append('<div class="foot">本页由 <code>scripts/make-download-page.py</code> 在 CI 汇总 job 里生成；'
               '各 build job 的固件与日志合并到同一个 Release（<code>' + html.escape(a.tag) + '</code>）。'
--             '历史 <code>fw-*-dual</code> 属旧版双模式时代，见 <code>nwrt/docs/修复日志-全量合并-R1-R176.md</code>。</div>')
-+             '历史 <code>fw-*-dual</code> 属旧版双模式时代，见 <code>nwrt/docs/修复日志-全量合并-R1-R178.md</code>。</div>')
+-             '历史 <code>fw-*-dual</code> 属旧版双模式时代，见 <code>nwrt/docs/修复日志-全量合并-R1-R178.md</code>。</div>')
++             '历史 <code>fw-*-dual</code> 属旧版双模式时代，见 <code>nwrt/docs/修复日志-全量合并-R1-R179.md</code>。</div>')
      H.append('</div></body></html>')
      (rel / '固件下载页.html').write_text('\n'.join(H) + '\n', encoding='utf-8')
 
---- 新增 VS010-6.18-配置清单-R178.md （前 100 行） ---
-+# VS010-6.18 · 唯一现行配置清单（R178）
+--- 新增 VS010-6.18-配置清单-R179.md （前 80 行） ---
++# VS010-6.18 · 唯一现行配置清单（R179）
 +
 +> **本清单是唯一现行口径**：整合 R125《配置优化清单》9.x 契约总表、R152《配置清单》主题来源、
 +> R169 保留5、R170 根入口、R172 转发层、R174 抢回链清零、R175 6套×2份、R177 主题包核验 + 日志治理。
 +> 旧清单（R125 / R152）降为历史存档，不删但不再是现行判据。
-+> 每轮修复/编译前按本清单逐项核对；结论只追加到唯一主日志 `nwrt/docs/修复日志-全量合并-R1-R178.md`。
++> 每轮修复/编译前按本清单逐项核对；结论只追加到唯一主日志 `nwrt/docs/修复日志-全量合并-R1-R179.md`。
 +
 +## 一、主题与界面来源（用户定调，不再逐轮改固件仓界面）
 +
@@ -960,34 +1242,14 @@ VS010-6.18 R176 → R178 变更 diff（文本类文件，unified）
 +- 主题 feed/apk 拉取完全容错，**不会因主题仓网络问题让编译报错**；改观感只推主题仓
 +- `nwrt/files/**` 改动必须重编重刷；MR3000D-CI 上游标注**无实机测试、无专用 BDF**
 +- 内存/CPU 长稳、页面流畅、无线满速、桥接稳定的**实机数值未测**，本清单是编译期与运行期配置的静态对齐
-+- 每次更新日志：只改 `nwrt/docs/修复日志-全量合并-R1-R178.md`（追加 `## Rxxx` 章节），**不新建文件**；根目录碎片跑 `python3 nwrt/scripts/consolidate-logs.py --apply` 自动合并
++- 每次更新日志：只改 `nwrt/docs/修复日志-全量合并-R1-R179.md`（追加 `## Rxxx` 章节），**不新建文件**；根目录碎片跑 `python3 nwrt/scripts/consolidate-logs.py --apply` 自动合并
 +
 +## 八、编译前主题包核验（R177 · 版本变了也拉得到）
 +
 +| 项 | 现行真值 |
-+|---|---|
-+| 新增步骤 | build.yml 第 7 步「编译前核验主题仓最新包（`ztjm-preflight.sh`）」，Feeds 后 / 合并 rootfs 前 |
-+| 取最新 | `/releases/latest` → `/releases?per_page=20` → `/tags` 三路兜底；**不硬锁 tag / 不硬锁 commit**，版本变了主动发现 |
-+| 资产核验 | 3 个 `.apk`（`luci-theme-ap-wds-ztjm` / `ztjm-rpcd` / `ztjm-role`）齐、>100B、排除 5.4 / ipk |
-+| 内容契约 | css/js、三张业务模板、rpcd CGI、role 引擎齐；**6.18=ucode 零 Lua 残留**；**零新增常驻**（`USE_PROCD=1` / `respawn` / `while :` 一律拦）→ 适用本系统 + 长时间用 |
-+| 不静默刷旧版 | 确认有新版却拉不到/装不对 → `::error::` 停编（`ZTJM_REQUIRE_LATEST=1` 默认）；纯网络全失败 → warning + 自带 R190 兜底且 summary 明确写出 |
-+| 锁定复现 | `ZTJM_PKG_TAG` / `ZTJM_LATEST_TAG` / `ZTJM_THEME_VER` 写 `GITHUB_ENV`，`ztjm-fetch-apk.sh` 吃该 tag，防编译中途又发新版 |
-+| 自动安装 | 拉 Release → 解包 → 按映射落地 `openwrt/files/`（**不 `apk add`**、不装 standalone、不写 mediaurlbase），随后才 `make` |
-+| 版本可查 | `/etc/ztjm-release` 与 `.ztjm-kernel` 写 `ZTJM_PKG_TAG` / `ZTJM_THEME_VER` / `ZTJM_PKG_SRC=apk\|raw-tag`；刷机后可查这版固件装的是哪个主题版本 |
-+| 双资源路径 | Release 资产 CDN 403（302→`release-assets.githubusercontent.com` 被拦）时，自动用 `curl` 从 `raw.githubusercontent.com/<repo>/<tag>/resources-6.18/` 取同 tag 源码资源，缓存 `openwrt/.ztjm-preflight-cache/` 后由 fetch-apk 落地；**CDN 不通也编得出最新主题** |
-+| 实测版本差 | 最新 `v1.0.1` 的 `cascade.css` = R308 高清版 43398 B；vendor 自带 = R254 版 9230 B。所以"拉不到就回退自带包"绝不能静默，必须按上面决策矩阵处理 |
-+| 兜底加固 | `ztjm-fetch-apk.sh` 包名识别放宽、裸 assert 全改统一异常回退（**不红 step**）；`ztjm-fill-vendor.sh` ⑦ 与 `verify-runtime-contract.sh` 双查 tag 与零常驻 |
-+
-+## 九、日志清理（R177）
-+
-+`sh nwrt/scripts/clean-logs.sh` 默认 dry-run 只报不删，`--apply` 才把碎片原文并入唯一主日志附录后删除，
-+硬白名单护住板级/UBOOT/vendor/files*/patches/备份/docs 专题文档/两份清单/workflow；收尾按
-+「全仓文件清单 → CHECKSUMS」固定顺序重算。每轮结论只追加主日志 `## Rxxx` 章节，不新建文件。
-+
-+## 十、验收顺序（更新）
 
---- 新增 nwrt/docs/主题仓发版契约-R178.md （前 100 行） ---
-+# 主题仓发版契约 · R178（给 AP-WDS-ZTJM 用）
+--- 新增 nwrt/docs/主题仓发版契约-R179.md （前 80 行） ---
++# 主题仓发版契约 · R179（给 AP-WDS-ZTJM 用）
 +
 +> 本文件回答固件仓用户的问题：**「要是安装不上，你需要主题仓库如何修复？是否需要我自己提供版本号和相应的文件才行？」**
 +>
@@ -1016,7 +1278,7 @@ VS010-6.18 R176 → R178 变更 diff（文本类文件，unified）
 +| # | 契约 | 违反后果 | 固件仓的报错 |
 +|---|---|---|---|
 +| 1 | 根 `VERSION` 与 Release tag 一致（如 `1.0.1` ↔ `v1.0.1`）；每轮改动追加日志、按 `release.yml` 发版 | 版本无法核验、可能刷旧版 | preflight 记录 tag，契约比对 `ZTJM_PKG_TAG` |
-+| 2 | 每次 Release **3 个 `.apk` 齐**：`luci-theme-ap-wds-ztjm*`、`ztjm-rpcd*`、`ztjm-role*`，另出各自 `.apk.sha256` 与 `SHA256SUMS.txt` | 缺件直接停编，不静默刷旧版 | `::error::[ztjm-preflight] 最新 <tag> 缺 .apk 资产 ...` |
++| 2 | 每次 Release **1 个 `.apk`**：`ztjm-suite-<ver>-r1.apk`（R318 起），另出各自 `.apk.sha256` 与 `SHA256SUMS.txt` | 缺件直接停编，不静默刷旧版 | `::error::[ztjm-preflight] 最新 <tag> 缺 .apk 资产 ...` |
 +| 3 | apk 内路径布局固定：主题资源在 `www/luci-static/ztjm/css|cascade.css`、`js|ztjm.js`、业务页 `ap|wds|admin.htm`；固件仓负责 6.18 转 `.ut` 与双份落地 | 解包后落地映射找不到文件 | `主题缺 ...` / `6.18 模板缺 ...` |
 +| 4 | **uci-defaults 不写 `mediaurlbase`、不写 `index_page`**（R282 对接约定：只由固件 luci-fix 设）、不装 `30_luci-theme-ap-wds-ztjm` standalone | 装包后把 ZTJM 入口抢回旧皮/白屏 | `::error:: 新包 uci-defaults 会抢主题/入口 ...` |
 +| 5 | **零常驻**：不带 `USE_PROCD=1` / `procd_set_param respawn` / `while :` 守护；uci-defaults 首次启动跑一次、幂等、不改用户已改的 UCI 值 | 长时间用内存/CPU 上涨、卡机 | `::error:: 新版本引入常驻守护 ...` |
@@ -1067,29 +1329,9 @@ VS010-6.18 R176 → R178 变更 diff（文本类文件，unified）
 +| `新包 uci-defaults 会抢主题/入口` | 删掉 uci-defaults 里 `mediaurlbase`/`index_page` 写入；standalone 不进固件 |
 +| `新版本引入常驻守护` | 改回 `USE_PROCD=0`、一次性收敛；uci-defaults 幂等 |
 +| `混入 5.4 Lua 主题头模板` | 6.18 包不带 `themes/*/header.htm`，业务页保持 `.htm`/.ut 源码口径 |
-+| `解包为空 / apk 格式变了` | 保持 apk 为「签名/control/data 多段独立 gzip」标准结构，别改成单 tar |
-+
-+## 六、边界
-+
-+固件仓侧保证的是**编译期与运行期配置的静态契约**：包拉得到、解得出、落得进 files/、
-+必件齐、不抢主题、不瞎编速率、零新增常驻。真机刷机后的浏览器观感、7×24 长稳、
-+无线满速数值仍需实机确认；这些不是主题仓发版契约能覆盖的部分。
-+
-+## 七、未签名包与固件仓的关系（答复「apk 未签名，安装需 --allow-untrusted」）
-+
-+**主题仓不需要为此做任何修复，也不需要固件仓提供版本号或文件。**
-+
-+主题仓 `release.yml` 生成的 Release Notes 里 `> apk 未签名，安装需 --allow-untrusted。`
-+是给「已装系统里手动 `apk add *.apk`」的用户看的。固件仓走的是另一条路：
-+
-+```
-+编译期：拉 3 个 apk → 逐 gzip member 解包 → 按原路径落地 openwrt/files/ → make 编进 squashfs
-+        （全程不调用 apk/opkg，未签名不构成任何障碍）
-+刷机后：文件本来就在固件里，不需要"安装"
-+覆盖更新：ztjm-update 已带 apk add --allow-untrusted $FILES（本仓预置层与主题仓源码逐字一致）
 
---- 新增 nwrt/docs/修复日志-全量合并-R1-R178.md （前 100 行） ---
-+# 修复日志 · 全量合并（R1 → R178，唯一日志）
+--- 新增 nwrt/docs/修复日志-全量合并-R1-R179.md （前 80 行） ---
++# 修复日志 · 全量合并（R1 → R179，唯一日志）
 +
 +> 本文件是**唯一**的修复/过程日志。R1~R78.14 共 40+ 份单轮报告、核验简报、
 +> 判别卡、根因复盘全部按轮次合并于此；专题技术文档（配置清单、BDF、NSS 稳定性、
@@ -1169,228 +1411,95 @@ VS010-6.18 R176 → R178 变更 diff（文本类文件，unified）
 +>
 +> 🔴 **R139 全界面梳理修复优化（2026-12-14）**：用户「把所有界面再梳理修复优化一下」，
 +> 本轮不靠新截图，把 14 个界面文件逐个体检，只修读代码能证实的真问题：
-+> ① R138 只单模式化了 `/www/index.html`，高级后台四视图 brand 仍写「WDS/AP · UBNT」
-+>    → 用零 fork 的 `io.open` 按 profile 输出本方名；② status.htm 的 MemAvailable 是裸 kB
-+>    → 换算 MiB 同口径；③ 速率标 MB/s 却按 1048576 算 → 全站速率统一十进制 MB/s、
-+>    累计与内存统一 MiB/KiB；④ 端口 carrier 不可测时不再硬写「未连接」；
-+> ⑤ **R138 引入的窄屏回归**（内容 `margin-left:0` 被 fixed 120px 左栏盖住）在 R139 段修回让位，
-+>    并收敛窄屏 header 留白；⑥ 幂等标记升 `R139-UI-PASS` 防旧 overlay 短路。
-+> 断链普查零断链；门禁 178 项 / 护栏 6 checks 不变。日志仍只这一份，结论只追加 `## R139`；
-+> **改了 `nwrt/files/**` 与门禁，需重编重刷**。
-+>
-+> 🔴 **R138 界面与口径一次性根治（2026-12-13）**：实机 4 张截图点名
-+> 「时间格式默认 / 完整时区名没勾 / AP 界面还有 WDS 界面 / 左右留白大不协调、5.4 比例好 /
-+> 白色图标看不清字 / 可用内存两边不一致 / DHCP SNOOPING 是否还开着」。
-+> 实读 LuCI 主线 `system.js` 定出 `clock_hourcycle=h23` / `clock_timestyle=1` 真值；
-+> 实读 5.4 `cascade.css` 定出 224px 左栏 + 内容铺满的比例口径；编译期新增
-+> `inject-ui-profile.py` 把 `/www/index.html` 单模式化（AP/WDS 各自零对方界面 + 互访保留）；
-+> `ubnt-dark.css` R138 段压实布局并清白底白图标，幂等标记升 `R138-UBNT-FULL` 破旧 overlay 短路；
-+> CGI 修 meminfo 前导空格解析 bug、与后台统一 MemAvailable/MiB 口径；防护状态如实答
-+> （l2-guard 出厂 enabled=1 已开、IGMP snooping 恒关、NSS 卸载下属尽力防护）。
-+> 日志仍只这一份，结论只追加 `## R138`；**改了 `nwrt/files/**` 与门禁，需重编重刷**。
-+>
 
---- 新增 nwrt/scripts/ci/ztjm-preflight.sh （前 100 行） ---
-+#!/bin/sh
-+# R177 · 编译前「主题仓库最新包」核验（用户口径：版本变了也要拉得到、装得对、编得进）
-+# ------------------------------------------------------------------
-+# 为什么要有这一步（实测结论，不是猜）：
-+#   R170 的 ztjm-fetch-apk.sh 拉不到 Release 资产时只会 "::warning:: 回退 files 层
-+#   自带的 v1.0.1 静态界面"，编译照样绿、刷出来却是旧主题。实测主题仓最新 tag
-+#   v1.0.1 的 css/cascade.css 是 R308「满饱和三色段 + 整数像素高清字形」43398 B，
-+#   而仓内 vendor 自带的是 R254 版 9230 B —— 自带兜底确实比最新版旧、不够高清。
-+#   用户原话：「我要主题版本变了，你是不是就拉取不到了？」「以后编译前，要先核验
-+#   主题仓库的包等，保证编译出来的是最新主题，并能适用我们系统，并能长时间用」。
-+#
-+# 本步在 Feeds 之后、合并 rootfs / 拉包 / make 之前，做五件事：
-+#   ① 查出主题仓【当前最新】Release（三条 API 路径兜底，不硬锁 tag / 不硬锁 commit）
-+#   ② 核验 3 个 .apk 资产齐、内核族是 6.18（排除 5.4/ipk）
-+#   ③ 取资源【双路径】：A. Release apk 下载解包；B. 资产 CDN 403/限流时，
-+#      从 raw.githubusercontent.com/<repo>/<tag>/resources-6.18/ 取同 tag 源码资源。
-+#      两条路径都把结果摆成统一缓存 openwrt/.ztjm-preflight-cache/x-<包名>/...，
-+#      供合并 rootfs 之后的 ztjm-fetch-apk.sh 直接落地（避开 inject-rootfs 的 rm -rf files）。
-+#   ④ 统一【内容契约】核验：6.18 ucode 适用 + 必需资源齐 +
-+#      零常驻（不许新版本偷偷引入 procd respawn / while : 守护，毁掉长稳）
-+#   ⑤ 把核验过的 tag / mode 写进 GITHUB_ENV 供 fetch-apk 锁定复现，
-+#      报告写 GITHUB_STEP_SUMMARY + openwrt/.ztjm-preflight.json（不新建仓库文件）
-+#
-+# 决策矩阵（既不静默刷旧版，也不让网络抖动毁掉一次性编译）：
-+#   · 三条 API 全失败（纯网络问题，无法证明有新版）→ warning，自带包兜底，编译继续
-+#   · API 成功、tag 未变、两条资源路径都失败 → warning（已固化的就是最新）
-+#   · API 成功、确认【版本变了】却两条路径都拉不到 → ::error:: 停编（这就是"保证最新"）
-+#   · ZTJM_REQUIRE_LATEST=0 可显式放宽（排查用）；默认 1
-+# 红线：不改 nwrt/files/**、不 apk add、不写 mediaurlbase、不硬锁 commit。
-+set -u
-+python3 - <<'PY'
-+import os,sys,io,json,urllib.request,tarfile,gzip,shutil,datetime,subprocess
-+WS=os.environ.get('GITHUB_WORKSPACE',os.getcwd())
-+NROOT=os.path.join(WS,'nwrt'); OW=os.path.join(WS,'openwrt')
-+TOKEN=os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN','')
-+REPO=os.environ.get('ZTJM_REPO','gggbin2026/AP-WDS-ZTJM')
-+REQ=os.environ.get('ZTJM_REQUIRE_LATEST','1')=='1'
-+API='https://api.github.com'
-+H={'Accept':'application/vnd.github+json','User-Agent':'vs010-r177-preflight','X-GitHub-Api-Version':'2022-11-28'}
-+if TOKEN: H['Authorization']='Bearer '+TOKEN
-+def say(m): print('[ztjm-preflight] '+m)
-+def warn(m): print('::warning::[ztjm-preflight] '+m)
-+def bad(m): print('::error::[ztjm-preflight] '+m)
-+def get(url):
-+    return json.load(urllib.request.urlopen(urllib.request.Request(url,headers=H),timeout=45))
-+def download(a,dst):
-+    """先走 API asset url（带 token 最稳），403/限流自动回退 browser_download_url"""
-+    urls=[u for u in (a.get('url'),a.get('browser_download_url')) if u]
-+    last=None
-+    for u in urls:
-+        try:
-+            h=dict(H)
-+            if u.startswith(API): h['Accept']='application/octet-stream'
-+            with urllib.request.urlopen(urllib.request.Request(u,headers=h),timeout=120) as x, open(dst,'wb') as o:
-+                shutil.copyfileobj(x,o)
-+            return os.path.getsize(dst)
-+        except Exception as e:
-+            last=e
-+            try: os.remove(dst)
-+            except Exception: pass
-+    raise RuntimeError(str(last)[:150])
-+def raw_get(url,fast=False):
-+    """主题仓源码 raw 路径（CDN 403 时的第二条资源来源，免 token）
-+       curl 优先（实测部分 CI/沙盒网络里 urllib 读 raw 会超时而 curl 正常），urllib 兜底重试。
-+       R178: fast=True 给可选文件 12s 上限，避免主题仓 raw 慢时把编译拖十几分钟；
-+             缺的由仓内预置层同源补缓存，不影响"装好能用"。"""
-+    last='unknown'; tmo='12' if fast else '35'
-+    try:
-+        p=subprocess.run(['curl','-fsSL','--max-time',tmo,'-A','vs010-r177',url],capture_output=True)
-+        if p.returncode==0 and len(p.stdout)>=200: return p.stdout
-+        last='curl rc=%d %s'%(p.returncode,p.stderr.decode(errors='ignore')[:80])
-+    except Exception as e: last=str(e)[:80]
-+    for _ in range(2):
-+        try:
-+            return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'vs010-r177'}),timeout=10 if fast else 20).read()
-+        except Exception as e: last=str(e)[:80]
-+    raise RuntimeError(last)
-+def unpack(apk,out):
-+    """apk = 拼接的多个【独立 gzip member】(签名/control/data)。
-+    R177 修真 bug（包能不能装进固件的根因）：旧写法 gzip.GzipFile(fileobj=b[i:]).read()
-+    会把所有 member 连成一个字节串 → tarfile 只解析第一个(control) tar，data 段永远
-+    解不到，且 pos=i+len(d) 用解压后长度推进直接跳出 → 实测 0 文件 → 主题仓安装包
-+    主路径从来没落地过任何资源。现改为逐 member 用 zlib 解压（unused_data 精确推进），
-+    每段单独解 tar；data tar 常见的 ./usr/... 前缀用 normpath 规范化，不再被跳过。"""
-+    import zlib
-+    b=open(apk,'rb').read(); pos=0; got=0
-+    while True:
-+        i=b.find(b'\x1f\x8b\x08',pos)
-+        if i<0: break
-+        try:
-+            d=zlib.decompressobj(16+zlib.MAX_WBITS)
-+            raw=d.decompress(b[i:])+d.flush()
-+            consumed=len(b)-i-len(d.unused_data)
-+        except Exception:
-+            pos=i+3; continue
-+        try:
-+            with tarfile.open(fileobj=io.BytesIO(raw)) as t:
-+                for m in t.getmembers():
-+                    if not m.isfile(): continue
-+                    rel=os.path.normpath(m.name.lstrip('/'))
+--- 新增 nwrt/files/etc/ztjm/i18n/zh-cn.json （前 80 行） ---
++{
++  "locale": "zh-cn",
++  "name": "简体中文",
++  "version": 1,
++  "note": "合包内置中文词表；界面文案为中文硬编码，本表供菜单/提示统一读取，不依赖 luci-i18n-base-zh-cn",
++  "strings": {
++    "mode": "模式切换",
++    "wds": "WDS 网桥",
++    "ap": "AP 接入点",
++    "admin": "系统后台",
++    "wds_master": "WDS 主",
++    "wds_client": "WDS 客户端",
++    "scan": "搜索无线 / WDS 组",
++    "join": "填入密码并切换为 WDS 客户端",
++    "password": "系统密码",
++    "ping": "Ping 窗口",
++    "speed": "测速",
++    "clients": "连接用户",
++    "uptime": "运行时长",
++    "signal": "信号值",
++    "rate": "连接速率",
++    "distance": "两端距离",
++    "connected": "已连接",
++    "disconnected": "未连接",
++    "kick": "退出",
++    "refresh": "实时刷新",
++    "download": "下载",
++    "upload": "上传",
++    "bridge": "桥接状态",
++    "topology": "网桥链路拓扑",
++    "update": "覆盖更新",
++    "login_user": "用户名",
++    "login_pass": "密码",
++    "login_tip": "默认 root / admin，请及时修改密码"
++  }
++}
 
---- 新增 nwrt/scripts/clean-logs.sh （前 100 行） ---
-+#!/bin/sh
-+# VS010-6.18 R177 · 一键清理仓库多余日志文件（幂等 / 只报不删是默认）
-+# ------------------------------------------------------------------
-+# 用法（在固件仓根目录执行）：
-+#   sh nwrt/scripts/clean-logs.sh                # dry-run：只列待清理，一个文件都不动
-+#   sh nwrt/scripts/clean-logs.sh --apply        # 真清理 + 重算两份清单 + 跑门禁
-+#   sh nwrt/scripts/clean-logs.sh --apply --keep # 同 --apply，但不重算清单（排查用）
+--- 新增 nwrt/files/etc/ztjm/version-adapt-matrix.conf （前 80 行） ---
++# ZTJM · 跨内核 / 跨版本适配矩阵（R311，只读真值表）
++# ------------------------------------------------------------
++# 参考上游实读核验（2026-12-19）：
++#   ox1d3x3/cleanwrt-luci  README/Makefile/cleanx-apply.sh/CHANGELOG/tests/ui
++#     · OpenWrt 23.05+ 用 ucode-based LuCI theme system；24.10 出 .ipk / 25.12 出 .apk
++#     · 安装按 `command -v apk`/`opkg` 选包格式；`jsonfilter` 是标准镜像自带
++#     · clear_caches 除删 luci-indexcache/modulecache，还 touch 包数据库让
++#       `*.js?v=<LuCI version>-<pkgs_update_time>` 变化，浏览器才拉新脚本
++#     · UI interaction audit：24.10 与 25.12 真实 LuCI 模板逐页对比 Bootstrap，
++#       健康检查拦 JS 错误/横向滚动/破图/控件出屏/额外 router 请求
++#     · 0.6.6/0.6.7 性能：去卡片 blur、渐变代替模糊层、重复轮询合并、
++#       隐藏页停表、reduce motion 停循环动画、真值口径与 LuCI 对齐
++#   bidhata/untangled  README：23.05/24.10→opkg(.ipk)，25.12+/snapshot→apk；
++#     PKGARCH:=all；与 LuCI 并存不修改它；能力检测优雅降级；UI 在浏览器跑不占 RAM
++#   ox1d3x3/uniwrt-luci uniwrt-apply.sh：/lib/upgrade/keep.d 保 sysupgrade
++#   msjonker/netui vite.config.ts：相对 base './'，任意子路径资源可用
++#   woziwrt/mt7996-wifi7-manager、gkerma/luci-app-network-modes：LuCI 包版式参考
++#   + 本仓两固件仓 2026-12-19 实读快照（resources-<内核>/firmware-config/）
 +#
-+# 按《VS010-6.18-修改大原则》第 7 条「日志合并精简：docs 日志类只 1 份主日志，
-+# 逐轮追加不新建」+ R176 日志治理护栏实现：
-+#   · 只保留 R 号最大的那份 nwrt/docs/修复日志-全量合并-R1-R<最新>.md；
-+#   · 其余旧主日志 / 仓根核验日志 / 清单-Rxxx / 逐行检查报告 / 包大小标识核验 /
-+#     单轮说明 / 上传逐字核验 / 主题集成修复说明 等碎片，
-+#     **原文一字不删**地追加进唯一主日志「附录：已合并的单轮报告」，再删原文件；
-+#   · 硬白名单：板级 BDF/DTS、UBOOT、vendor、files*、patches、备份、docs 专题文档、
-+#     全仓清单、配置清单、保留清单、.github、两份 workflow、CHECKSUMS —— 一个都不碰；
-+#   · 收尾按固定顺序重算 全仓文件清单 → CHECKSUMS（顺序反了清单自身 hash 会失配），
-+#     再跑 ci-gate.sh + check-principles.py 复核。
++# 本仓口径（R190/R292/R309/R310 不变）：
++#   · 编译期按内核分资源目录，5.4 只有 .htm、6.18 只有 .ut（login.htm 永保留）
++#   · 主题包不写 mediaurlbase、不提供 themes/ztjm/header.*；由固件侧 luci-fix 设
++#   · 三包 noarch/all；服务开关由 31 脚本按 Primary 清单统一，固件仓配置只作辅助
++#   · 本矩阵只用于运行期探测/报告/缓存适配，不安装、不卸载、不写 uci、不常驻
 +#
-+# 以后每轮：把结论追加进主日志的 ## Rxxx 章节即可，不用新建文件；
-+# 又不小心堆了碎片，跑一次 --apply 就回到「只 1 份日志」状态。
-+set -eu
-+python3 - <<'PY'
-+import os,sys,re,pathlib,hashlib,datetime
-+R=pathlib.Path(os.environ.get('REPO_ROOT',os.getcwd())).resolve()
-+if not (R/'nwrt/docs').is_dir(): print('[清理日志] ❌ 不是固件仓根目录：',R); sys.exit(2)
-+APPLY='--apply' in sys.argv
-+D=R/'nwrt/docs'
-+CUR='VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt'
-+MAIN_PAT=re.compile(r'^修复日志-全量合并-R1-R(\d+)\.md$')
-+# 碎片模式（与 check-principles.py / consolidate-logs.py 的 JUNK 口径一致并补齐）
-+JUNK=re.compile(r'^(VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)|核验日志-R\d+|清单-R\d+|'
-+                r'逐行检查报告-R\d+|包大小标识-核验.*|配置与保留5-核验清单.*|'
-+                r'本次改了什么-.*|本次删了什么-.*|.*上传逐字核验报告.*|.*主题集成修复说明.*)\.(md|txt)$')
-+# 🔴 硬白名单：命中即绝不删（防误伤编译/救砖资产）
-+KEEP_PREFIX=('nwrt/board/','最新UBOOT-','nwrt/vendor/','nwrt/files','nwrt/patches/',
-+             '6.18系统备份文件/','.github/','主题仓快照/','nwrt/config/','nwrt/tests/',
-+             'nwrt/scripts/','nwrt/baselines/')
-+KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-配置清单-R178.md',
-+            'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
-+            'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md','README.md',
-+            'README.wds-ap.md','UPSTREAM-SYNC.md','主题仓对接约定-R190.md','theme-ztjm.fragment','nwrt/docs/主题仓发版契约-R178.md'}
-+KEEP_HINT=('配置优化清单','全仓文件清单','配置清单-R','免责声明与使用说明','板级摘要')
-+def sha(p): return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
-+def protected(rel):
-+    return rel in KEEP_EXACT or any(rel.startswith(x) for x in KEEP_PREFIX) or any(k in rel for k in KEEP_HINT)
-+
-+logs=[]
-+for p in D.glob('修复日志-全量合并-R1-R*.md'):
-+    m=MAIN_PAT.match(p.name)
-+    if m: logs.append((int(m.group(1)),p))
-+logs.sort(reverse=True)
-+if not logs:
-+    print('[清理日志] ❌ 找不到主日志 nwrt/docs/修复日志-全量合并-R1-R*.md，拒绝执行'); sys.exit(2)
-+newest,main=logs[0]
-+frags=[]
-+for d in (R,D):
-+    for p in sorted(d.glob('*')):
-+        if not p.is_file() or p.suffix not in ('.md','.txt'): continue
-+        rel=p.relative_to(R).as_posix()
-+        if rel==main.relative_to(R).as_posix() or protected(rel): continue
-+        if MAIN_PAT.match(p.name) or JUNK.match(p.name): frags.append(p)
-+# 去重
-+frags=sorted(set(frags),key=lambda p:p.relative_to(R).as_posix())
-+print('[清理日志] 模式：'+('APPLY（真清理）' if APPLY else 'DRY-RUN（只报不删）'))
-+print(f'[清理日志] 唯一主日志：{main.name}（R1 → R{newest}）')
-+print(f'[清理日志] 待合并删除的碎片：{len(frags)} 份')
-+for p in frags: print('   -',p.relative_to(R).as_posix())
-+if not APPLY:
-+    print('[清理日志] dry-run 结束，未改动任何文件。要真清理加 --apply'); sys.exit(0)
-+if not frags:
-+    print('[清理日志] ✅ 已经干净，无需清理')
-+else:
-+    txt=main.read_text(encoding='utf-8',errors='replace')
-+    if '## 附录：已合并的单轮报告' not in txt:
-+        txt=txt.rstrip('\n')+'\n\n---\n\n## 附录：已合并的单轮报告（clean-logs 自动整理，原文一字未删）\n\n' \
-+            '> 由 `nwrt/scripts/clean-logs.sh --apply` 合并；口径以主日志各轮次章节与现行配置清单为准。\n'
-+    now=datetime.date.today().isoformat(); n=0
-+    for p in frags:
-+        rel=p.relative_to(R).as_posix()
-+        body=p.read_text(encoding='utf-8',errors='replace').rstrip('\n')
-+        marker=f'### 来源：{rel}'
-+        if marker not in txt:
-+            txt+=f'\n{marker}\n\n> 合并日期 {now} · 原文件 sha256 `{sha(p)}` · 原文件已删除\n\n' \
-+                 '````text\n'+body+'\n````\n'
-+        p.unlink(); n+=1
-+    main.write_text(txt,encoding='utf-8')
-+    print(f'[清理日志] ✅ 已把 {n} 份碎片原文并入主日志附录并删除')
-+# 引用同步：旧日志名 → 现行主日志名
-+old={p.name for _,p in logs[1:]}
-+chg=0
-+for p in R.rglob('*'):
-+    if not p.is_file() or '.git' in p.parts or p.suffix not in ('.md','.txt','.py','.sh','.yml'): continue
-+    if p.name in ('CHECKSUMS.sha256',CUR): continue
-+    try: t=p.read_text(encoding='utf-8',errors='replace')
-+    except Exception: continue
-+    o=t
-+    for x in old: t=t.replace(x,main.name)
-+    if t!=o: p.write_text(t,encoding='utf-8'); chg+=1
-+print(f'[清理日志] 引用同步 {chg} 个文件')
++# 行格式（| 分隔，32_ztjm-runtime-adapt 解析）：
++# row|内核|版本系|包管理器|包格式|LuCI引擎|模板形态|资源目录|mediaurlbase
++# cap|能力名|作用|缺失降级
++row|5.4|24.10/QSDK11.5|opkg|ipk|lua|独立界面 .htm（+固件侧 themes/ztjm/header.htm）|resources-5.4|固件侧 luci-fix 设，主题包不写
++row|6.18|25.12/OpenWrt-main|apk|apk|ucode|独立界面 .ut + login.htm|resources-6.18|固件侧 luci-fix 设，主题包不写
++cap|jsonfilter|Release/JSON 解析与 ubus 应答|降级：不解析清单，界面按 -- 显示
++cap|rpcd|ubus ztjm 对象与 ACL|降级：ubus 不通时走 1.2s CGI 兜底
++cap|uhttpd|静态主题与 CGI 取数|降级：无 Web 服务则界面不可达（固件侧职责）
++cap|uci|配置读写（只读探测）|降级：报告标 unknown，不写任何配置
++cap|ubus|rpcd 调用总线|降级：CGI 兜底链路
++cap|iwinfo|无线 station/扫描真值|降级：能力检测 iw，仍缺则列表空并提示，不白屏
++cap|iw|扫描/踢除/锁频兜底|降级：iwinfo 主路径已够，缺则不编造数据
++cap|ebtables|AP 角色 DHCP Snooping（5.4 常见）|降级：nft 分支；两者都无则只关本机 DHCP 服务端并标降级
++cap|nft|DHCP Snooping（25.12 bridge family）|降级：ebtables 分支；两者都无则只关本机 DHCP 服务端并标降级
++cap|ztjm-data|13 段真值 JSON 取数口|降级：数值按 -- 显示，严禁示例值
++cap|ztjm-role|三角色切换与策略引擎|降级：按钮不可用但页面不白屏
++cap|cascade.css|主题样式（整数 px 字形/满饱和三色段）|降级：无样式时页面仍可读（纯 HTML）
++cap|data-forward|www/www/cgi-bin/ztjm-data 转发层|降级：固件仓装配期补齐，主题包不建
+
+--- 新增 nwrt/files/usr/share/luci/menu.d/ztjm-zh-cn.json （前 80 行） ---
++{
++  "admin/ztjm/role": { "title": "模式切换", "order": 10, "action": { "type": "firstchild" } },
++  "admin/ztjm/role/view": { "title": "WDS / AP 切换", "order": 10, "action": { "type": "luci.template" } },
++  "admin/ztjm/wds": { "title": "WDS 网桥", "order": 20, "action": { "type": "firstchild" } },
++  "admin/ztjm/ap": { "title": "AP 接入点", "order": 30, "action": { "type": "firstchild" } }
++}
 

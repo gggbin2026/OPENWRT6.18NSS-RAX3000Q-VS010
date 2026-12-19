@@ -81,7 +81,7 @@ ck('⑨ 根 CHECKSUMS 全自洽',not bad,bad[:3])
 orph=sorted({q.relative_to(REPO).as_posix() for q in REPO.rglob('*') if q.is_file() and q!=(REPO/'CHECKSUMS.sha256') and '.git' not in q.relative_to(REPO).parts}-listed)
 ck('⑨ 仓内无未登记文件',not orph,orph[:3])
 # ⑩ 大小标识 / 离线包 / UBOOT / BDF
-ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R178.md'))
+ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md'))
 ck('⑩ 86MB离线包在',(REPO/'nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst').is_file())
 ck('⑩ 三机型UBOOT在',len(list((REPO/'最新UBOOT-RAX3000Q-VS010X64').rglob('*.mbn')))>=3)
 ck('⑩ 三机型BDF在',len(list((REPO/'nwrt/board').rglob('board-*')))>=6)
@@ -102,7 +102,7 @@ ck('⑪ 主题下拉注册 ZTJM','luci.themes.ZTJM' in lf and 'grep -q "luci.the
 ck('⑪ 原自研主界面保留（/index.html 作兼容入口）',(REPO/'nwrt/files/www/index.html').is_file())
 ck('⑪ 高级后台兼容皮硬断言仍在',all(k in ir for k in ('R148 左栏品牌','R149 图标皮段','R150 默认界面缺 in-flight','R141 缺默认界面')) and 'R103-UBNT' in vr)
 ck('⑪ build.yml 三个 R170 step',all(k in y for k in ('拉取主题仓安装包并落地（R170','生成 ZTJM 根入口（R170）','核验主题/界面/实时数据/配置（R170')))
-ck('⑪ apk 脚本按三包取最新Release',all(k in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh') for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role','releases')))
+ck('⑪ apk 脚本按单包 ztjm-suite 取最新Release',all(k in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh') for k in ('ztjm-suite','latest-release.json','releases')))
 ck('⑪ apk 脚本不写 mediaurlbase/不装standalone','不装 30_luci-theme-ap-wds-ztjm' in (REPO/'nwrt/scripts/ci/ztjm-fetch-apk.sh').read_text())
 ck('⑪ 契约脚本查入口链','index_page=' in rd('nwrt/scripts/ci/verify-runtime-contract.sh'))
 # ⑫ R172 · 参考 5.4 仓运行方式（静态矩阵 / printf 单行 / gh api 保留5）+ 防白屏补齐
@@ -163,15 +163,15 @@ ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j')
 ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
 # ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
 _logs=sorted((REPO/'nwrt/docs').glob('修复日志-全量合并-*.md'))
-_main=rd('nwrt/docs/修复日志-全量合并-R1-R178.md')
-_cur=rd('VS010-6.18-配置清单-R178.md')
+_main=rd('nwrt/docs/修复日志-全量合并-R1-R179.md')
+_cur=rd('VS010-6.18-配置清单-R179.md')
 import re as _re16
 _frag=[p.name for p in list(REPO.glob('*'))+list((REPO/'nwrt/docs').glob('*'))
        if p.is_file() and _re16.search(r'^(核验日志-|清单-R\d|逐行检查报告-|包大小标识-核验|配置与保留5-核验清单|本次改了什么-)|上传逐字核验报告|主题集成修复说明',p.name)]
 ck('⑯ docs 日志类恰好 1 份',len(_logs)==1,[p.name for p in _logs])
-ck('⑯ 主日志文件名到 R178',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md')
-ck('⑯ 主日志标题到最新轮','R1 → R178' in _main)
-ck('⑯ 主日志逐轮追加 R153–R178 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178)))
+ck('⑯ 主日志文件名到 R179',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R179.md')
+ck('⑯ 主日志标题到最新轮','R1 → R179' in _main)
+ck('⑯ 主日志逐轮追加 R153–R179 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179)))
 ck('⑯ 主日志含大小标识溯源','包大小标识' in _main or 'sha256' in _main)
 ck('⑯ 仓根零日志/核验碎片',not _frag,_frag[:5])
 ck('⑯ 唯一现行配置清单在且含现行真值',all(k in _cur for k in ('6.18.64','12.2-156 LOW','172.10.10.241','6 套','12 份','/luci-static/ztjm','日志合并精简')))
@@ -192,17 +192,17 @@ ck('⑰ fetch-apk 锁 tag/吃缓存/异常不红 step',all(k in _fa for k in ("Z
 ck('⑰ fill-vendor/契约双查 tag 与长稳',all(k in _fv+_vc for k in ('ZTJM_LATEST_OK','ZTJM_PKG_SRC','raw-tag','ZTJM_THEME_VER','ZTJM_KERNEL=6.18','USE_PROCD=1')))
 ck('⑰ 清理日志脚本在且默认 dry-run',ex('nwrt/scripts/clean-logs.sh') and 'DRY-RUN' in _cl and '--apply' in _cl and 'KEEP_PREFIX' in _cl)
 ck('⑰ 主日志 R177 + 现行清单 R177',
-   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R178.md' and 'R1 → R178' in _main and '## R178' in _main
+   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R179.md' and 'R1 → R179' in _main and '## R179' in _main
    and all(k in _cur for k in ('编译前主题包核验','ztjm-preflight','clean-logs')))
 
 ck('⑰ 两脚本逐 gzip member 解包（包能装进固件）','zlib.decompressobj' in _pf and 'zlib.decompressobj' in _fa and 'os.path.normpath' in _fa)
 ck('⑰ preflight 缓存复制不依赖 copystat','shutil.copyfile(sp,dp)' in _pf and 'shutil.copytree(TMP,CACHE)' not in _pf)
-ck('⑰ Lua 判据只拦 5.4 主题头（不误判菜单入口）','混入 5.4 Lua 主题头模板' in _pf and "luci/controller" in _pf)
+ck('⑰ Lua 判据只拦 5.4 主题头（单包集合 S）','混入 5.4 Lua 主题头模板' in _pf and "'themes/' in p" in _pf)
 # ⑱ R178 · 安装包能编进固件 / 能装好 / 能正常使用（用户：装不上不就白弄了）
 _pk=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'); _co=rd('nwrt/scripts/ci/verify-runtime-contract.sh')
 _fv2=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh'); _mn=rd('nwrt/files.manifest')
-ck('⑱ role 包全量通用落地（不再 9 项硬编码）',"RD=os.path.join(TMP,'x-ztjm-role')" in _pk and 'role 包按原路径全量落地' in _pk and 'SKIP=' in _pk)
-ck('⑱ preflight role必件/抢主题/sha256/raw全量',all(k in _pf for k in ('ROLE_MUST','会抢主题/入口','.apk.sha256','raw ← ztjm-role','Primary policy')))
+ck('⑱ suite 单包全量通用落地（不再硬编码清单）',"os.walk(SUITE)" in _pk and '单包按原路径全量落地' in _pk and 'SKIP=' in _pk)
+ck('⑱ preflight suite必件/抢主题/sha256/raw全量',all(k in _pf for k in ('SUITE_MUST','会抢主题/入口','sha256','raw ←','Primary policy','SUITEC')))
 ck('⑱ 预置层 13 个真实必件在',all((REPO/'nwrt/files'/x).is_file() for x in
    ['usr/sbin/ztjm-role','usr/sbin/ztjm-update','usr/libexec/rpcd/ztjm','usr/lib/ztjm/ztjm-role.js',
     'www/cgi-bin/ztjm-role','etc/init.d/ztjm-role','etc/uci-defaults/31_ztjm-plugin-policy',
@@ -210,22 +210,46 @@ ck('⑱ 预置层 13 个真实必件在',all((REPO/'nwrt/files'/x).is_file() for
 ck('⑱ manifest 登记 role 全量必件',all(x in _mn for x in ('usr/sbin/ztjm-update','usr/lib/ztjm/policy/plugin-policy-6.18.conf','etc/uci-defaults/31_ztjm-plugin-policy')))
 ck('⑱ fill-vendor 补 13 项必件','③之二 R178' in _fv2 and '$PRE/$qe' in _fv2)
 ck('⑱ 契约 12 项必件/不瞎编/转发层/不抢主题',all(k in _co for k in ('[R178] ✅ 安装包 12 项必件齐',"var NA = '--'",'exec /www/cgi-bin/ztjm-data','uci-defaults 抢主题')))
-ck('⑱ 主题仓发版契约在且含"不需手填版本号"',ex('nwrt/docs/主题仓发版契约-R178.md') and '不需要固件仓（或用户）手动提供版本号' in rd('nwrt/docs/主题仓发版契约-R178.md'))
-ck('⑱ 主日志 R178 章节 + 配置清单 R178 现行口径','## R178 ' in _main and '## R178 ' in _cur or ('## R178' in _main and '十二、安装包能装好' in _cur))
+ck('⑱ 主题仓发版契约在且含"不需手填版本号"',ex('nwrt/docs/主题仓发版契约-R179.md') and '不需要固件仓（或用户）手动提供版本号' in rd('nwrt/docs/主题仓发版契约-R179.md'))
+ck('⑱ 主日志 R178 章节 + 配置清单 R178 现行口径','## R178 ' in _main and '## R178 ' in _cur or ('## R179' in _main and '十二、安装包能装好' in _cur))
 # ⑱之二 R178 · 未签名 apk / 3 个包一起拉（用户："apk 未签名安装需 --allow-untrusted"、"是一并拉取还是拉一个"）
 ck('⑱ 编译期不 apk add（未签名不该拦编固件）',
    '#  · 不在编译期 apk add / opkg install' in _pk and "不 apk add" in _pf
    and "不在编译期 `apk add`" in _cur)
 ck('⑱ 运行期更新器已带 --allow-untrusted',
    'apk add --allow-untrusted $FILES' in rd('nwrt/files/usr/sbin/ztjm-update'))
-ck('⑱ 3 个安装包一并核验/落地（缺一不可）',
-   "WANT=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']" in _pf
-   and 'root_of(k)' in _pk and 'x-ztjm-role' in _pk and 'want=' in _pk)
-ck('⑱ 发版契约含未签名/三包口径',
-   all(k in rd('nwrt/docs/主题仓发版契约-R178.md') for k in ('--allow-untrusted','3 个','未签名')))
+ck('⑱ 单包 ztjm-suite 一并核验/落地（R179 取代三包口径）',
+   "WANT=['ztjm-suite']" in _pf and 'x-ztjm-suite' in _pk and 'ztjm-suite 单包按原路径全量落地' in _pk)
+ck('⑱ 发版契约含未签名/单包口径',
+   all(k in rd('nwrt/docs/主题仓发版契约-R179.md') for k in ('--allow-untrusted','单包','未签名')))
 ck('⑱ 业务页同源补/异常也写版本标识','PRE=os.path.join(WS,\'nwrt\',\'files\')' in _pk and 'write_marks()' in _pk and 'return sz' in _pk)
 ck('⑱ 仓内固化 tag 锚点 ZTJM_TAG 在',ex('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG') and rd('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG').strip().startswith('v'))
 ck('⑱ 最坏网络 CGI 兜底在两处','异常回退：rpcd CGI' in _pk and 'fill "$PRE/www/cgi-bin/ztjm-data"' in _fv2)
+# ⑲ R179 · 单包 ztjm-suite / 6.18 内核·系统版本匹配性（用户：只要拉一个包 + 别刷机后用不了）
+_pk2=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'); _pf2=rd('nwrt/scripts/ci/ztjm-preflight.sh')
+_co2=rd('nwrt/scripts/ci/verify-runtime-contract.sh'); _fv3=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh')
+ck('⑲ 固定资产清单 schema5 优先',"latest-release.json" in _pf2 and 'schema' in _pf2 and 'fetch_json' in _pf2 and 'single_package' in _pf2)
+ck('⑲ 只认 apk 排除 5.4/ipk',"'5.4' in n" in _pf2 and "n.endswith('.apk')" in _pf2 and "n.startswith('ztjm-suite')" in _pk2)
+ck('⑲ 编译期不 apk add / 签名不拦编','不在编译期 apk add' in _pk2 and 'DEPENDS' not in _pk2)
+ck('⑲ 单包全量落地按原路径（跳过 standalone）',"os.walk(SUITE)" in _pk2 and '30_luci-theme-ap-wds-ztjm' in _pk2 and 'SKIP=' in _pk2)
+ck('⑲ 在线新版覆盖根级 css/js 与静态页（不残留旧皮）','在线新版优先' in _pk2 and "TC+p+'.ut'" in _pk2)
+ck('⑲ 版本标识单包口径 + 异常内联兜底',all(k in _pk2 for k in ('ZTJM_PKG_NAME=ztjm-suite','ZTJM_SINGLE_PACKAGE=1','ZTJM_PKG_APK_COUNT=1','内联最小标识兜底')))
+ck('⑲ 内容契约拦 5.4 Lua 主题头/抢主题/常驻',all(k in _pf2 for k in ("'themes/' in p",'抢主题/入口','USE_PROCD=1')))
+ck('⑲ 版本适配矩阵/中文/keep.d 预置层齐',all(ex('nwrt/files/'+x) for x in
+   ['etc/uci-defaults/32_ztjm-version-adapt','etc/ztjm/version-adapt-matrix.conf','lib/upgrade/keep.d/ztjm',
+    'etc/ztjm/i18n/zh-cn.json','usr/share/luci/menu.d/ztjm-zh-cn.json']))
+ck('⑲ 固件运行期能力已勾（uhttpd/iwinfo/jsonfilter/luci-base/luci-compat）',
+   all(k in rd('nwrt/config/common.seed')+rd('nwrt/config/wds-ap.fragment') for k in
+       ('CONFIG_PACKAGE_uhttpd=y','CONFIG_PACKAGE_iwinfo=y','CONFIG_PACKAGE_jsonfilter=y',
+        'CONFIG_PACKAGE_luci-base=y','CONFIG_PACKAGE_luci-compat=y')))
+ck('⑲ 6.18 ucode 模板口径 / 零模板引擎入口',
+   rd('nwrt/vendor/ztjm-theme/resources-6.18/MANIFEST.json').find('"template":"ucode"')>=0
+   and '零模板引擎' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md')
+   and 'www/ztjm/' in _pk2)
+ck('⑲ ZTJM_TAG 锚点升 v1.0.27',rd('nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG').strip()=='v1.0.27')
+ck('⑲ 契约含 R179 单包口径断言','[R179] ✅ 单包 ztjm-suite 口径' in _co2)
+ck('⑲ fill-vendor 补 suite 新增必件','32_ztjm-version-adapt' in _fv3 and 'ztjm-zh-cn.json' in _fv3)
+ck('⑲ 主日志 R179 章节 + 现行清单 R179 + 发版契约 R179','## R179 ' in _main and '十五、只拉一个安装包' in _cur and ex('nwrt/docs/主题仓发版契约-R179.md'))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

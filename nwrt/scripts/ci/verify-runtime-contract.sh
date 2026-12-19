@@ -62,4 +62,14 @@ grep -q "var NA = '--'" "$Z/ztjm.js" || { echo "::error::ztjm.js 无 NA='--' 口
 grep -q 'exec /www/cgi-bin/ztjm-data' "$R/www/www/cgi-bin/ztjm-data" || { echo "::error::转发层没 exec 真 CGI（实时数据全 --）"; exit 1; }
 echo "[R178] ✅ 安装包 12 项必件齐 / 可执行 / 不抢主题 / 取不到显示 -- / 转发层活"
 
+# ── R179 · 单包 ztjm-suite 口径（主题仓 R318 起每内核只出一个大包） ──
+grep -q 'ZTJM_PKG_NAME=ztjm-suite' "$R/etc/ztjm-release" || echo "::warning::缺 ZTJM_PKG_NAME=ztjm-suite（旧标识格式，不影响使用）"
+grep -q 'ZTJM_SINGLE_PACKAGE=1' "$R/etc/ztjm-release" || echo "::warning::缺 ZTJM_SINGLE_PACKAGE=1（旧标识格式，不影响使用）"
+for q in etc/uci-defaults/32_ztjm-version-adapt etc/ztjm/version-adapt-matrix.conf \
+         etc/ztjm/i18n/zh-cn.json usr/share/luci/menu.d/ztjm-zh-cn.json \
+         lib/upgrade/keep.d/ztjm etc/uci-defaults/30_ztjm-rpcd; do
+  [ -s "$R/$q" ] || echo "::warning::ztjm-suite 新增必件 $q 未落地（预置层应已补齐）"
+done
+echo "[R179] ✅ 单包 ztjm-suite 口径 / 版本适配与中文资源在"
+
 echo "[R170] ✅ 主题/界面/实时数据/配置/入口契约 PASS (kernel=6.18 ip=172.10.10.241 entry=/ztjm/$P.htm)"
