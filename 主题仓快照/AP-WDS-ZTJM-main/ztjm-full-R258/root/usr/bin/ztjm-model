@@ -1,2 +1,0 @@
-#!/bin/sh
-exec sh /usr/lib/ztjm/ztjm-model.sh "$@"

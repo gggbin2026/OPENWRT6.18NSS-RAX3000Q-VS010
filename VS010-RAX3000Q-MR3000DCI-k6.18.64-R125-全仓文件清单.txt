@@ -2,7 +2,7 @@
 VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大小）
 设备: 联通 VS010 / 移动 RAX3000Q / 移动 MR3000D-CI ｜ 内核: k6.18.64 ｜ 版本: R125
 ====================================================================================================
-登记文件数 : 428 ｜ 生成时间 : 2026-12-19
+登记文件数 : 369 ｜ 生成时间 : 2026-12-19
 字段       : 字节数  sha256前16位  相对路径
 
 ── 逐文件 ──
@@ -12,10 +12,10 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       1422  28d668a23733d628  README.md
       3879  668de3711130a2a5  README.wds-ap.md
       5195  a62d286726e60e8c  UPSTREAM-SYNC.md
-     17649  c09df03eb0380d92  VS010-6.18-配置清单-R179.md
+     19287  7e766fb13abb0241  VS010-6.18-配置清单-R179.md
     134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
       7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
-     24487  a3984049da40c259  ci-gate.sh
+     27083  b8e741bca3e1bda9  ci-gate.sh
      14958  67556022e1772425  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
      10665  3ea1da9a08828479  nwrt/README.home.md
@@ -115,26 +115,19 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
        187  9fcc5e393e495059  nwrt/config/ztjm.feed.snippet
      11532  b70b83485d37af25  nwrt/docs/6.18NSS稳定性对齐.md
       5912  15425d6f1f81ec61  nwrt/docs/64位U-Boot必读.md
-      2043  9f1cc17b8ad775ac  nwrt/docs/ART与无线校准.md
       6259  6549f0fd71d6aded  nwrt/docs/BDF与无线修复.md
-      3306  746501caf027399e  nwrt/docs/DHCP与SSH防护.md
       8584  01e1125ae12d1baa  nwrt/docs/IPV6口径实证.md
       7503  3d9a422711500ac0  nwrt/docs/LED行为.md
       4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
-      3498  7c741ded4054abfa  nwrt/docs/上游同步.md
       5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
       9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
-    390075  3af71704ca26f63b  nwrt/docs/修复日志-全量合并-R1-R179.md
+    395915  7de3a3758e223714  nwrt/docs/修复日志-全量合并-R1-R179.md
       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
      16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
-      2560  52b5da68c8628f22  nwrt/docs/命名口径.md
      13532  577717d7eff6bf6b  nwrt/docs/固件下载页-示例.html
       4015  5a2c34c95af2883d  nwrt/docs/固件下载页说明.md
      12066  eaf1e80636edd3ca  nwrt/docs/文件地图与迁移核对.md
-      6476  18af2b503b43b983  nwrt/docs/板级真值.md
-       504  0c1c390918d7e485  nwrt/docs/界面预览说明.md
      11475  76284de90ea55a30  nwrt/docs/离线资产与编译防失败.md
-      4129  e584b02a0234fe31  nwrt/docs/精简口径.md
       1769  6be937cb57603a2f  nwrt/feeds.conf.default
       2826  6f8f6f54b2ed516b  nwrt/files.ap/etc/config/network
       2119  c643e2d4be47eda0  nwrt/files.ap/etc/config/wireless
@@ -287,7 +280,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       6669  9949eaeba1830a5c  nwrt/scripts/check-workflow-paths.py
       6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
       1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
-     24487  a3984049da40c259  nwrt/scripts/ci-gate.sh
+     27083  b8e741bca3e1bda9  nwrt/scripts/ci-gate.sh
       6118  0d6c6cabd7d631c0  nwrt/scripts/ci/assemble-config.sh
       2304  010f1550139bbc1b  nwrt/scripts/ci/inject-bdf.sh
       3708  288ab8401dfb9535  nwrt/scripts/ci/inject-dts.sh
@@ -307,7 +300,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       5692  4894cab5a7ee2ea4  nwrt/scripts/ci/ztjm-fill-vendor.sh
      25309  600ab3e9de570a6b  nwrt/scripts/ci/ztjm-preflight.sh
       1565  c7ef3a2255b10160  nwrt/scripts/ci/ztjm-theme-contract.sh
-      7762  cf102caa47cb1ea6  nwrt/scripts/clean-logs.sh
+     12264  dfa6efa023602709  nwrt/scripts/clean-logs.sh
        253  e8cbd73b5f835f5d  nwrt/scripts/clean-runs.sh
       2849  e0a9d2cda071cf2e  nwrt/scripts/cleanup-all.sh
       4982  592aeea7343e4464  nwrt/scripts/compact-repo.sh
@@ -376,63 +369,11 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
        391  c6fd7a436b8159d2  theme-ztjm.fragment
      21675  ecabe221656676f5  verify-rootfs.py
       3109  67bdccc7dfdd255f  主题仓对接约定-R190.md
-     13656  b821358728b8c3c1  主题仓快照/AP-WDS-ZTJM-main/.github/workflows/release.yml
-       717  07b109ddcd71934d  主题仓快照/AP-WDS-ZTJM-main/About-仓库主页填写内容.md
-      1404  62f6d3c298460060  主题仓快照/AP-WDS-ZTJM-main/Makefile
-      3809  8a969b7d6e65a533  主题仓快照/AP-WDS-ZTJM-main/README.md
-       379  3c7664e1419d73cf  主题仓快照/AP-WDS-ZTJM-main/SHA256SUMS-files.txt
-         6  44e161e4495cac2c  主题仓快照/AP-WDS-ZTJM-main/VERSION
-      1534  b31acbef943b8f3d  主题仓快照/AP-WDS-ZTJM-main/docs/编译与发布说明.md
-       714  59c5522aed4530eb  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/Makefile
-       343  5ccc0fb8d31743b6  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
-       457  53f386080c233ef1  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua
-      8598  223c39f507461465  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
-      4517  84054f25a381d07d  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
-      6132  e33654aa98ae966a  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm
-      8574  b8e3369c79248295  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm
-      4493  db4e9db5a0c2a89d  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
-      9230  51ab1b7193821697  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
-     13966  cb3737ccfe6736fb  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
-      6108  169269f0a1f634ec  主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm
-      1248  d52e7117431422ae  主题仓快照/AP-WDS-ZTJM-main/package/ztjm-rpcd/Makefile
-        97  37ea9a3890642560  主题仓快照/AP-WDS-ZTJM-main/package/ztjm-rpcd/files/etc/uci-defaults/30_ztjm-rpcd
-      8893  fa8b9e5087b7a9a8  主题仓快照/AP-WDS-ZTJM-main/package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
-         4  a520f016494c9248  主题仓快照/AP-WDS-ZTJM-main/resources-5.4/KERNEL
-      8574  b8e3369c79248295  主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/admin.htm
-      4493  db4e9db5a0c2a89d  主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/ap.htm
-      9230  51ab1b7193821697  主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/css/cascade.css
-     13966  cb3737ccfe6736fb  主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/js/ztjm.js
-      6108  169269f0a1f634ec  主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/wds.htm
-         5  c1f997a45974a567  主题仓快照/AP-WDS-ZTJM-main/resources-6.18/KERNEL
-      8574  b8e3369c79248295  主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/admin.htm
-      4493  db4e9db5a0c2a89d  主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/ap.htm
-      9230  51ab1b7193821697  主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/css/cascade.css
-     13966  cb3737ccfe6736fb  主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/js/ztjm.js
-      6108  169269f0a1f634ec  主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/wds.htm
-       818  07114779c325eaa8  主题仓快照/AP-WDS-ZTJM-main/scripts/build-packages.sh
-       999  a4e5b8624263c2d7  主题仓快照/AP-WDS-ZTJM-main/scripts/local-check.sh
-      8893  fa8b9e5087b7a9a8  主题仓快照/AP-WDS-ZTJM-main/scripts/ztjm-data.sh
-      2433  57921886b9a953cc  主题仓快照/AP-WDS-ZTJM-main/wds.htm
-      7977  fce2cf605e910b82  主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258.tar.gz
-       153  7abc6bebbec344bd  主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258/root/etc/init.d/ztjm-ui
-        51  8f0375bdce3e190f  主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258/root/usr/bin/ztjm-model
-      6313  d906ed0096f39df0  主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258/root/usr/lib/ztjm/ztjm-model.sh
-     12943  cfa3f0a2f6ac54a5  主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258/root/www/cgi-bin/ztjm-data
-       534  1a0a733a4b819e6e  主题仓快照/AP-WDS-ZTJM-main/一键修复.sh
-       276  2c8acc5c0c7d5d71  主题仓快照/AP-WDS-ZTJM-main/修复中文jobID.patch
-       580  641af73989dcd198  主题仓快照/AP-WDS-ZTJM-main/修改日志.md
-      3081  5785fd11dae99510  主题仓快照/AP-WDS-ZTJM-main/日志核验-R263.md
-       672  2d4b2163c4dfe3d6  主题仓快照/AP-WDS-ZTJM-main/更新说明-R261.md
-      1269  106c297d283c499d  主题仓快照/AP-WDS-ZTJM-main/编译说明-为什么这里编不出ipk-apk.md
-      2524  b7b39f17365c2ab0  主题仓快照/AP-WDS-ZTJM-main/说明-R264.md
-       665  466ff5e8fbb877b9  主题仓快照/AP-WDS-ZTJM-main/说明.md
-      1984  3f9ee76e1a102647  主题仓快照/AP-WDS-ZTJM-main/配置清单.md
       2088  164ed0d640b67911  切勿删除-保留清单.md
     620532  98a72383f5b95ca9  最新UBOOT-RAX3000Q-VS010X64/3000D-CI/ipq5018_cmcc_mr3000d_ci.mbn
     618644  0bf0125bcf1f90e0  最新UBOOT-RAX3000Q-VS010X64/RAX3000Q/ipq5018_cmcc_rax3000q.mbn
     620348  f916f8655a6191a4  最新UBOOT-RAX3000Q-VS010X64/VS010/ipq5018_cucc_vs010.mbn
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
-       686  3867e0e29a241e82  补丁文件清单.txt
 
-原始总大小: 97,638,676 B / 95350.3 KiB / 93.12 MiB
+原始总大小: 97,400,855 B / 95118.0 KiB / 92.89 MiB

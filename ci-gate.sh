@@ -250,6 +250,37 @@ ck('⑲ ZTJM_TAG 锚点升 v1.0.27',rd('nwrt/vendor/ztjm-theme/resources-6.18/ZT
 ck('⑲ 契约含 R179 单包口径断言','[R179] ✅ 单包 ztjm-suite 口径' in _co2)
 ck('⑲ fill-vendor 补 suite 新增必件','32_ztjm-version-adapt' in _fv3 and 'ztjm-zh-cn.json' in _fv3)
 ck('⑲ 主日志 R179 章节 + 现行清单 R179 + 发版契约 R179','## R179 ' in _main and '十五、只拉一个安装包' in _cur and ex('nwrt/docs/主题仓发版契约-R179.md'))
+# ⑳ R180 · 仓库精简防回归（用户：文件太多、核验修复慢；删无用但资产与长稳口径不变）
+_stale=rd('nwrt/scripts/clean-logs.sh')
+_allfiles=set(p.relative_to(REPO).as_posix() for p in REPO.rglob('*') if p.is_file() and '.git' not in p.parts)
+ck('⑳ 旧版主题仓源码快照已清空',not any(x.startswith('主题仓快照/') for x in _allfiles))
+ck('⑳ 包内产物补丁文件清单.txt 已删','补丁文件清单.txt' not in _allfiles)
+ck('⑳ 7 份零引用历史专题已删',not any(x in _allfiles for x in
+   ['nwrt/docs/ART与无线校准.md','nwrt/docs/DHCP与SSH防护.md','nwrt/docs/上游同步.md',
+    'nwrt/docs/命名口径.md','nwrt/docs/板级真值.md','nwrt/docs/界面预览说明.md','nwrt/docs/精简口径.md']))
+ck('⑳ 防再堆：clean-logs 含 STALE_EXACT 且已去快照白名单',
+   'STALE_EXACT' in _stale and "'主题仓快照/'" not in _stale and '全仓扫 STALE_EXACT' in _stale)
+# 硬保留：编译/刷机/救砖/长稳资产一个不能少
+_keep=['最新UBOOT-RAX3000Q-VS010X64/VS010/ipq5018_cucc_vs010.mbn',
+ '最新UBOOT-RAX3000Q-VS010X64/RAX3000Q/ipq5018_cmcc_rax3000q.mbn',
+ '最新UBOOT-RAX3000Q-VS010X64/3000D-CI/ipq5018_cmcc_mr3000d_ci.mbn',
+ 'nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst',
+ 'nwrt/board/cucc_vs010/bdf/board-cucc_vs010.ipq5018',
+ 'nwrt/board/cmcc_rax3000q/bdf/board-cmcc_rax3000q.qcn6122',
+ 'nwrt/board/cmcc_mr3000d-ci/bdf/board-cmcc_mr3000d-ci.ipq5018',
+ 'nwrt/config/gen-config.sh','nwrt/config/wds-ap.fragment','nwrt/config/common.seed',
+ 'nwrt/files.manifest','nwrt/files/www/index.html','nwrt/files/etc/init.d/nwrt-longrun',
+ 'nwrt/files/etc/init.d/nwrt-entry-guard','nwrt/files/etc/init.d/luci-fix',
+ 'nwrt/files/www/cgi-bin/ztjm-data','nwrt/files/www/www/cgi-bin/ztjm-data',
+ 'nwrt/files/usr/sbin/ztjm-role','nwrt/files/usr/sbin/ztjm-update',
+ 'nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/inject-rootfs.sh',
+ 'nwrt/scripts/ci/ztjm-preflight.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh',
+ 'nwrt/scripts/check-principles.py','nwrt/scripts/consolidate-logs.py',
+ '.github/workflows/build.yml','6.18系统备份文件']
+ck('⑳ 硬保留资产逐项在（UBOOT/BDF/离线包/config/files/ci/备份）',
+   all(x in _allfiles or (REPO/x).exists() for x in _keep),str([x for x in _keep if x not in _allfiles and not (REPO/x).exists()][:3]))
+ck('⑳ 文件数已收敛到精简口径（<=380）',len(_allfiles)<=380,str(len(_allfiles)))
+ck('⑳ 主日志 R180 章节 + 配置清单 R180 精简口径','## R180' in _main and '十七、仓库精简口径（R180' in _cur)
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

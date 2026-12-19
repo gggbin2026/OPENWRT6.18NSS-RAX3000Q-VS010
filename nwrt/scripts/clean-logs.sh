@@ -1,5 +1,5 @@
 #!/bin/sh
-# VS010-6.18 R177 · 一键清理仓库多余日志文件（幂等 / 只报不删是默认）
+# VS010-6.18 R180 · 一键清理仓库多余日志/精简残留文件（幂等 / 只报不删是默认）
 # ------------------------------------------------------------------
 # 用法（在固件仓根目录执行）：
 #   sh nwrt/scripts/clean-logs.sh                # dry-run：只列待清理，一个文件都不动
@@ -29,12 +29,15 @@ D=R/'nwrt/docs'
 CUR='VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt'
 MAIN_PAT=re.compile(r'^修复日志-全量合并-R1-R(\d+)\.md$')
 # 碎片模式（与 check-principles.py / consolidate-logs.py 的 JUNK 口径一致并补齐）
+# R180 · 仓库精简残留（旧版主题仓源码快照 / 包内产物误传 / 零引用历史专题）
+# 这些在 R180 已全部删除；再出现即视为"又堆回来了"，--apply 会按白名单安全清掉。
+STALE_EXACT=set(['主题仓快照/AP-WDS-ZTJM-main/About-仓库主页填写内容.md', '主题仓快照/AP-WDS-ZTJM-main/Makefile', '主题仓快照/AP-WDS-ZTJM-main/README.md', '主题仓快照/AP-WDS-ZTJM-main/SHA256SUMS-files.txt', '主题仓快照/AP-WDS-ZTJM-main/VERSION', '主题仓快照/AP-WDS-ZTJM-main/wds.htm', '主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258.tar.gz', '主题仓快照/AP-WDS-ZTJM-main/一键修复.sh', '主题仓快照/AP-WDS-ZTJM-main/修复中文jobID.patch', '主题仓快照/AP-WDS-ZTJM-main/修改日志.md', '主题仓快照/AP-WDS-ZTJM-main/日志核验-R263.md', '主题仓快照/AP-WDS-ZTJM-main/更新说明-R261.md', '主题仓快照/AP-WDS-ZTJM-main/编译说明-为什么这里编不出ipk-apk.md', '主题仓快照/AP-WDS-ZTJM-main/说明-R264.md', '主题仓快照/AP-WDS-ZTJM-main/说明.md', '主题仓快照/AP-WDS-ZTJM-main/配置清单.md', '主题仓快照/AP-WDS-ZTJM-main/docs/编译与发布说明.md', '主题仓快照/AP-WDS-ZTJM-main/resources-5.4/KERNEL', '主题仓快照/AP-WDS-ZTJM-main/resources-6.18/KERNEL', '主题仓快照/AP-WDS-ZTJM-main/scripts/build-packages.sh', '主题仓快照/AP-WDS-ZTJM-main/scripts/local-check.sh', '主题仓快照/AP-WDS-ZTJM-main/scripts/ztjm-data.sh', '主题仓快照/AP-WDS-ZTJM-main/.github/workflows/release.yml', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/Makefile', '主题仓快照/AP-WDS-ZTJM-main/package/ztjm-rpcd/Makefile', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css', '主题仓快照/AP-WDS-ZTJM-main/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js', '主题仓快照/AP-WDS-ZTJM-main/package/ztjm-rpcd/files/etc/uci-defaults/30_ztjm-rpcd', '主题仓快照/AP-WDS-ZTJM-main/package/ztjm-rpcd/files/usr/bin/ztjm-data.sh', '主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/admin.htm', '主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/ap.htm', '主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/wds.htm', '主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/css/cascade.css', '主题仓快照/AP-WDS-ZTJM-main/resources-5.4/resources/luci-static/ztjm/js/ztjm.js', '主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/admin.htm', '主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/ap.htm', '主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/wds.htm', '主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/css/cascade.css', '主题仓快照/AP-WDS-ZTJM-main/resources-6.18/resources/luci-static/ztjm/js/ztjm.js', '主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258/root/etc/init.d/ztjm-ui', '主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258/root/usr/bin/ztjm-model', '主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258/root/usr/lib/ztjm/ztjm-model.sh', '主题仓快照/AP-WDS-ZTJM-main/ztjm-full-R258/root/www/cgi-bin/ztjm-data', '补丁文件清单.txt', 'nwrt/docs/ART与无线校准.md', 'nwrt/docs/DHCP与SSH防护.md', 'nwrt/docs/上游同步.md', 'nwrt/docs/命名口径.md', 'nwrt/docs/板级真值.md', 'nwrt/docs/界面预览说明.md', 'nwrt/docs/精简口径.md'])
 JUNK=re.compile(r'^(VS010-6\.18-R\d+.*(说明|报告|核验|简报|复盘)|核验日志-R\d+|清单-R\d+|'
                 r'逐行检查报告-R\d+|包大小标识-核验.*|配置与保留5-核验清单.*|'
                 r'本次改了什么-.*|本次删了什么-.*|.*上传逐字核验报告.*|.*主题集成修复说明.*)\.(md|txt)$')
 # 🔴 硬白名单：命中即绝不删（防误伤编译/救砖资产）
 KEEP_PREFIX=('nwrt/board/','最新UBOOT-','nwrt/vendor/','nwrt/files','nwrt/patches/',
-             '6.18系统备份文件/','.github/','主题仓快照/','nwrt/config/','nwrt/tests/',
+             '6.18系统备份文件/','.github/','nwrt/config/','nwrt/tests/',
              'nwrt/scripts/','nwrt/baselines/')
 KEEP_EXACT={'CHECKSUMS.sha256',CUR,'切勿删除-保留清单.md','VS010-6.18-配置清单-R179.md',
             'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
@@ -60,6 +63,10 @@ for d in (R,D):
         rel=p.relative_to(R).as_posix()
         if rel==main.relative_to(R).as_posix() or protected(rel): continue
         if MAIN_PAT.match(p.name) or JUNK.match(p.name): frags.append(p)
+# R180：全仓扫 STALE_EXACT（含子目录里的旧主题仓快照）
+for rel in sorted(STALE_EXACT):
+    q=R/rel
+    if q.is_file(): frags.append(q)
 # 去重
 frags=sorted(set(frags),key=lambda p:p.relative_to(R).as_posix())
 print('[清理日志] 模式：'+('APPLY（真清理）' if APPLY else 'DRY-RUN（只报不删）'))

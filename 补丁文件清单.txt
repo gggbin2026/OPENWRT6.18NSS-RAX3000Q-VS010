@@ -1,36 +1,15 @@
-VS010-6.18 R179 累积补丁文件清单（逐文件字节数 + SHA256）
+VS010-6.18 R180 仓库精简补丁文件清单（逐文件字节数 + SHA256）
 生成时间: 2026-12-19
-累积范围: R178/线上 ccde716 基线 → R179（只传这一个）
-新增 8 / 修改 18 / 旧名删除 3
-
-── 新增 ──
-  +     17649  c09df03eb0380d92d0177b5044150968cd09c7306875812f4f174bde36428187  VS010-6.18-配置清单-R179.md
-  +      9958  78b47993dfb4495215cb9dbe5874ebdbfb273c7be7c382a62a8b285a3bfc84f3  nwrt/docs/主题仓发版契约-R179.md
-  +    390075  3af71704ca26f63bb995cf81bc97f5e1b0f7b5587555af477478e2ef4ee69edb  nwrt/docs/修复日志-全量合并-R1-R179.md
-  +      5517  09515d7905f304523ccedf2c6b1e06efa0bc02d510df87c40d7673d10c4739f9  nwrt/files/etc/uci-defaults/32_ztjm-version-adapt
-  +      1107  c1ecc9fe1337739bf611462ce3c3762c537a825c785d9269516a56ace16c8452  nwrt/files/etc/ztjm/i18n/zh-cn.json
-  +      3711  1f72ed48841b4408d97e1ca346f793775044ab075bbc9efd33d53cc71e83f743  nwrt/files/etc/ztjm/version-adapt-matrix.conf
-  +       659  27b054db33e488617fc97bbfd72ec1a3284fb3cc1374db1fc1605a1bc0766ca7  nwrt/files/lib/upgrade/keep.d/ztjm
-  +       405  33477bf5b4bd9d275919d57b581178849411b5313b9248b24ebef995628dc55f  nwrt/files/usr/share/luci/menu.d/ztjm-zh-cn.json
+范围: R179/线上 17e6f8f 基线 → R180（删 59 个无用文件，只传这一个）
+新增 0 / 修改 7 / 删除 59
 
 ── 修改 ──
-  ~     47961  3bdd5b305192ef344925baa839d78cfccc3c173d11b0e9e048da43e00f7200f0  CHECKSUMS.sha256
-  ~      3879  668de3711130a2a51bb778623a8ea4abfada0b332943ac46ca5a5ca673490468  README.wds-ap.md
-  ~     32998  c75d38189728c121e3dcefb13c88eb518aec00a28c979f9957d4a073a1512bae  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-  ~    134578  465ac3b2229b6f4594bb07f833d66624afd1f101a301c4f4365ae2c8bb965839  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
-  ~     24487  a3984049da40c259e79f8c945d267b89a5873ad3fa3152164a1a1313ef93463c  ci-gate.sh
-  ~      5304  0dd9529e51141519798f4befb75c3d5e72b7b5f49553bd6f83ba447f55f51b10  nwrt/docs/主题与UBNT界面.md
-  ~      4015  5a2c34c95af2883de03fc76fb271ce8f7c5aef6bcc22a16e41c574f4aa774720  nwrt/docs/固件下载页说明.md
-  ~      3575  eff173a7e06aa032e58b3099c44e5a8edd68ad344580d2fe058b1e6d2fcd0073  nwrt/files.manifest
-  ~     29328  1b1b12522078e2f25b268936941a2a335f948cf359a671fe06cda32375fd98a4  nwrt/files/www/cgi-bin/ztjm-data
-  ~     32389  56a0c83305a00044697f0a166d560c70487577d702f25839d68b1dda65ed0aa3  nwrt/scripts/check-principles.py
-  ~     24487  a3984049da40c259e79f8c945d267b89a5873ad3fa3152164a1a1313ef93463c  nwrt/scripts/ci-gate.sh
-  ~      6540  5380c00b6c5c933e0c1eb6bf1a01d8e4a870dacf56d03e1a07767df9f254745b  nwrt/scripts/ci/verify-runtime-contract.sh
-  ~     15375  f563065e671836f6947221d36e8ede331816a55a0af7ed55f81ac96cda2e4880  nwrt/scripts/ci/ztjm-fetch-apk.sh
-  ~      5692  4894cab5a7ee2ea4adadd8ea7121d2812b70fedddbf260f346bd1b7ff9b8696d  nwrt/scripts/ci/ztjm-fill-vendor.sh
-  ~     25309  600ab3e9de570a6b49bf0412b24332dad846369dff5e1dce0d2c4b49b32512d5  nwrt/scripts/ci/ztjm-preflight.sh
-  ~      7762  cf102caa47cb1ea6ecc7d55e31fa1b15a4a446a53619a435009003cce5bf4e37  nwrt/scripts/clean-logs.sh
-  ~     40936  838214cc7176297a703fcff4ba7621d65e6d1ad02448d7098254dc429a0d3720  nwrt/scripts/make-download-page.py
-  ~         8  ea233f8d09957359fc12dcc94e758d0121cdbc2a3a93749d19a77640a3941bf3  nwrt/vendor/ztjm-theme/resources-6.18/ZTJM_TAG
+  ~     40126  dfc94e3624e0397f36f3e77dd2d6297e89f9831d5a240cca269bbc7c187e17cb  CHECKSUMS.sha256
+  ~     19287  7e766fb13abb0241082c067438b0bd01c68e538b06229ecaaa5b0f3beca6001f  VS010-6.18-配置清单-R179.md
+  ~     27287  7fa7bd503a83970dcf9fec9918968fdc945dd0500ef8923699d35958e20b5131  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+  ~     27083  b8e741bca3e1bda99f97b6a1b2270db0c4bf2294b5897bef137a264a1bccd360  ci-gate.sh
+  ~    395915  7de3a3758e223714dfd87299e62690c09b832515e203509a1b59af64d6dde7a3  nwrt/docs/修复日志-全量合并-R1-R179.md
+  ~     27083  b8e741bca3e1bda99f97b6a1b2270db0c4bf2294b5897bef137a264a1bccd360  nwrt/scripts/ci-gate.sh
+  ~     12264  dfa6efa023602709fb4ca96cce7866d6bf138c86ee1f5711ac76f23afba9fc82  nwrt/scripts/clean-logs.sh
 
-总计 26 文件 / 873704 字节
+总计 7 个变更文件 / 549045 字节

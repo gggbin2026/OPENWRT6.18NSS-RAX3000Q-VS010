@@ -1,3 +1,0 @@
-#!/bin/sh /etc/rc.common
-START=99
-start(){ [ -x /www/cgi-bin/ztjm-data ] && chmod +x /www/cgi-bin/ztjm-data; chmod +x /usr/bin/ztjm-model 2>/dev/null; }
