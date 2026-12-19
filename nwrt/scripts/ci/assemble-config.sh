@@ -74,13 +74,19 @@ esac
 # ---- 调真正的组装脚本（位置参数签名）----
 #   gen-config.sh 内部会 cd "$W/openwrt" 并 make defconfig
 #   W 传 WORKSPACE（其下应有 openwrt/ 与 config/）
+# R181 修复：旧写法 `if ! bash ...; then RC=$?` 里 $? 被 `!` 改写成 0，
+# 于是 gen-config 真失败时打印"返回 0"、strict=0 静默继续，拿着坏 .config 白编 1 小时。
 RC=0
-if ! bash "$GEN" "$WORKSPACE" "$DEVICE" "$PROFILE" "$BASELINE" "$NSS"; then
-  RC=$?
-  if [ "$STRICT" = "1" ]; then
-    die "gen-config.sh 失败（rc=$RC）"
-  fi
-  echo "::warning::[assemble] gen-config.sh 返回 $RC，继续（strict=0）"
+if bash "$GEN" "$WORKSPACE" "$DEVICE" "$PROFILE" "$BASELINE" "$NSS" 2>&1 | tee /tmp/nwrt-gen-config.log; then
+  RC=0
+else
+  RC=${PIPESTATUS[0]:-$?}
+  echo "::error::[assemble] gen-config.sh 失败（真实 rc=$RC）——不拿不完整 .config 继续编译"
+  echo "::group::[assemble] gen-config 失败摘要"
+  grep -nE '::error::|make.*\*\*\*|Error [0-9]+|error:|No rule to make|not found|defconfig 丢了|不要编一个假|必须 12.2|精简未落地|当前机型|另一机型' /tmp/nwrt-gen-config.log | tail -60 || true
+  tail -40 /tmp/nwrt-gen-config.log || true
+  echo "::endgroup::"
+  exit 1
 fi
 
 # ---- 叠加本仓第 4 片段 wds-ap.fragment（后写覆盖，last-fragment-wins）----
@@ -107,6 +113,16 @@ if [ -f "$FRAG" ] && [ -f "$OPENWRT_DIR/.config" ]; then
 else
   echo "[assemble] ::warning::未叠加 wds-ap.fragment（缺文件或缺 .config）"
 fi
+
+# ---- R181 · .config 最小契约（防"gen-config 过了但 .config 空的"白编） ----
+CFG="$OPENWRT_DIR/.config"
+[ -s "$CFG" ] || die "R181 .config 为空/不存在（gen-config 或二次 defconfig 没产出）"
+grep -qxF 'CONFIG_TARGET_qualcommax_ipq50xx=y' "$CFG" || die "R181 .config 缺 qualcommax/ipq50xx 目标"
+ND=$(grep -cE '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_.*=y$' "$CFG" || true)
+[ "$ND" = "1" ] || die "R181 .config 机型数应为 1，实为 $ND（多机型会撑爆 256MB rootfs）"
+grep -qxF 'CONFIG_NSS_FIRMWARE_VERSION_12_2=y' "$CFG" || die "R181 .config 缺 NSS 12.2"
+grep -qxF 'CONFIG_NSS_MEM_PROFILE_LOW=y' "$CFG" || die "R181 .config 缺 NSS LOW"
+log "R181 .config 契约 PASS：目标 OK / 单机型 / NSS 12.2 + LOW"
 
 # ---- image 口径记录 ----
 #   factory(UBOOT) 与 sysupgrade 均由同一 .config 编译；产物由 "定位产物" 步按名挑选。

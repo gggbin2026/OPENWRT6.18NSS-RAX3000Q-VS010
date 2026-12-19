@@ -233,8 +233,18 @@ jobs:
 
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
-          make download -j8 2>&1 | tail -80 || echo "::warning::make download 有告警继续"
+          # ★ R181 参考 5.4 r29.65ak：仓内 86MB 离线包先装配进 dl/，清掉残留 .dl 锁，
+          #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+          if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
+            echo "[dl] make download 完成"
+          else
+            echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
+            grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
+          fi
 
       - name: Assemble .config
         if: steps.gate.outputs.go == 'true'
@@ -247,16 +257,46 @@ jobs:
             exit 1
           fi
           bash "$ASSEM" \
-            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tail -80
+            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
           echo "--- .config 关键核验 ---"
           grep -E '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_' .config | head || true
           grep -n 'luci-theme' .config | head -10 || true
 
       - name: 编译
         if: steps.gate.outputs.go == 'true'
+        id: compile
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
+          # ★ R181 参考 5.4 r29.21/r29.6/r29.35：首轮不带 V=s（日志不再撑爆页面），
+          #   全量 tee 到 /tmp；失败自动 -j1 降级重试；再失败才 V=s 并打错误摘要；
+          #   失败日志上传 artifact（GitHub 页面会把大 step 输出截断）。
           make defconfig 2>&1 | tail -30
-          make -j$(nproc) V=s 2>&1 | tail -400
+          set -o pipefail
+          LOG=/tmp/vs010-6.18-build.log
+          : > "$LOG"
+          if make -j$(nproc) 2>&1 | tee "$LOG"; then
+            echo "[compile] 首轮 -j$(nproc) 成功"
+          else
+            echo "[compile] 首轮失败：再装配一次仓内离线包并 -j1 降级重试"
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+            if make -j1 2>&1 | tee -a "$LOG"; then
+              echo "[compile] -j1 重试成功"
+            elif make -j1 V=s 2>&1 | tee -a "$LOG"; then
+              echo "[compile] -j1 V=s 重试成功"
+            else
+              echo "::group::[compile 失败摘要] 错误行（最后 100 条）"
+              grep -nE 'make(\[[0-9]+\])?: \*\*\*|Error [0-9]+|error:|fatal error|No rule to make|not found|undefined reference|Package .* is missing|missing separator|No space left on device|Killed|Cannot allocate memory|Collected errors|check_data_file_clashes|Cannot install package|Download failed|unable to execute' "$LOG" | tail -100 || true
+              echo "::endgroup::"
+              echo "::group::[compile 失败摘要] 完整日志最后 120 行"
+              tail -n 120 "$LOG"
+              echo "::endgroup::"
+              grep -E 'make(\[[0-9]+\])?: \*\*\*|error:|Error [0-9]+' "$LOG" | tail -8 | while IFS= read -r l; do echo "::error::$l"; done || true
+              echo "::error::编译失败，上面两段 + Annotations 错误行 + compile-log artifact 就是定位依据"
+              exit 1
+            fi
+          fi
+          echo "status=success" >> $GITHUB_OUTPUT
 
       - name: 定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）
         if: steps.gate.outputs.go == 'true'
@@ -310,6 +350,21 @@ jobs:
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload compile log on failure（R181 · 页面截断也能定位）
+        if: failure() && steps.gate.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log-${{ matrix.device }}-${{ matrix.profile }}-${{ github.run_id }}
+          path: |
+            /tmp/vs010-6.18-build.log
+            /tmp/nwrt-download.log
+            /tmp/nwrt-assemble.log
+            /tmp/nwrt-gen-config.log
+            /tmp/nwrt-defconfig.log
+            /tmp/nwrt-defconfig2.log
+          retention-days: 14
+          if-no-files-found: ignore
 
   summary:
     name: 6 套 / 12 份汇总

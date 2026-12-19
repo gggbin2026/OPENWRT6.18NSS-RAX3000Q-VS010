@@ -1,15 +1,17 @@
-VS010-6.18 R180 仓库精简补丁文件清单（逐文件字节数 + SHA256）
+VS010-6.18 R181 累积补丁文件清单（逐文件字节数 + SHA256）
 生成时间: 2026-12-19
-范围: R179/线上 17e6f8f 基线 → R180（删 59 个无用文件，只传这一个）
-新增 0 / 修改 7 / 删除 59
+范围: R180/线上 6785da49f9 基线 → R181（只传这一个）
+新增 0 / 修改 9 / 删除 0
 
 ── 修改 ──
-  ~     40126  dfc94e3624e0397f36f3e77dd2d6297e89f9831d5a240cca269bbc7c187e17cb  CHECKSUMS.sha256
-  ~     19287  7e766fb13abb0241082c067438b0bd01c68e538b06229ecaaa5b0f3beca6001f  VS010-6.18-配置清单-R179.md
-  ~     27287  7fa7bd503a83970dcf9fec9918968fdc945dd0500ef8923699d35958e20b5131  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-  ~     27083  b8e741bca3e1bda99f97b6a1b2270db0c4bf2294b5897bef137a264a1bccd360  ci-gate.sh
-  ~    395915  7de3a3758e223714dfd87299e62690c09b832515e203509a1b59af64d6dde7a3  nwrt/docs/修复日志-全量合并-R1-R179.md
-  ~     27083  b8e741bca3e1bda99f97b6a1b2270db0c4bf2294b5897bef137a264a1bccd360  nwrt/scripts/ci-gate.sh
-  ~     12264  dfa6efa023602709fb4ca96cce7866d6bf138c86ee1f5711ac76f23afba9fc82  nwrt/scripts/clean-logs.sh
+  ~     18222  42817bf06772737152c64a62e07e1fc6c5c77db933f3a9b45321d36c3857365d  .github/workflows/build.yml
+  ~     40126  e5dd69f0a09d958918549c5fb8ca478f2271ad3f9b769269424d8bad6be2caed  CHECKSUMS.sha256
+  ~     20842  774191caf87b25a03afc28541c78cb5f326e1ed77e14d6ff63bd771c6479d5d7  VS010-6.18-配置清单-R179.md
+  ~     27287  366e0b915cc996cfce90fa12bb7f0c41f6c03630d1f291842aeefeaceb25b0cc  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+  ~     29250  da4e64c3aa2e611e228b7397026b7cf717f46279fac8e9fac713b3c9ce80a11a  ci-gate.sh
+  ~     18222  42817bf06772737152c64a62e07e1fc6c5c77db933f3a9b45321d36c3857365d  nwrt/.github/workflows/build.yml
+  ~    403736  0d90b274ae9343f1153e159a7bdb5bdcef32dc7f6d032ce1b0229f71576b97b1  nwrt/docs/修复日志-全量合并-R1-R179.md
+  ~     29250  da4e64c3aa2e611e228b7397026b7cf717f46279fac8e9fac713b3c9ce80a11a  nwrt/scripts/ci-gate.sh
+  ~      7429  df0a36680e94c8eb3e5565ecde4212131b99f1c98621a2c7922bab742d5c483c  nwrt/scripts/ci/assemble-config.sh
 
-总计 7 个变更文件 / 549045 字节
+总计 9 个变更文件 / 594364 字节

@@ -159,7 +159,7 @@ ck('⑮ Assemble 不再传 --image','--image "${{ matrix.image }}"' not in y)
 ck('⑮ 定位产物一次收两类',bool(_art) and all(k in str(_art[0].get('run','')) for k in ("*-factory.bin","*-sysupgrade.bin","head -5")))
 ck('⑮ 无原生 sysupgrade 时复制兜底（照 5.4 如实写明）',bool(_art) and '内容逐字节相同' in str(_art[0].get('run','')))
 ck('⑮ 上传名不含 image',bool(_up) and 'matrix.image' not in str(_up[0].get('with',{})) and 'VS010-6.18-R175-' in str(_up[0].get('with',{})))
-ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j') for x in _bs)==1)
+ck('⑮ 编译 step 仍只一次主 make（R181 失败降级重试不算拆分）',(lambda c: 1<=c<=3)(sum(str(x.get('run','')).count('make -j') for x in _bs)))
 ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
 # ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
 _logs=sorted((REPO/'nwrt/docs').glob('修复日志-全量合并-*.md'))
@@ -281,6 +281,29 @@ ck('⑳ 硬保留资产逐项在（UBOOT/BDF/离线包/config/files/ci/备份）
    all(x in _allfiles or (REPO/x).exists() for x in _keep),str([x for x in _keep if x not in _allfiles and not (REPO/x).exists()][:3]))
 ck('⑳ 文件数已收敛到精简口径（<=380）',len(_allfiles)<=380,str(len(_allfiles)))
 ck('⑳ 主日志 R180 章节 + 配置清单 R180 精简口径','## R180' in _main and '十七、仓库精简口径（R180' in _cur)
+# ㉑ R181 · #37 编译失败修复防回归（gen-config 失败被吞 / dl 缺包 / 错误被截断）
+_as=rd('nwrt/scripts/ci/assemble-config.sh'); _dl=[x for x in _bs if x.get('name')=='Download sources']
+_comp=[x for x in _bs if x.get('name')=='编译']; _artl=[x for x in _bs if 'compile log on failure' in str(x.get('name'))]
+ck('㉑ assemble 修 RC 吞噬 bug（PIPESTATUS 真实 rc）',
+   'if bash "$GEN"' in _as and 'PIPESTATUS[0]' in _as and 'if ! bash "$GEN"' not in _as)
+ck('㉑ gen-config 失败即停编 + 失败摘要',
+   'gen-config.sh 失败（真实 rc' in _as and 'gen-config 失败摘要' in _as and 'exit 1' in _as
+   and 'strict=0）' not in _as)
+ck('㉑ .config 最小契约（目标/单机型/NSS 12.2+LOW）',
+   all(k in _as for k in ('R181 .config 契约 PASS','CONFIG_TARGET_qualcommax_ipq50xx=y','CONFIG_NSS_FIRMWARE_VERSION_12_2=y','CONFIG_NSS_MEM_PROFILE_LOW=y','机型数应为 1')))
+ck('㉑ Download sources 调 stage-vendor-dl + 留全日志',
+   bool(_dl) and all(k in str(_dl[0].get('run','')) for k in ('stage-vendor-dl.sh','tee /tmp/nwrt-download.log','错误行如下')))
+ck('㉑ 编译 step 5.4 式（首轮无 V=s / tee 全日志 / -j1 降级 / 错误摘要）',
+   bool(_comp) and all(k in str(_comp[0].get('run','')) for k in
+   ('if make -j$(nproc) 2>&1 | tee "$LOG"','make -j1 2>&1 | tee -a "$LOG"','make -j1 V=s',
+    'compile 失败摘要','tail -n 120','::error::编译失败')))
+ck('㉑ 失败日志 artifact 在（页面截断也能定位）',
+   bool(_artl) and all(k in str(_artl[0]) for k in ('failure()','vs010-6.18-build.log','nwrt-download.log','nwrt-gen-config.log','retention-days')))
+ck('㉑ Assemble step 留完整日志（不再 tail 丢错误）','tee /tmp/nwrt-assemble.log | tail -120' in y)
+ck('㉑ 主日志 R181 章节 + 配置清单十八节','## R181' in _main and '十八、' in _cur)
+ck('㉑ 保留5/6套12份/主题链/两份 workflow 一致未被改动',
+   '编译时只留5条编译条目' in y and 'keep-five' in y and 'ztjm-preflight.sh' in y
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY
