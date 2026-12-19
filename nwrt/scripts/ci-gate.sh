@@ -1,0 +1,203 @@
+#!/bin/sh
+# VS010-6.18 R169 编译前门禁：只查会让 CI 拒跑/白屏/配置丢失/实时数据失效的硬条件
+set -eu
+cd "$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)" || exit 1
+ROOT=$(pwd); REPO=$(cd "$ROOT/.." && pwd)
+python3 - <<'PY'
+import pathlib,hashlib,yaml,re,subprocess,sys,os
+ROOT=pathlib.Path.cwd(); REPO=ROOT.parent
+F=[]; TOT=[0]
+def ck(name,cond,detail=''):
+    TOT[0]+=1
+    if cond: print('  PASS ',name)
+    else: print('  FAIL ',name,'|',str(detail)[:220]); F.append(name)
+def rd(p,enc='utf-8'):
+    try: return (REPO/p if not (ROOT/p).is_file() else ROOT/p).read_text(encoding=enc)
+    except Exception as e: return ''
+def ex(p): return (REPO/p).is_file() or (ROOT/p).is_file()
+# ① YAML / 两份一致 / 无冲突标记
+try:
+    y=(REPO/'.github/workflows/build.yml').read_text(encoding='utf-8'); d=yaml.safe_load(y)
+    ck('① build.yml YAML 可解析',bool(d))
+except Exception as e: print('[ci-gate] ❌ YAML 解析失败',e); sys.exit(1)
+ck('① 两份 workflow 逐字节一致',(REPO/'.github/workflows/build.yml').read_bytes()==(ROOT/'.github/workflows/build.yml').read_bytes())
+ck('① 无 git 冲突标记',not any(k in y for k in ('<<<<<<<','=======','>>>>>>>')))
+# ② 所有 run 块 bash -n 且表达式不超红线
+bad=[]; over=[]
+for jn,j in d['jobs'].items():
+    for st in j.get('steps',[]):
+        r=st.get('run')
+        if not isinstance(r,str): continue
+        L=len(r.encode())+10*len(r.splitlines())
+        if '${{' in r and L>20000: over.append((jn,st.get('name'),L))
+        t=re.sub(r'\$\{\{[^}]*\}\}','X',r)
+        if subprocess.run(['bash','-n'],input=t,capture_output=True,text=True).returncode: bad.append((jn,st.get('name')))
+ck('② 全部 run 块 bash -n',not bad,bad)
+ck('② 含表达式 run 块 <20000',not over,over)
+# ③ 关键脚本 / 门禁自身
+for p in ['nwrt/scripts/ci/inject-rootfs.sh','nwrt/scripts/ci/inject-bdf.sh','nwrt/scripts/ci/inject-dts.sh','nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh','nwrt/scripts/ci/keep-five.sh','nwrt/scripts/ci/verify-runtime-contract.sh','nwrt/scripts/ci/verify-rootfs.py','nwrt/config/gen-config.sh']:
+    ck('③ 脚本存在 '+p,ex(p))
+for p in ['nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh','nwrt/scripts/ci/keep-five.sh','nwrt/scripts/ci/verify-runtime-contract.sh','nwrt/scripts/ci/inject-rootfs.sh','nwrt/scripts/ci/inject-bdf.sh']:
+    q=ROOT/p if (ROOT/p).is_file() else REPO/p
+    ck('③ sh -n '+p,subprocess.run(['sh','-n',str(q)],capture_output=True).returncode==0)
+# ④ 配置文件还在
+CONF=['nwrt/config/wds-ap.fragment','nwrt/config/gen-config.sh','nwrt/config/common.seed','nwrt/config/flyfish-6.18-nss.seed','nwrt/config/plugin-manifest.conf','nwrt/config/small-assets.manifest','nwrt/config/ztjm.feed.snippet','nwrt/feeds.conf.default','nwrt/baseline.env','nwrt/files.manifest','nwrt/files/etc/config/network','nwrt/files/etc/config/system','nwrt/files/etc/config/luci','nwrt/files/etc/config/wireless','nwrt/files.ap/etc/config/network','nwrt/files.wds/etc/config/wireless','theme-ztjm.fragment','verify-rootfs.py','主题仓对接约定-R190.md','切勿删除-保留清单.md']
+ck('④ 配置文件/清单全在',all(ex(p) for p in CONF),[p for p in CONF if not ex(p)])
+# ⑤ IP / 时区 / NTP / 默认主题
+net=(REPO/'nwrt/files/etc/config/network').read_text(); sysc=(REPO/'nwrt/files/etc/config/system').read_text(); luc=(REPO/'nwrt/files/etc/config/luci').read_text()
+ck('⑤ 首次默认IP 172.10.10.241','172.10.10.241' in net)
+ck('⑤ 时区 Asia/Shanghai','Asia/Shanghai' in sysc)
+ck('⑤ NTP客户端 172.10.10.254','172.10.10.254' in sysc)
+ck('⑤ 默认主题 /luci-static/ztjm','/luci-static/ztjm' in luc)
+# ⑥ 主题自带包 / 实时数据
+Z=REPO/'nwrt/vendor/ztjm-theme'
+ck('⑥ 6.18 主题资源齐',all((Z/'resources-6.18'/f).is_file() for f in ['cascade.css','ztjm.js','admin.ut','ap.ut','wds.ut']))
+ck('⑥ 5.4 主题资源齐',all((Z/'resources-5.4'/f).is_file() for f in ['cascade.css','ztjm.js','admin.htm','ap.htm','wds.htm']))
+mf=(REPO/'nwrt/files.manifest').read_text()
+ck('⑥ 实时数据 CGI 已登记 manifest','www/cgi-bin/ztjm-data' in mf and 'etc/uci-defaults/30_ztjm-rpcd' in mf)
+ck('⑥ 实时数据 CGI 与 uci-defaults 在',(REPO/'nwrt/files/www/cgi-bin/ztjm-data').is_file() and (REPO/'nwrt/files/etc/uci-defaults/30_ztjm-rpcd').is_file())
+ck('⑥ jsonfilter 已勾选','CONFIG_PACKAGE_jsonfilter=y' in (REPO/'nwrt/config/wds-ap.fragment').read_text())
+# ⑦ files.manifest 零缺件 / 零孤儿
+files={q.relative_to(REPO/'nwrt/files').as_posix() for q in (REPO/'nwrt/files').rglob('*') if q.is_file()}
+man={l.strip() for l in mf.splitlines() if l.strip() and not l.startswith('#')}
+ck('⑦ nwrt/files 零孤儿',not(files-man),sorted(files-man)[:3])
+ck('⑦ files.manifest 零缺件',not(man-files),sorted(man-files)[:3])
+# ⑧ 编译链 / 保留5
+names=' '.join(str(st.get('name','')) for st in d['jobs']['build']['steps'])
+for n in ['合并 rootfs','拉取主题仓界面','核验主题/界面/实时数据/配置','固件内容回读','Download sources','Assemble .config','编译','定位产物并改名','上传本套']:
+    ck('⑧ 编译链含 '+n,n in names)
+ck('⑧ keep-five job 在且仅编译成功后跑','keep-five' in d['jobs'] and "needs.build.result == 'success'" in str(d['jobs']['keep-five'].get('if','')))
+ck('⑧ 编译时只留5条编译条目','编译时只留5条编译条目' in str(d['jobs']['meta']['steps']))
+ck('⑧ 产物定位 head -5','head -5' in y)
+ck('⑧ inject-rootfs 在 inject-bdf 前',y.find('inject-rootfs.sh')<y.find('inject-bdf.sh'))
+# ⑨ 根 CHECKSUMS 自洽 + 无未登记文件
+cs=(REPO/'CHECKSUMS.sha256').read_text().splitlines(); listed=set(); bad=[]
+for l in cs:
+    try: h,rel=l.split(None,1)
+    except: continue
+    rel=rel.strip(); listed.add(rel); q=REPO/rel
+    if not q.is_file() or hashlib.sha256(q.read_bytes()).hexdigest()!=h: bad.append(rel)
+ck('⑨ 根 CHECKSUMS 全自洽',not bad,bad[:3])
+orph=sorted({q.relative_to(REPO).as_posix() for q in REPO.rglob('*') if q.is_file() and q!=(REPO/'CHECKSUMS.sha256') and '.git' not in q.relative_to(REPO).parts}-listed)
+ck('⑨ 仓内无未登记文件',not orph,orph[:3])
+# ⑩ 大小标识 / 离线包 / UBOOT / BDF
+ck('⑩ 包大小标识写在唯一主日志里','包大小标识' in rd('nwrt/docs/修复日志-全量合并-R1-R177.md'))
+ck('⑩ 86MB离线包在',(REPO/'nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst').is_file())
+ck('⑩ 三机型UBOOT在',len(list((REPO/'最新UBOOT-RAX3000Q-VS010X64').rglob('*.mbn')))>=3)
+ck('⑩ 三机型BDF在',len(list((REPO/'nwrt/board').rglob('board-*')))>=6)
+# ⑪ R170 · 输入 IP 直达最新主题界面 / apk 拉取链 / 与原主题零冲突
+ck('⑪ R170 拉取脚本在',ex('nwrt/scripts/ci/ztjm-fetch-apk.sh') and ex('nwrt/scripts/ci/ztjm-entry.sh'))
+for p11 in ['nwrt/scripts/ci/ztjm-fetch-apk.sh','nwrt/scripts/ci/ztjm-entry.sh']:
+    q=ROOT/p11 if (ROOT/p11).is_file() else REPO/p11
+    ck('⑪ sh -n '+p11,subprocess.run(['sh','-n',str(q)],capture_output=True).returncode==0)
+ck('⑪ 跳转页在且已登记 manifest',(REPO/'nwrt/files/www/ztjm.html').is_file() and 'www/ztjm.html' in mf)
+ck('⑪ 跳转页含占位符(编译期才烤死)','__ZTJM_PROFILE__' in (REPO/'nwrt/files/www/ztjm.html').read_text())
+u=(REPO/'nwrt/files/etc/config/uhttpd').read_text()
+lf=(REPO/'nwrt/files/etc/init.d/luci-fix').read_text()
+ir=(REPO/'nwrt/scripts/ci/inject-rootfs.sh').read_text()
+vr=(REPO/'nwrt/scripts/ci/verify-rootfs.py').read_text()
+ck('⑪ 四处入口值一致=ztjm.html',all("'ztjm.html'" in t for t in (u,lf,ir,vr)))
+ck('⑪ luci-fix 不再写回 index.html',"index_page='index.html'" not in lf)
+ck('⑪ 主题下拉注册 ZTJM','luci.themes.ZTJM' in lf and 'grep -q "luci.themes.ZTJM"' in ir)
+ck('⑪ 原自研主界面保留（/index.html 作兼容入口）',(REPO/'nwrt/files/www/index.html').is_file())
+ck('⑪ 高级后台兼容皮硬断言仍在',all(k in ir for k in ('R148 左栏品牌','R149 图标皮段','R150 默认界面缺 in-flight','R141 缺默认界面')) and 'R103-UBNT' in vr)
+ck('⑪ build.yml 三个 R170 step',all(k in y for k in ('拉取主题仓安装包并落地（R170','生成 ZTJM 根入口（R170）','核验主题/界面/实时数据/配置（R170')))
+ck('⑪ apk 脚本按三包取最新Release',all(k in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh') for k in ('luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role','releases')))
+ck('⑪ apk 脚本不写 mediaurlbase/不装standalone','不装 30_luci-theme-ap-wds-ztjm' in (REPO/'nwrt/scripts/ci/ztjm-fetch-apk.sh').read_text())
+ck('⑪ 契约脚本查入口链','index_page=' in rd('nwrt/scripts/ci/verify-runtime-contract.sh'))
+# ⑫ R172 · 参考 5.4 仓运行方式（静态矩阵 / printf 单行 / gh api 保留5）+ 防白屏补齐
+import re as _re
+_bs=d['jobs']['build']['steps']; _bj=d['jobs']['build']
+_m=d['jobs']['build']['strategy']['matrix']
+ck('⑫ R175 静态矩阵 3×2（image 不进矩阵）',_m.get('device')==['vs010','rax3000q','mr3000d-ci'] and _m.get('profile')==['wds','ap'] and 'image' not in _m)
+ck('⑫ R172 无 fromJSON 动态矩阵','include: ${{ fromJSON' not in y and 'fromJSON(needs' not in y)
+ck('⑫ R172 无生成矩阵 step',not any(x.get('name')=='生成矩阵' for x in _bs))
+ck('⑫ R172 Gate step 在且用 printf 单行',any(x.get('id')=='gate' for x in _bs) and "printf 'go=%s" in str([x for x in _bs if x.get('id')=='gate'][0].get('run','')))
+_noif=[x.get('name') or x.get('uses') for x in _bs if x.get('id')!='gate' and 'steps.gate.outputs.go' not in str(x.get('if',''))]
+ck('⑫ R172 全部 build step 带 Gate if',not _noif,_noif[:3])
+ck('⑫ R172 meta 清理用 gh api + continue-on-error','gh api' in str(d['jobs']['meta']['steps']) and d['jobs']['meta']['steps'][0].get('continue-on-error') is True)
+ck('⑫ R172 meta 在 build 之前','meta' in str(_bj.get('needs')))
+ck('⑫ R172 quoted heredoc 内无 shell 变量',not [v for st in [x for j in d['jobs'].values() for x in j.get('steps',[])] if isinstance(st.get('run'),str) for mm in _re.finditer(r"<<'(PY)'",st['run']) for v in _re.findall(r'\$[A-Za-z_][A-Za-z0-9_]*',st['run'][mm.end():].split('\nPY')[0]) if v.startswith('$GITHUB')])
+_ctr=[x for x in _bs if '核验主题/界面/实时数据/配置' in str(x.get('name'))]
+ck('⑫ R171 契约 step 带 NWRT_PROFILE',bool(_ctr) and 'NWRT_PROFILE' in str(_ctr[0].get('env',{})))
+ck('⑫ R175 产物命名对齐','VS010-6.18-R175-' in y)
+ck('⑫ 保留5·编译时清理 step 在','编译时只留5条编译条目' in str(d['jobs']['meta']['steps']))
+ck('⑫ 保留5·keep-five job 在','keep-five' in d['jobs'] and "needs.build.result == 'success'" in str(d['jobs']['keep-five'].get('if','')))
+ck('⑫ 保留5·keep-five.sh 在且可跑',ex('nwrt/scripts/ci/keep-five.sh') and subprocess.run(['sh','-n',str(REPO/'nwrt/scripts/ci/keep-five.sh')],capture_output=True).returncode==0)
+ck('⑫ 保留5·产物 head -5','head -5' in y)
+ck('⑫ R171 verify-rootfs 主题断言对齐 ztjm',"t('etc/config/luci', '/luci-static/ztjm'" in rd('nwrt/scripts/ci/verify-rootfs.py'))
+ck('⑫ R171 verify-rootfs 不再硬要 ubnt',"t('etc/config/luci', '/luci-static/ubnt')" not in rd('nwrt/scripts/ci/verify-rootfs.py'))
+# ⑬ R172 · 参考 5.4 仓 R193/R196 的真 bug 修复
+ck('⑬ R172 三路兜底补齐 step 在',any('三路兜底补齐' in str(x.get('name')) for x in _bs))
+ck('⑬ R172 补齐脚本在且可跑',ex('nwrt/scripts/ci/ztjm-fill-vendor.sh') and subprocess.run(['sh','-n',str(REPO/'nwrt/scripts/ci/ztjm-fill-vendor.sh')],capture_output=True).returncode==0)
+ck('⑬ R172 取数转发层在',ex('nwrt/files/www/www/cgi-bin/ztjm-data'))
+ck('⑬ R172 转发层登记 manifest','www/www/cgi-bin/ztjm-data' in rd('nwrt/files.manifest'))
+ck('⑬ R172 契约查转发层','www/www/cgi-bin/ztjm-data' in rd('nwrt/scripts/ci/verify-runtime-contract.sh'))
+ck('⑬ R172 转发层转真实 CGI','exec /www/cgi-bin/ztjm-data' in rd('nwrt/files/www/www/cgi-bin/ztjm-data'))
+ck('⑬ R172 补齐脚本只补缺不覆盖','[ -s "$d" ] && return 0' in rd('nwrt/scripts/ci/ztjm-fill-vendor.sh'))
+ck('⑬ R172 补齐脚本含防白屏断言','ZTJM_REQUIRED' in rd('nwrt/scripts/ci/ztjm-fill-vendor.sh'))
+ck('⑬ R172 两份 build.yml 一致',open(str(REPO/'.github/workflows/build.yml'),'rb').read()==open(str(REPO/'nwrt/.github/workflows/build.yml'),'rb').read())
+# ⑭ R174 · 旧 UBNT 主题「抢回链」清零（主题真值源唯一 = ZTJM）
+eg=(REPO/'nwrt/files/etc/init.d/nwrt-entry-guard').read_text()
+uc=(REPO/'nwrt/files/etc/nwrt/user.cfg').read_text()
+ac=(REPO/'nwrt/files/usr/sbin/nwrt-apply-config').read_text()
+ck('⑭ S99 入口守卫不抢回 index.html',"uci -q set uhttpd.main.index_page='ztjm.html'" in eg and "uci -q set uhttpd.main.index_page='index.html'" not in eg)
+ck('⑭ user.cfg 出厂主题=ztjm','theme=ztjm' in uc and 'theme=ubnt' not in uc)
+ck('⑭ apply-config THEME 白名单 ZTJM 唯一','case "$THEME" in ztjm)' in ac and 'ubnt|bootstrap' not in ac)
+ck('⑭ luci-fix 不再以 ubnt 为初值/不再按 ubnt 覆盖层设回','  theme=ztjm' in lf and '  theme=ubnt' not in lf and '按 ubnt 覆盖层设回' not in lf)
+ck('⑭ 运行期自检期望 ztjm.html','应 ztjm.html' in rd('nwrt/files/usr/sbin/nwrt-entry-check'))
+ck('⑭ 历史自检不再硬要 ubnt',"'/luci-static/ubnt'" not in rd('nwrt/scripts/offline-check.sh') and "mediaurlbase '/luci-static/ztjm'" in rd('nwrt/scripts/verify-rootfs-map.sh'))
+ck('⑭ 两份 ci-gate 一致',open(str(REPO/'ci-gate.sh'),'rb').read()==open(str(REPO/'nwrt/scripts/ci-gate.sh'),'rb').read())
+# ⑮ R175 · 参考 5.4 仓 r29.31：6 套编译，每套一次 make 自动出 UBOOT 刷机包 + SYS 升级包
+_art=[x for x in _bs if '定位产物并改名' in str(x.get('name'))]
+_up=[x for x in _bs if x.get('uses')=='actions/upload-artifact@v4']
+_gate=[x for x in _bs if x.get('id')=='gate'][0]
+ck('⑮ 组合数 = 6（3×2）',len(_m.get('device',[]))*len(_m.get('profile',[]))==6)
+ck('⑮ build.yml 无 matrix.image / inputs.image','matrix.image' not in y and 'inputs.image' not in y)
+ck('⑮ Gate 无 IMG_IN','IMG_IN' not in str(_gate.get('env',{})) and 'IMG_IN' not in str(_gate.get('run','')))
+ck('⑮ Assemble 不再传 --image','--image "${{ matrix.image }}"' not in y)
+ck('⑮ 定位产物一次收两类',bool(_art) and all(k in str(_art[0].get('run','')) for k in ("*-factory.bin","*-sysupgrade.bin","head -5")))
+ck('⑮ 无原生 sysupgrade 时复制兜底（照 5.4 如实写明）',bool(_art) and '内容逐字节相同' in str(_art[0].get('run','')))
+ck('⑮ 上传名不含 image',bool(_up) and 'matrix.image' not in str(_up[0].get('with',{})) and 'VS010-6.18-R175-' in str(_up[0].get('with',{})))
+ck('⑮ 编译 step 仍只一次 make',sum(str(x.get('run','')).count('make -j') for x in _bs)==1)
+ck('⑮ 汇总写 6 套 / 12 份','6 套编译 / 每套自动出 2 份 = 12 份固件' in y)
+# ⑯ R177 · 日志治理（大原则第 7 条：docs 日志类只 1 份，逐轮追加不新建）
+_logs=sorted((REPO/'nwrt/docs').glob('修复日志-全量合并-*.md'))
+_main=rd('nwrt/docs/修复日志-全量合并-R1-R177.md')
+_cur=rd('VS010-6.18-配置清单-R177.md')
+import re as _re16
+_frag=[p.name for p in list(REPO.glob('*'))+list((REPO/'nwrt/docs').glob('*'))
+       if p.is_file() and _re16.search(r'^(核验日志-|清单-R\d|逐行检查报告-|包大小标识-核验|配置与保留5-核验清单|本次改了什么-)|上传逐字核验报告|主题集成修复说明',p.name)]
+ck('⑯ docs 日志类恰好 1 份',len(_logs)==1,[p.name for p in _logs])
+ck('⑯ 主日志文件名到 R177',bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R177.md')
+ck('⑯ 主日志标题到最新轮','R1 → R177' in _main)
+ck('⑯ 主日志逐轮追加 R153–R177 章节',all(f'## R{n}' in _main for n in (153,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177)))
+ck('⑯ 主日志含大小标识溯源','包大小标识' in _main or 'sha256' in _main)
+ck('⑯ 仓根零日志/核验碎片',not _frag,_frag[:5])
+ck('⑯ 唯一现行配置清单在且含现行真值',all(k in _cur for k in ('6.18.64','12.2-156 LOW','172.10.10.241','6 套','12 份','/luci-static/ztjm','日志合并精简')))
+ck('⑯ 两份 ci-gate 一致',open(str(REPO/'ci-gate.sh'),'rb').read()==open(str(REPO/'nwrt/scripts/ci-gate.sh'),'rb').read())
+# ⑰ R177 · 编译前主题包核验 / 版本可查 / 日志清理（用户：版本变了也要拉得到、装得对、能长用）
+_pf=rd('nwrt/scripts/ci/ztjm-preflight.sh')
+_fa=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
+_fv=rd('nwrt/scripts/ci/ztjm-fill-vendor.sh')
+_vc=rd('nwrt/scripts/ci/verify-runtime-contract.sh')
+_cl=rd('nwrt/scripts/clean-logs.sh')
+ck('⑰ 编译前核验脚本在',ex('nwrt/scripts/ci/ztjm-preflight.sh'))
+ck('⑰ build.yml 有 preflight step 且两份一致',
+   'ztjm-preflight.sh' in y and '编译前核验主题仓最新包' in y
+   and open(str(REPO/'.github/workflows/build.yml'),'rb').read()==open(str(ROOT/'.github/workflows/build.yml'),'rb').read())
+ck('⑰ preflight 三路取最新不硬锁',all(k in _pf for k in ('/releases/latest','/releases?per_page=20','/tags','ZTJM_REQUIRE_LATEST')))
+ck('⑰ preflight 双路径/缓存/内容契约+零常驻',all(k in _pf for k in ('/releases/latest','raw.githubusercontent.com','.ztjm-preflight-cache','.ready','USE_PROCD=1','ZTJM_PKG_SRC_MODE','css/cascade.css')))
+ck('⑰ fetch-apk 锁 tag/吃缓存/异常不红 step',all(k in _fa for k in ("ZTJM_PKG_TAG",".ztjm-preflight-cache","USE_CACHE","require(","except Exception","sys.exit(1 if STRICT else 0)","ZTJM_THEME_VER")))
+ck('⑰ fill-vendor/契约双查 tag 与长稳',all(k in _fv+_vc for k in ('ZTJM_LATEST_OK','ZTJM_PKG_SRC','raw-tag','ZTJM_THEME_VER','ZTJM_KERNEL=6.18','USE_PROCD=1')))
+ck('⑰ 清理日志脚本在且默认 dry-run',ex('nwrt/scripts/clean-logs.sh') and 'DRY-RUN' in _cl and '--apply' in _cl and 'KEEP_PREFIX' in _cl)
+ck('⑰ 主日志 R177 + 现行清单 R177',
+   bool(_logs) and _logs[0].name=='修复日志-全量合并-R1-R177.md' and 'R1 → R177' in _main and '## R177' in _main
+   and all(k in _cur for k in ('编译前主题包核验','ztjm-preflight','clean-logs')))
+
+ck('⑰ 两脚本逐 gzip member 解包（包能装进固件）','zlib.decompressobj' in _pf and 'zlib.decompressobj' in _fa and 'os.path.normpath' in _fa)
+ck('⑰ preflight 缓存复制不依赖 copystat','shutil.copyfile(sp,dp)' in _pf and 'shutil.copytree(TMP,CACHE)' not in _pf)
+ck('⑰ Lua 判据只拦 5.4 主题头（不误判菜单入口）','混入 5.4 Lua 主题头模板' in _pf and "luci/controller" in _pf)
+print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
+sys.exit(1 if F else 0)
+PY

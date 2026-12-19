@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- R170 · 输入管理 IP 后的根入口：直达主题仓最新 ZTJM 界面（纯静态跳转，不走 ucode/Lua 模板，零白屏） -->
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZTJM · __ZTJM_TITLE__</title>
+<link rel="stylesheet" href="/luci-static/ztjm/css/cascade.css">
+<style>
+html,body{margin:0;min-height:100vh;background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"WenQuanYi Micro Hei",sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:64px 20px;text-align:center}
+.logo{font-size:30px;font-weight:800;letter-spacing:2px;color:#2f81f7}
+.msg{margin:22px 0 10px;font-size:15px;color:#8b949e}
+.bar{height:4px;border-radius:4px;background:#1f2733;overflow:hidden;margin:18px 0}
+.bar i{display:block;height:100%;width:36%;background:#2f81f7;animation:mv 1.1s ease-in-out infinite alternate}
+@keyframes mv{to{width:92%}}
+.links{margin-top:26px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.links a{padding:9px 16px;border:1px solid #30363d;border-radius:8px;color:#c9d1d9;text-decoration:none;font-size:13px}
+.links a:hover{border-color:#2f81f7;color:#fff}
+</style>
+<meta http-equiv="refresh" content="1;url=/ztjm/__ZTJM_PROFILE__.htm">
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">ZTJM</div>
+  <div class="msg">正在进入 __ZTJM_TITLE__ · 最新主题界面…</div>
+  <div class="bar"><i></i></div>
+  <div class="links">
+    <a href="/ztjm/__ZTJM_PROFILE__.htm">立即进入</a>
+    <a href="/ztjm/admin.htm">高级后台</a>
+    <a href="/index.html">原自研主界面</a>
+    <a href="/cgi-bin/luci/">OpenWrt LuCI</a>
+  </div>
+  <div class="msg" style="font-size:12px;margin-top:24px">管理地址 172.10.10.241 · 本机不发 DHCP · 首次进入请勿勾选保留配置</div>
+</div>
+<script>location.replace('/ztjm/__ZTJM_PROFILE__.htm');</script>
+</body>
+</html>

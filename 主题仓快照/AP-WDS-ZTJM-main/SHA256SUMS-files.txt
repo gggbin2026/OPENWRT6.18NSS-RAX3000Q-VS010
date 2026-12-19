@@ -1,0 +1,4 @@
+7abc6bebbec344bd1b1db477c28fccba2dd2420a59a02fca8ec14fe82961c57a  ./root/etc/init.d/ztjm-ui
+8f0375bdce3e190fecc3c1c417f91aae190dcb71d565a19cd35ddd9ef1b60b7d  ./root/usr/bin/ztjm-model
+d906ed0096f39df06eed5517692af6be2f201858ca9a5921fb3117f21abe9fab  ./root/usr/lib/ztjm/ztjm-model.sh
+cfa3f0a2f6ac54a5ce80cecdfce96c53232e0d814a75ec8a5e428ee45922f465  ./root/www/cgi-bin/ztjm-data
