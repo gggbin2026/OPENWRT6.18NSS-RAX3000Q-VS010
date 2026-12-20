@@ -119,11 +119,12 @@ jobs:
             ln -sfn "$(pwd)/nwrt-src" nwrt
           fi
           echo "[layout] nwrt -> $(readlink -f nwrt)"
-          # R183：主题只来自主题仓安装包；只核验落地链路两脚本在
-          for f in nwrt/scripts/ci/ztjm-preflight.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
-            [ -f "$f" ] || { echo "::error::缺 $f（主题安装包落地链断）"; exit 1; }
+          # R189 / 主题仓 R329 确定答案：接线补丁两件在（主件 + 转发版）。
+          #   固件仓不再维护第二套 ztjm 脚本/配置，preflight(R177) 已从编译链撤下。
+          for f in nwrt/scripts/ci/ztjm-install-suite.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
+            [ -f "$f" ] || { echo "::error::缺 $f（主题仓接线补丁未上传）"; exit 1; }
           done
-          echo "[layout] 主题安装包落地链 OK（不注入任何界面/配置）"
+          echo "[layout] ZTJM 单包接入链 OK（不注入任何界面/配置）"
 
       - name: Checkout 上游源码树
         if: steps.gate.outputs.go == 'true'
@@ -221,22 +222,20 @@ jobs:
           #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
 
-      - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
+      - name: ZTJM 单包接入（现行 R329 · 主题仓接线补丁）
         if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_WORKSPACE: ${{ github.workspace }}
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
-          ZTJM_REQUIRE_LATEST: 1
+          ZTJM_STRICT: '1'
         run: |
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-preflight.sh" 2>&1 | tail -60
-
-      - name: 拉取主题仓安装包并落地（R170 · apk 解包）
-        if: steps.gate.outputs.go == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
+          # 主题仓 R329 确定答案：build.yml 只此一行接入，全部主题/界面/配置/脚本
+          #   由 ztjm-suite 单包经 ztjm-latest-fetch.sh（固定资产清单 schema 5）
+          #   → ztjm-install-suite.sh（sha256 + 解包进 files/ + 26 项映射
+          #   + R326 出厂 + R328 可改可存硬断言）落地，ZTJM_STRICT=1 缺一拒编。
+          # 6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds，仅作版本戳；
+          #   模式差异由运行期 applyMode 决定，编译期不删任何模式页。
+          MODE="${{ matrix.mode || 'wds' }}" \
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh"
 
       - name: 底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）
         if: steps.gate.outputs.go == 'true'

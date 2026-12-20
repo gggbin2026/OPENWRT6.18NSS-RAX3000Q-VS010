@@ -58,7 +58,7 @@ FIXED=['README.md','README.wds-ap.md','UPSTREAM-SYNC.md','VS010-6.18-配置清�
  'nwrt/docs/VS010-6.18-修改大原则.md','主题仓对接约定-R190.md','切勿删除-保留清单.md']
 ck('④ 14 个固定文件逐项在',all(ex(x) for x in FIXED),[x for x in FIXED if not ex(x)])
 _main=rd(FIXED[8]); _cur=rd(FIXED[3])
-ck('④ 主日志 R186 章节 + 清单二十三节','## R185' in _main and '## R186' in _main and '二十二、' in _cur and '二十三、' in _cur)
+ck('④ 主日志 R189 章节 + 清单二十四节','## R186' in _main and '## R189' in _main and '二十三、' in _cur and '二十四、' in _cur)
 ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R182' in rd('README.md'))
 # ⑤ 默认 IP / 关 IPv6（最小底座）
 _base=step('最小系统底座（IP + 关 IPv6 + NTP 客户端/24h · 开机绿灯由板级 DTS）')
@@ -97,14 +97,14 @@ ck('⑦ NSS 12.2 红线在 seed','CONFIG_NSS_FIRMWARE_VERSION_12_2=y' in rd('nwr
 ck('⑦ 不新增 luci-app（只留 ttyd 底座）',
    len(re.findall(r'^CONFIG_PACKAGE_luci-app-\S+=y',_frag,flags=re.M))<=1)
 # ⑧ 主题唯一来源
-_pf=step('编译前核验主题仓最新包（R177 · 版本变了也拉得到）'); _fa=step('拉取主题仓安装包并落地（R170 · apk 解包）')
-ck('⑧ 编译前核验 + 安装包落地两步在',bool(_pf) and bool(_fa))
-ck('⑧ 落地脚本只认单包 ztjm-suite',"WANT=['ztjm-suite']" in rd('nwrt/scripts/ci/ztjm-preflight.sh') and 'ztjm-suite' in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'))
+_su=step('ZTJM 单包接入（现行 R329 · 主题仓接线补丁）')
+ck('⑧ ZTJM 单包接入一步在（R329 接线补丁）',bool(_su))
+ck('⑧ 主件与转发版都只认单包 ztjm-suite',all('ztjm-suite' in rd(x) for x in ('nwrt/scripts/ci/ztjm-install-suite.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh')))
 ck('⑧ 不再调用旧主题链（vendor 界面/兜底/入口/契约/回读）',
    all(k not in y for k in ('nwrt-sync-ztjm-theme.sh','ztjm-fill-vendor.sh','ztjm-entry.sh','verify-runtime-contract.sh','verify-rootfs.py','合并 rootfs')))
 ck('⑧ 不在编译期 apk add / opkg install','apk add' not in y and 'opkg install' not in y)
-ck('⑧ GH_TOKEN 与版本锁定 env 在',
-   'GH_TOKEN' in str(_fa) and 'ZTJM_REQUIRE_LATEST' in str(_pf))
+ck('⑧ GH_TOKEN 与 ZTJM_STRICT=1 在',
+   'GH_TOKEN' in str(_su) and 'ZTJM_STRICT' in str(_su))
 # ⑨ 板级注入
 _bd=step('板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）')
 ck('⑨ 板级注入 step 在且 DTS/BDF 两脚本齐',bool(_bd) and all(k in str(_bd.get('run','')) for k in ('inject-dts.sh','inject-bdf.sh')))
@@ -203,6 +203,23 @@ ck('⑮ 内核 netdev trigger 已勾（CONFIG_KERNEL_，非用户态插件）',
    'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
 ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
    'S98nwrt-led-wifi' in _j and '禁止项' in _j and 'USE_PROCD=0' in _j)
+# ⑯ R189 · 对照主题仓 R329 接线补丁收口（防再退回双链 / 防静默装旧包）
+_i=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
+_ly=str((step('摆放定制层') or {}).get('run',''))
+ck('⑯ build.yml 不再调用 ztjm-preflight.sh（无第二套拉最新链）','ztjm-preflight.sh' not in y)
+ck('⑯ ZTJM 单包接入一步 + ZTJM_STRICT=1',bool(_su) and "ZTJM_STRICT: '1'" in y and y.count('ztjm-fetch-apk.sh')==2)
+ck('⑯ 摆放定制层检查主件+转发版两件',
+   all(k in _ly for k in ('ztjm-install-suite.sh','ztjm-fetch-apk.sh')) and 'ztjm-preflight.sh' not in _ly)
+ck('⑯ 主件与主题仓 R329 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='9184b70d225dfc61f53be68615e45dab27c44479eef25523fae769fbf5a53a69')
+ck('⑯ 转发版与主题仓 R329 接线补丁逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='9eb1641c45199e6932c438315ffcfed588b759946d1c685fe046eea7173da6be')
+ck('⑯ 主件带 26 项映射 + R326 出厂 + R328 可改可存硬断言',
+   all(k in _i for k in ('26 项装机映射','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT')))
+ck('⑯ 底座真值回读仍在且含 LED 3 件',
+   bool(step('底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）')) and 'nwrt-led-wifi' in y)
+ck('⑯ MODE 恒 wds 仅作版本戳（6.18 无 mode 维度）',
+   "matrix.mode || 'wds'" in y and '无 mode 维度' in y and 'matrix:' in y)
+ck('⑯ 两份 workflow / 两份门禁逐字节一致',
+   rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml') and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

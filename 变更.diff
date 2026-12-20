@@ -1,361 +1,377 @@
-VS010-6.18 R185 → R186 变更 diff（文本类文件，unified）
+VS010-6.18 f569b36 → R189 变更 diff（文本类，unified）
 
 --- .github/workflows/build.yml ---
---- R185/.github/workflows/build.yml
-+++ R186/.github/workflows/build.yml
-@@ -217,4 +217,8 @@
-           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-dts.sh"
-           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
-+          # R186 用户点名：开机静态绿，不闪；只有真实 WiFi 收发包才闪黄。
-+          #   落地 3 个物件（init.d 一次性 + hotplug 事件驱动 + S98 链接），
-+          #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
-+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
+--- f569b36/.github/workflows/build.yml
++++ R189/.github/workflows/build.yml
+@@ -120,9 +120,10 @@
+           fi
+           echo "[layout] nwrt -> $(readlink -f nwrt)"
+-          # R183：主题只来自主题仓安装包；只核验落地链路两脚本在
+-          for f in nwrt/scripts/ci/ztjm-preflight.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
+-            [ -f "$f" ] || { echo "::error::缺 $f（主题安装包落地链断）"; exit 1; }
++          # R189 / 主题仓 R329 确定答案：接线补丁两件在（主件 + 转发版）。
++          #   固件仓不再维护第二套 ztjm 脚本/配置，preflight(R177) 已从编译链撤下。
++          for f in nwrt/scripts/ci/ztjm-install-suite.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
++            [ -f "$f" ] || { echo "::error::缺 $f（主题仓接线补丁未上传）"; exit 1; }
+           done
+-          echo "[layout] 主题安装包落地链 OK（不注入任何界面/配置）"
++          echo "[layout] ZTJM 单包接入链 OK（不注入任何界面/配置）"
  
-       - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
-@@ -235,5 +239,5 @@
-           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
+       - name: Checkout 上游源码树
+@@ -222,20 +223,18 @@
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
  
--      - name: 底座真值回读（R184 · 主题包不得覆盖 5 项底座）
-+      - name: 底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）
+-      - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
++      - name: ZTJM 单包接入（现行 R329 · 主题仓接线补丁）
          if: steps.gate.outputs.go == 'true'
-         run: |
-@@ -247,5 +251,8 @@
-           grep -Fq '172.10.10.241' files/etc/config/network || { echo "::error::默认 IP 丢失"; exit 1; }
-           grep -Fq 'disable_ipv6=1' files/etc/sysctl.conf || { echo "::error::关 IPv6 丢失"; exit 1; }
--          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 齐（开机绿灯由板级 DTS 保证）"
-+          for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
-+            [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
-+          done
-+          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 / LED 策略 3 件齐（开机静态绿）"
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-          GITHUB_WORKSPACE: ${{ github.workspace }}
+-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+-          ZTJM_REQUIRE_LATEST: 1
+-        run: |
+-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-preflight.sh" 2>&1 | tail -60
+-
+-      - name: 拉取主题仓安装包并落地（R170 · apk 解包）
+-        if: steps.gate.outputs.go == 'true'
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-        run: |
+-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
++          ZTJM_STRICT: '1'
++        run: |
++          # 主题仓 R329 确定答案：build.yml 只此一行接入，全部主题/界面/配置/脚本
++          #   由 ztjm-suite 单包经 ztjm-latest-fetch.sh（固定资产清单 schema 5）
++          #   → ztjm-install-suite.sh（sha256 + 解包进 files/ + 26 项映射
++          #   + R326 出厂 + R328 可改可存硬断言）落地，ZTJM_STRICT=1 缺一拒编。
++          # 6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds，仅作版本戳；
++          #   模式差异由运行期 applyMode 决定，编译期不删任何模式页。
++          MODE="${{ matrix.mode || 'wds' }}" \
++            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh"
  
-       - name: Download sources
+       - name: 底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）
 
 --- VS010-6.18-配置清单-R179.md ---
---- R185/VS010-6.18-配置清单-R179.md
-+++ R186/VS010-6.18-配置清单-R179.md
-@@ -267,3 +267,16 @@
- | 排障 | 绿灯异常先查本仓 DTS 存档；漂移覆盖属正常保护（明细 `pinned-drift.txt`）；跟进上游手填 `source_ref` |
+--- f569b36/VS010-6.18-配置清单-R179.md
++++ R189/VS010-6.18-配置清单-R179.md
+@@ -280,3 +280,18 @@
+ | 验收 | 日志看 `[led] R186 PASS` / `[led] 无线 VAP 未起 → 静态绿` / `[readback] ... LED 策略 3 件齐`；刷机查 `/sys/class/leds/*/trigger` |
  
 -
-+## 二十三、R186 LED 行为口径（开机静态绿 / 有真实 WiFi 数据才闪黄）
++## 二十四、R189 对照主题仓 R329 接线补丁的现行口径（防止改错）
 +
-+| 项 | 现行真值 |
-+|---|---|
-+| 开机 | **绿灯常亮、不闪**：`led-wifi.initd` 一次性把绿灯 `trigger=none`+常亮、红灯 `none`+灭，压住 diag.sh 的 boot timer blink；DTS 绿灯存档仍是内核层源头（R185） |
-+| 有数据时 | **仅真实 WiFi 收发包闪黄**：红灯挂内核 netdev trigger `tx=1 rx=1 link=0 interval=50` → 空闲 0,1 绿 / 有包 1,1 红黄；link/插线不闪 |
-+| VAP 未起 | S98 不挂 trigger，保持静态绿；`/etc/hotplug.d/net/90-nwrt-led-wifi` 在无线 VAP(phy*-ap*/sta*/wlan*) 真正 add 时才绑定 → **绝不「一开机就来回闪」** |
-+| 内核能力 | `wds-ap.fragment` 勾 `CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y`（内核模块符号，非用户态插件/常驻进程）；无 trigger 时 WARN + 静态绿，**不降级旧常驻守护** |
-+| 零常驻 | initd `USE_PROCD=0` 跑完即退；hotplug 事件驱动；闪烁由内核回调；模板/注入脚本均无 timer/heartbeat/blink/sleep/后台 `&` |
-+| 落地物 | 仅 3 件：`files/etc/init.d/nwrt-led-wifi`、`files/etc/hotplug.d/net/90-nwrt-led-wifi`、`files/etc/rc.d/S98nwrt-led-wifi`；模板在本仓 `nwrt/scripts/ci/`，不进 `nwrt/files**` |
-+| 防回归 | `ci-gate 66/66`（⑮ 8 项）；底座真值回读 step 补查 LED 3 件；`inject-led-wifi.sh` 自带禁项硬断言 |
-+| 验收 | 日志看 `[led] R186 PASS` / `[led] 无线 VAP 未起 → 静态绿` / `[readback] ... LED 策略 3 件齐`；刷机查 `/sys/class/leds/*/trigger` |
++> 主题仓确定答案：`三仓交叉核验与确定答案-R329.md` 第三节；接线补丁在
++> `firmware-integration/6.18/nwrt/scripts/ci/`，固件仓只做「一行接入」。
++
++| 项 | 现行真值 | 禁止项 |
++|---|---|---|
++| 接线补丁 | `nwrt/scripts/ci/ztjm-install-suite.sh`（主件，sha `9184b70d…`）+ `ztjm-fetch-apk.sh`（转发版，sha `9eb1641c…`），**与主题仓逐字节一致** | 固件仓不得自己改这两件、不得维护第二套 ztjm 脚本/配置 |
++| build.yml | 只一步 `ZTJM 单包接入（现行 R329 · 主题仓接线补丁）`，`ZTJM_STRICT: '1'`，`MODE="${{ matrix.mode || 'wds' }}"` 调 `ztjm-fetch-apk.sh`；`摆放定制层` 检查主件+转发版 | 不再调 `ztjm-preflight.sh`（双链）；`ZTJM_STRICT` 不得缺省 0（缺件只 warning 会静默装旧包白屏） |
++| MODE | 6.18 矩阵只有 `device`、无 mode 维度，`MODE` 恒回退 wds，**仅作版本戳**；模式差异由运行期 `applyMode` 决定，编译期不删任何模式页 | 不把 `matrix.mode` 当真实维度、不按模式拆固件 |
++| 主件断言 | 26 项装机映射 + 防白屏（6.18 无业务 .htm）+ UBNT 灰/双路径/侧栏图标 + R326 出厂 4 项 + **R328 可改可存 4 项**（cfgget/cfgsave/boot 双分支/红徽） | 不 `apk add`/`opkg install`、不写 uci、不改 .config、不写 mediaurlbase、不碰 index_page/wireless/mode、不启服务 |
++| 底座与 LED | 底座真值回读 step（IP/关IPv6/NTP/24h/LED 3 件）保留；DTS 绿灯存档与 netdev trigger 状态机不变 | 主题包不得覆盖 `/etc/config/system` 与 LED 3 件 |
++| 门禁 | **75/75**（⑧ 改 R329 单步口径 + ⑯ 9 项防回归：无 preflight、STRICT=1、两件 sha 锚点、MODE 注释、两份一致） | 门禁不进编译链，但 push 前必须 PASS |
++| 日志/清单 | 主日志追加 `## R189`、清单追加本节，固定文件名不改；CHECKSUMS 374 条 / 全仓清单 373 条重算 | 不新建日志/清单碎片、不删 14 个固定文件 |
 +
 +
 
 --- VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt ---
---- R185/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-+++ R186/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+--- f569b36/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
++++ R189/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
 @@ -3,9 +3,9 @@
  设备: 联通 VS010 / 移动 RAX3000Q / 移动 MR3000D-CI ｜ 内核: k6.18.64 ｜ 版本: R125
  ====================================================================================================
--登记文件数 : 369 ｜ 生成时间 : 2026-12-20
-+登记文件数 : 372 ｜ 生成时间 : 2026-12-20
+-登记文件数 : 372 ｜ 生成时间 : 2026-12-20
++登记文件数 : 373 ｜ 生成时间 : 2026-12-20
  字段       : 字节数  sha256前16位  相对路径
  
  ── 逐文件 ──
--     20738  b63ffde7a410508f  .github/workflows/build.yml
-+     21364  3d47a02a3410cee7  .github/workflows/build.yml
+-     21364  3d47a02a3410cee7  .github/workflows/build.yml
++     21678  819acf7c06bcbc07  .github/workflows/build.yml
        1119  128c1ec419604e7f  .r87_changed
         217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
 @@ -13,9 +13,9 @@
        3879  668de3711130a2a5  README.wds-ap.md
        5195  a62d286726e60e8c  UPSTREAM-SYNC.md
--     28861  833169ed60541f50  VS010-6.18-配置清单-R179.md
-+     30432  f5c28cc1649183bd  VS010-6.18-配置清单-R179.md
+-     30432  f5c28cc1649183bd  VS010-6.18-配置清单-R179.md
++     32524  2a823dd710084731  VS010-6.18-配置清单-R179.md
      134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
        7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
--     14525  6b3b818c2bdcabf5  ci-gate.sh
--     20738  b63ffde7a410508f  nwrt/.github/workflows/build.yml
-+     16479  fa60f159f1e55b0c  ci-gate.sh
-+     21364  3d47a02a3410cee7  nwrt/.github/workflows/build.yml
+-     16479  fa60f159f1e55b0c  ci-gate.sh
+-     21364  3d47a02a3410cee7  nwrt/.github/workflows/build.yml
++     18069  4373735dffbaa622  ci-gate.sh
++     21678  819acf7c06bcbc07  nwrt/.github/workflows/build.yml
         157  682684b68ff7bbfa  nwrt/.gitignore
       10665  3ea1da9a08828479  nwrt/README.home.md
-@@ -112,5 +112,5 @@
-       1696  1161daae38d891cf  nwrt/config/plugin-manifest.conf
-      14427  9a74e7f6531e3e4d  nwrt/config/small-assets.manifest
--     12313  36bce42bc6888a9c  nwrt/config/wds-ap.fragment
-+     12808  c4a894035ed87950  nwrt/config/wds-ap.fragment
-        187  9fcc5e393e495059  nwrt/config/ztjm.feed.snippet
-      11532  b70b83485d37af25  nwrt/docs/6.18NSS稳定性对齐.md
 @@ -122,5 +122,5 @@
        5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
        9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
--    425612  ecc697a66577813c  nwrt/docs/修复日志-全量合并-R1-R179.md
-+    431363  525dae50f9eb3591  nwrt/docs/修复日志-全量合并-R1-R179.md
+-    431363  525dae50f9eb3591  nwrt/docs/修复日志-全量合并-R1-R179.md
++    438598  98ebc2df6402bce5  nwrt/docs/修复日志-全量合并-R1-R179.md
        1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
       16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
-@@ -281,12 +281,15 @@
+@@ -281,8 +281,8 @@
        6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
        1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
--     14525  6b3b818c2bdcabf5  nwrt/scripts/ci-gate.sh
-+     16479  fa60f159f1e55b0c  nwrt/scripts/ci-gate.sh
+-     16479  fa60f159f1e55b0c  nwrt/scripts/ci-gate.sh
++     18069  4373735dffbaa622  nwrt/scripts/ci-gate.sh
        7429  df0a36680e94c8eb  nwrt/scripts/ci/assemble-config.sh
        2304  010f1550139bbc1b  nwrt/scripts/ci/inject-bdf.sh
-       3952  d0ef713dc9b975e3  nwrt/scripts/ci/inject-dts.sh
-+      1796  974e97a6f368f849  nwrt/scripts/ci/inject-led-wifi.sh
+-      3952  d0ef713dc9b975e3  nwrt/scripts/ci/inject-dts.sh
++      3709  33032325573ec217  nwrt/scripts/ci/inject-dts.sh
+       1796  974e97a6f368f849  nwrt/scripts/ci/inject-led-wifi.sh
        7772  2bc74f5c73e0fc18  nwrt/scripts/ci/inject-pinned-upstream.sh
-      37748  a1282fd5c952ec49  nwrt/scripts/ci/inject-rootfs.sh
-      16804  ce1de079321237bd  nwrt/scripts/ci/inject-ui-profile.py
-       2898  16173a2f076b17db  nwrt/scripts/ci/keep-five.sh
-+      1699  1347a626a0975437  nwrt/scripts/ci/led-wifi.hotplug
-+      3662  00801a858bb55569  nwrt/scripts/ci/led-wifi.initd
-       1227  2294fd9e63d945e2  nwrt/scripts/ci/make-vendor-dl-manifest.sh
-       4474  648de47995d05463  nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh
-@@ -377,3 +380,3 @@
+@@ -299,7 +299,8 @@
+       6540  5380c00b6c5c933e  nwrt/scripts/ci/verify-runtime-contract.sh
+        779  38c52efa43926171  nwrt/scripts/ci/ztjm-entry.sh
+-     15375  f563065e671836f6  nwrt/scripts/ci/ztjm-fetch-apk.sh
++      1647  9eb1641c45199e69  nwrt/scripts/ci/ztjm-fetch-apk.sh
+       2041  90f657b196d7e1b0  nwrt/scripts/ci/ztjm-fetch-by-kernel.sh
+       5692  4894cab5a7ee2ea4  nwrt/scripts/ci/ztjm-fill-vendor.sh
++      9360  9184b70d225dfc61  nwrt/scripts/ci/ztjm-install-suite.sh
+      25309  600ab3e9de570a6b  nwrt/scripts/ci/ztjm-preflight.sh
+       1565  c7ef3a2255b10160  nwrt/scripts/ci/ztjm-theme-contract.sh
+@@ -380,3 +381,3 @@
       25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
  
--原始总大小: 97,440,145 B / 95156.4 KiB / 92.93 MiB
-+原始总大小: 97,460,279 B / 95176.1 KiB / 92.95 MiB
+-原始总大小: 97,460,279 B / 95176.1 KiB / 92.95 MiB
++原始总大小: 97,468,803 B / 95184.4 KiB / 92.95 MiB
 
 --- ci-gate.sh ---
---- R185/ci-gate.sh
-+++ R186/ci-gate.sh
-@@ -44,5 +44,5 @@
- SCR=['nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/ztjm-preflight.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh',
-      'nwrt/scripts/ci/stage-vendor-dl.sh','nwrt/scripts/ci/inject-bdf.sh','nwrt/scripts/ci/inject-dts.sh',
--     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
-+     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
-      'nwrt/scripts/ci-gate.sh','nwrt/scripts/clean-logs.sh','nwrt/scripts/consolidate-logs.py','nwrt/scripts/check-principles.py']
- ck('③ 关键脚本全在',all(ex(x) for x in SCR),[x for x in SCR if not ex(x)])
+--- f569b36/ci-gate.sh
++++ R189/ci-gate.sh
 @@ -59,5 +59,5 @@
  ck('④ 14 个固定文件逐项在',all(ex(x) for x in FIXED),[x for x in FIXED if not ex(x)])
  _main=rd(FIXED[8]); _cur=rd(FIXED[3])
--ck('④ 主日志 R185 章节 + 清单二十二节','## R184' in _main and '## R185' in _main and '二十一、' in _cur and '二十二、' in _cur)
-+ck('④ 主日志 R186 章节 + 清单二十三节','## R185' in _main and '## R186' in _main and '二十二、' in _cur and '二十三、' in _cur)
+-ck('④ 主日志 R186 章节 + 清单二十三节','## R185' in _main and '## R186' in _main and '二十二、' in _cur and '二十三、' in _cur)
++ck('④ 主日志 R189 章节 + 清单二十四节','## R186' in _main and '## R189' in _main and '二十三、' in _cur and '二十四、' in _cur)
  ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R182' in rd('README.md'))
  # ⑤ 默认 IP / 关 IPv6（最小底座）
-@@ -130,8 +130,8 @@
- ck('⑪ artifact 名按机型（无 profile）','VS010-6.18-R183-${{ matrix.device }}' in str(_up.get('with',{}).get('name','')) if _up else False)
- ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
--_rb=step('底座真值回读（R184 · 主题包不得覆盖 5 项底座）')
--ck('⑪ 底座真值回读 step 在（5 项全检 + 不写文件）',
-+_rb=step('底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）')
-+ck('⑪ 底座真值回读 step 在（含 LED 3 件 + 不写文件）',
-    bool(_rb) and all(k in str(_rb.get('run','')) for k in ("clock_hourcycle 'h23'","172.10.10.254","option enabled '1'",'disable_ipv6=1','172.10.10.241'))
--   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ')))
-+   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ')) and 'files/etc/init.d/nwrt-led-wifi' in str(_rb.get('run','')))
- ck('⑪ 编译 step 只一次主 make',sum(str(x.get('run','')).count('make -j') for x in BS)<=3)
- # ⑫ 只留5
-@@ -182,4 +182,26 @@
-    all((R/'nwrt/board'/d/'bdf'/('board-%s.%s'%(d,e))).is_file()
-        for d in ('cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci') for e in ('ipq5018','qcn6122')))
-+# ⑮ R186 · 开机静态绿 / 仅真实 WiFi 数据闪黄 / 零常驻
-+_i=rd('nwrt/scripts/ci/led-wifi.initd'); _h=rd('nwrt/scripts/ci/led-wifi.hotplug'); _j=rd('nwrt/scripts/ci/inject-led-wifi.sh')
-+_frag=rd('nwrt/config/wds-ap.fragment'); _bd_run=str((_bd or {}).get('run',''))
-+ck('⑮ LED 两份模板 + 注入脚本齐',all(ex(x) for x in
-+   ['nwrt/scripts/ci/led-wifi.initd','nwrt/scripts/ci/led-wifi.hotplug','nwrt/scripts/ci/inject-led-wifi.sh']))
-+ck('⑮ 板级注入 step 调用 inject-led-wifi.sh','inject-led-wifi.sh' in _bd_run)
-+ck('⑮ 一次性 USE_PROCD=0 + 绿灯静态 none/on',
-+   'USE_PROCD=0' in _i and 'echo none > "$G/trigger"' in _i and 'max_b "$G"' in _i and '> "$G/brightness"' in _i
-+   and 'USE_PROCD' not in _h)
-+_code='\n'.join(l for l in (_i+'\n'+_h).splitlines() if not l.lstrip().startswith('#'))
-+ck('⑮ 开机不闪：代码行无 timer/heartbeat/blink/sleep/后台守护',
-+   all(k not in _code for k in ('heartbeat','timer','blink','sleep ','nwrt-led-traffic','>/dev/null 2>&1 &'))
-+   and '不拉守护' in _i)
-+ck('⑮ 仅真实 WiFi 数据闪：netdev tx=1 rx=1 link=0 + 只认无线 VAP',
-+   all(k in _i for k in ('echo netdev > "$R/trigger"','echo 1 > "$R/tx"','echo 1 > "$R/rx"','echo 0 > "$R/link"',"phy*-ap*|phy*-sta*|wlan*|wifi*"))
-+   and all(k in _h for k in ('echo 0 > "$R/link"','echo 1 > "$R/tx"','echo 1 > "$R/rx"')) and 'ACTION' in _h and '= add' in _h)
-+ck('⑮ VAP 未起不挂 trigger（开机静态绿，等 hotplug）',
-+   'VAP 未起 → 静态绿' in _i and '无线 VAP 真正出现' in _h and 'grep -qw netdev' in _h)
-+ck('⑮ 内核 netdev trigger 已勾（CONFIG_KERNEL_，非用户态插件）',
-+   'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
-+ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
-+   'S98nwrt-led-wifi' in _j and '禁止项' in _j and 'USE_PROCD=0' in _j)
+@@ -98,12 +98,12 @@
+    len(re.findall(r'^CONFIG_PACKAGE_luci-app-\S+=y',_frag,flags=re.M))<=1)
+ # ⑧ 主题唯一来源
+-_pf=step('编译前核验主题仓最新包（R177 · 版本变了也拉得到）'); _fa=step('拉取主题仓安装包并落地（R170 · apk 解包）')
+-ck('⑧ 编译前核验 + 安装包落地两步在',bool(_pf) and bool(_fa))
+-ck('⑧ 落地脚本只认单包 ztjm-suite',"WANT=['ztjm-suite']" in rd('nwrt/scripts/ci/ztjm-preflight.sh') and 'ztjm-suite' in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'))
++_su=step('ZTJM 单包接入（现行 R329 · 主题仓接线补丁）')
++ck('⑧ ZTJM 单包接入一步在（R329 接线补丁）',bool(_su))
++ck('⑧ 主件与转发版都只认单包 ztjm-suite',all('ztjm-suite' in rd(x) for x in ('nwrt/scripts/ci/ztjm-install-suite.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh')))
+ ck('⑧ 不再调用旧主题链（vendor 界面/兜底/入口/契约/回读）',
+    all(k not in y for k in ('nwrt-sync-ztjm-theme.sh','ztjm-fill-vendor.sh','ztjm-entry.sh','verify-runtime-contract.sh','verify-rootfs.py','合并 rootfs')))
+ ck('⑧ 不在编译期 apk add / opkg install','apk add' not in y and 'opkg install' not in y)
+-ck('⑧ GH_TOKEN 与版本锁定 env 在',
+-   'GH_TOKEN' in str(_fa) and 'ZTJM_REQUIRE_LATEST' in str(_pf))
++ck('⑧ GH_TOKEN 与 ZTJM_STRICT=1 在',
++   'GH_TOKEN' in str(_su) and 'ZTJM_STRICT' in str(_su))
+ # ⑨ 板级注入
+ _bd=step('板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）')
+@@ -204,4 +204,21 @@
+ ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
+    'S98nwrt-led-wifi' in _j and '禁止项' in _j and 'USE_PROCD=0' in _j)
++# ⑯ R189 · 对照主题仓 R329 接线补丁收口（防再退回双链 / 防静默装旧包）
++_i=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
++_ly=str((step('摆放定制层') or {}).get('run',''))
++ck('⑯ build.yml 不再调用 ztjm-preflight.sh（无第二套拉最新链）','ztjm-preflight.sh' not in y)
++ck('⑯ ZTJM 单包接入一步 + ZTJM_STRICT=1',bool(_su) and "ZTJM_STRICT: '1'" in y and y.count('ztjm-fetch-apk.sh')==2)
++ck('⑯ 摆放定制层检查主件+转发版两件',
++   all(k in _ly for k in ('ztjm-install-suite.sh','ztjm-fetch-apk.sh')) and 'ztjm-preflight.sh' not in _ly)
++ck('⑯ 主件与主题仓 R329 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='9184b70d225dfc61f53be68615e45dab27c44479eef25523fae769fbf5a53a69')
++ck('⑯ 转发版与主题仓 R329 接线补丁逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='9eb1641c45199e6932c438315ffcfed588b759946d1c685fe046eea7173da6be')
++ck('⑯ 主件带 26 项映射 + R326 出厂 + R328 可改可存硬断言',
++   all(k in _i for k in ('26 项装机映射','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT')))
++ck('⑯ 底座真值回读仍在且含 LED 3 件',
++   bool(step('底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）')) and 'nwrt-led-wifi' in y)
++ck('⑯ MODE 恒 wds 仅作版本戳（6.18 无 mode 维度）',
++   "matrix.mode || 'wds'" in y and '无 mode 维度' in y and 'matrix:' in y)
++ck('⑯ 两份 workflow / 两份门禁逐字节一致',
++   rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml') and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
  print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
  sys.exit(1 if F else 0)
 
 --- nwrt/.github/workflows/build.yml ---
---- R185/nwrt/.github/workflows/build.yml
-+++ R186/nwrt/.github/workflows/build.yml
-@@ -217,4 +217,8 @@
-           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-dts.sh"
-           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
-+          # R186 用户点名：开机静态绿，不闪；只有真实 WiFi 收发包才闪黄。
-+          #   落地 3 个物件（init.d 一次性 + hotplug 事件驱动 + S98 链接），
-+          #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
-+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
+--- f569b36/nwrt/.github/workflows/build.yml
++++ R189/nwrt/.github/workflows/build.yml
+@@ -120,9 +120,10 @@
+           fi
+           echo "[layout] nwrt -> $(readlink -f nwrt)"
+-          # R183：主题只来自主题仓安装包；只核验落地链路两脚本在
+-          for f in nwrt/scripts/ci/ztjm-preflight.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
+-            [ -f "$f" ] || { echo "::error::缺 $f（主题安装包落地链断）"; exit 1; }
++          # R189 / 主题仓 R329 确定答案：接线补丁两件在（主件 + 转发版）。
++          #   固件仓不再维护第二套 ztjm 脚本/配置，preflight(R177) 已从编译链撤下。
++          for f in nwrt/scripts/ci/ztjm-install-suite.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
++            [ -f "$f" ] || { echo "::error::缺 $f（主题仓接线补丁未上传）"; exit 1; }
+           done
+-          echo "[layout] 主题安装包落地链 OK（不注入任何界面/配置）"
++          echo "[layout] ZTJM 单包接入链 OK（不注入任何界面/配置）"
  
-       - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
-@@ -235,5 +239,5 @@
-           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
+       - name: Checkout 上游源码树
+@@ -222,20 +223,18 @@
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
  
--      - name: 底座真值回读（R184 · 主题包不得覆盖 5 项底座）
-+      - name: 底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）
+-      - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
++      - name: ZTJM 单包接入（现行 R329 · 主题仓接线补丁）
          if: steps.gate.outputs.go == 'true'
-         run: |
-@@ -247,5 +251,8 @@
-           grep -Fq '172.10.10.241' files/etc/config/network || { echo "::error::默认 IP 丢失"; exit 1; }
-           grep -Fq 'disable_ipv6=1' files/etc/sysctl.conf || { echo "::error::关 IPv6 丢失"; exit 1; }
--          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 齐（开机绿灯由板级 DTS 保证）"
-+          for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
-+            [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
-+          done
-+          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 / LED 策略 3 件齐（开机静态绿）"
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-          GITHUB_WORKSPACE: ${{ github.workspace }}
+-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+-          ZTJM_REQUIRE_LATEST: 1
+-        run: |
+-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-preflight.sh" 2>&1 | tail -60
+-
+-      - name: 拉取主题仓安装包并落地（R170 · apk 解包）
+-        if: steps.gate.outputs.go == 'true'
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-        run: |
+-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
++          ZTJM_STRICT: '1'
++        run: |
++          # 主题仓 R329 确定答案：build.yml 只此一行接入，全部主题/界面/配置/脚本
++          #   由 ztjm-suite 单包经 ztjm-latest-fetch.sh（固定资产清单 schema 5）
++          #   → ztjm-install-suite.sh（sha256 + 解包进 files/ + 26 项映射
++          #   + R326 出厂 + R328 可改可存硬断言）落地，ZTJM_STRICT=1 缺一拒编。
++          # 6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds，仅作版本戳；
++          #   模式差异由运行期 applyMode 决定，编译期不删任何模式页。
++          MODE="${{ matrix.mode || 'wds' }}" \
++            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh"
  
-       - name: Download sources
-
---- nwrt/config/wds-ap.fragment ---
---- R185/nwrt/config/wds-ap.fragment
-+++ R186/nwrt/config/wds-ap.fragment
-@@ -86,4 +86,10 @@
- #     没有就降级 nwrt-led-traffic 守护并打 WARN，build.yml 产物回读如实记录。
- CONFIG_PACKAGE_kmod-leds-gpio=y
-+# R186 · 用户「有实际 WiFi 数据才闪黄、开机不闪」：
-+#   把闪烁交给【内核 netdev LED trigger】(tx/rx=1, link=0)，不拉任何常驻守护。
-+#   上游 target config-6.18 没开 CONFIG_LEDS_TRIGGER_NETDEV，故在 .config 用
-+#   CONFIG_KERNEL_ 前缀显式打开；这是内核模块符号，不是 luci-app/用户态插件，
-+#   不占运行内存、不 fork、不常驻，符合「插件少 / 资源低 / 不卡顿」口径。
-+CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y
- CONFIG_PACKAGE_hostapd-common=y
- CONFIG_PACKAGE_ubus=y
+       - name: 底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）
 
 --- nwrt/docs/修复日志-全量合并-R1-R179.md ---
---- R185/nwrt/docs/修复日志-全量合并-R1-R179.md
-+++ R186/nwrt/docs/修复日志-全量合并-R1-R179.md
-@@ -4986,2 +4986,78 @@
- 本轮是「来源原则」复核与注入链加固，未改任何板级实体文件；真 `make`、实机绿灯与 7×24 长稳仍需 runner / 实机确认。
+--- f569b36/nwrt/docs/修复日志-全量合并-R1-R179.md
++++ R189/nwrt/docs/修复日志-全量合并-R1-R179.md
+@@ -5062,2 +5062,64 @@
+ 本轮是编译链与运行期 LED 策略的静态自洽加固，未改任何板级实体文件。
  
 +---
 +
-+## R186 LED 行为修正：开机静态绿，只有真实 WiFi 数据才闪黄
++## R189 对照主题仓 R329 接线补丁收口（复核修复轮，静态核验 + 离线桩）
 +
-+> 用户本轮原话：「无线那里就是有数据才闪烁。这才闪烁那个黄灯。开机就是绿灯，
-+> 等有实际的 WiFi 数据连接以后才闪烁。不要一开机就来回闪烁啊」。
-+> 在 R185 干净精简口径上只补「LED 行为」这一件，不引回 114 个 files 层文件。
++> 用户：已按主题仓库要求上传接线补丁文件到固件仓，要求对照主题仓复核修复自己仓库。
++> 核验：线上 6.18 仓 HEAD `f569b36`（2026-12-20 10:20:52，"Add 6.18 ztjm-suite installer"，379 文件）；
++> 主题仓 HEAD `eadd96f`（10:21:20，含 R329/R330），`firmware-integration/6.18/` 两脚本逐字节比对。
 +
-+### 一、旧实现为什么会「一开机就来回闪」
++### 一、上传本身核过了：接线补丁两件都对
 +
-+逐行核 `nwrt/files/etc/init.d/nwrt-led-color`（R104 旧档，R183 起已不注入固件）与
-+`nwrt/files/usr/sbin/nwrt-led-traffic`：
-+
-+- 默认 `LED_TRAFFIC_MODE=alternate` → S98 **开机就拉起常驻守护**
-+  `sh nwrt-led-traffic >/dev/null 2>&1 &`，守护按 `BUSY_S=0.2 / IDLE_S=1` 周期扫描；
-+- 旧版判定源把 `br-lan`/`eth1`/`lan*` 也聚合进去，开机 S98 无线 VAP 还没起，
-+  桥上 ARP/STP/网线包就让守护判「有数据」→ **没连无线也闪黄灯**（R144 已把判定源收窄到无线 VAP）；
-+- 官方 `diag.sh` 的 `set_state boot` 对 `led-boot` 做 timer blink，`led-boot` 已指绿灯 → 开机阶段闪绿。
-+
-+三者叠加就是「一开机就来回闪烁」。用户要的是反过来：**开机静态绿；真实 WiFi 收发包才闪黄**。
-+
-+### 二、R186 实现（零常驻、事件驱动、内核触发）
-+
-+只新增 3 个本仓模板 + 1 个注入脚本，编译期落 3 个物件：
-+
-+| 文件 | 作用 |
++| 文件 | 结论 |
 +|---|---|
-+| `nwrt/scripts/ci/led-wifi.initd` | 一次性 init.d（`USE_PROCD=0`，`START=98`，跑完即退）：绿灯 `trigger=none` + 常亮、红灯 `trigger=none` + 灭 → **开机静态绿**，压住 diag.sh 的 boot blink |
-+| `nwrt/scripts/ci/led-wifi.hotplug` | `/etc/hotplug.d/net/90-nwrt-led-wifi`：仅 `ACTION=add` 且接口名匹配 `phy*-ap*/phy*-sta*/wlan*/wifi*` 时触发，把红灯 netdev trigger 指到该 VAP；不 fork 不 sleep |
-+| `nwrt/scripts/ci/inject-led-wifi.sh` | 编译期拷两份模板进 `openwrt/files/` + 建 `S98nwrt-led-wifi` rc.d 链接 + 硬护栏（禁 timer/heartbeat/blink/sleep/后台守护、必须 USE_PROCD=0 与 link=0） |
++| `nwrt/scripts/ci/ztjm-install-suite.sh`（新增，9360 B） | ✅ 与主题仓 `firmware-integration/6.18/.../ztjm-install-suite.sh` 逐字节一致（sha256 `9184b70d…`），含 R329 新增的 4 条 R328「可改可存」硬断言 |
++| `nwrt/scripts/ci/ztjm-fetch-apk.sh`（替换，1647 B） | ✅ 与主题仓替换版逐字节一致（sha `9eb1641c…`），只做转发：`ZTJM_FIRMWARE_PROFILE` ← `MODE`，调主件 |
++| 两份 build.yml | ✅ 逐字节一致；无 `theme-ztjm.fragment` 写出（符合主题仓 R329「防 feed 包路与单包解包双写」） |
 +
-+闪烁交给**内核 netdev LED trigger**：`tx=1 rx=1 link=0 interval=50` → 空闲 `0,1` 绿、
-+有包 `1,1` 红黄（视觉黄），**link/插线事件不闪**。`device_name` 只认已存在的无线 VAP；
-+S98 射频未起就**不挂 trigger**，保持静态绿，等 hotplug 在 VAP 真正出现时再绑。
-+内核无 netdev trigger 时明确 WARN 并**保持静态绿，不降级常驻守护**（宁可不闪也不开机闪）。
++逐项核过主件 26 项映射与全部硬断言在**主题仓真实资源**里自洽：`--uf-bg:#20242b`、`var API = '/cgi-bin/ztjm-data'`、`data-icon=`、`data-cfg-dirty` 命中 `resources-6.18`；`cfgget) cfgget` / `cfgsave) cfgsave` / `if [ -f "$USERCFG" ]; then` 命中 `usr/sbin/ztjm-role`；`etc/config/ztjm` 含 R326 四项（`WDS_AP` / `.254` / `HE160` / `client`）；39 项映射源零缺失。
 +
-+配套在 `nwrt/config/wds-ap.fragment` 勾 `CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y`：
-+上游 `target config-6.18` 没开 `CONFIG_LEDS_TRIGGER_NETDEV`，故用 OpenWrt `.config` 的
-+`CONFIG_KERNEL_` 前缀打开。**这是内核模块符号，不是 luci-app/用户态插件**，不占运行内存、
-+不 fork、不常驻，符合「插件少 / 资源低 / 不卡顿」。
++### 二、查出的 4 类问题（都要修，前两类是编译链真缺陷）
 +
-+### 三、改动集
++**🔴 1. build.yml 没切链，仍是 R186 双步 —— 两套「拉最新」并存**
++线上仍是 `编译前核验主题仓最新包（R177）` 调 `ztjm-preflight.sh`（25KB，自带固定资产清单核验、`.ready` 缓存、17 项内容契约、`ZTJM_REQUIRE_LATEST=1`）+ `拉取主题仓安装包并落地（R170 · apk 解包）` 调替换版 `ztjm-fetch-apk.sh`。替换版**不读 preflight 缓存**、直接调主件走主题仓 `ztjm-latest-fetch.sh` 的固定资产清单 → 核验了 A、实际装了 B，版本追溯断链，preflight 的 17 项契约不再被消费。
 +
-+只动：两份 `build.yml`（板级注入 step 调 `inject-led-wifi.sh`；底座真值回读 step 补查 LED 3 件）、
-+`nwrt/config/wds-ap.fragment`、两份 `ci-gate.sh`、主日志、配置清单、两份清单，
-+新增 3 个模板脚本（都在 `nwrt/scripts/ci/`，不进 `nwrt/files**`）。
-+**DTS 三份绿灯存档、6 份 BDF、25 份已验证快照、3 个 U-Boot、备份、主题落地链全部逐字节未动。**
++**🔴 2. `ZTJM_STRICT` 没设 → 26 项映射与 R328 断言形同虚设**
++替换版 `STRICT="${ZTJM_PKG_STRICT:-${ZTJM_STRICT:-0}}"` 默认 **0**；线上 step 只传了 `GH_TOKEN`。缺件时主件 `die()` 只 `::warning::` 并 `exit 0` → **装错旧包/空壳包也能编绿刷机白屏**。主题仓 R329 确定答案明确要求 `ZTJM_STRICT=1`。
 +
-+门禁 58 → **66 项**（新增 ⑮ 8 项：模板/脚本齐、板级 step 调用、USE_PROCD=0+绿灯静态、
-+代码行无周期闪/守护、netdev tx/rx/link 与只认无线 VAP、VAP 未起不挂、内核 trigger 已勾、
-+注入脚本 S98 与禁项硬断言）；⑪ 回读断言加 LED 3 件。
++**🟠 3. `inject-dts.sh` 被回退到 R184 版**
++R185 的「本仓存档被改？/ 本仓存档需复核」文案与澄清注释被撤，改回「上游 DTS 漂移？/ 上游改动需复核」→ 门禁 ⑭ 1 项 FAIL，且与「DTS 全用本仓存档强制覆盖上游」原则表述相反（只改报错文字，不改编译行为）。
++
++**🟡 4. 仓根又堆了 4 个补丁包文档碎片 + CHECKSUMS 没重算**
++`变更.diff`、`补丁文件清单.txt`、`覆盖.sh`、`逐行核验说明.md` 随接线补丁上传一起进了仓根；新增主件未登记、两份 build.yml 与 `inject-dts.sh`/`fetch-apk` 哈希变化未回写 → 门禁 ⑬ 两项 FAIL（线上 63/66）。按 R180/R182 精简口径，这 4 件是包内产物、非固件资产，应删；主件必须登记。
++
++### 三、修法（只动 5 类文件，板级/底座/固件内容零改动）
++
++1. **build.yml（两份同步）**：删 preflight step；`拉取主题仓安装包并落地（R170）` 改为 `ZTJM 单包接入（现行 R329 · 主题仓接线补丁）`，`env` 加 `ZTJM_STRICT: '1'`，一行 `MODE="${{ matrix.mode || 'wds' }}" sh …/ztjm-fetch-apk.sh`，去掉 `| tail -60` 保留全日志；`摆放定制层` 的存在性检查改为主件 + 转发版两件；注释写明「6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds 仅作版本戳，模式差异由运行期 applyMode 决定，编译期不删模式页」。step 数 18→17。
++2. **`inject-dts.sh`**：3 处文案修回 R185 本仓存档口径。
++3. **删 4 个仓根碎片**（不碰 14 个固定文件、不碰 `nwrt/scripts` 其它易错常用脚本）。
++4. **门禁两份**：⑧ 两步断言改 R329 单步口径（`_su`、GH_TOKEN + `ZTJM_STRICT`）；新增 **⑯ 9 项防回归**（无 preflight 调用、单步且 STRICT=1、摆放检查两件、主件/转发版与主题仓 sha256 锚点、26 项+R326+R328 断言齐、底座回读含 LED 3 件、MODE 恒 wds 注释、两份 workflow/门禁一致）；④ 主日志/清单章节升级到 R189。66→**75 项**。
++5. **重算** `CHECKSUMS.sha256`（374 条）与全仓文件清单（373 条）；主日志追加 `## R189`、配置清单追加「二十四、」节（固定文件名不改，只追加）。
++
++**一字未动**：3 机型矩阵、一次 make 出 UBOOT+SYS=6 份、只留5、默认 IP/NTP/24h/关 IPv6 底座、DTS 三份绿灯存档/6 份 BDF/25 份快照（锁 PIN `1ccf836…`）、LED 3 件与内核 netdev trigger、86MB 离线包、3 个 U-Boot、备份、14 个固定文件、主题仓接线补丁两脚本（保持与主题仓逐字节一致）。
 +
 +### 四、实证
++
 +| 检查 | 结果 |
 +|---|---|
-+| `ci-gate`（两份） | **66/66 PASS** |
++| `ci-gate`（两份） | **75/75 PASS**（线上修前 63/66） |
 +| `check-principles` / `consolidate-logs --check` / `clean-logs` dry-run | 6/6 / 干净 / 0 碎片 |
-+| 3 个新 sh `sh -n` / 18 run 块 `bash -n` / YAML / 两份 workflow 一致 | 0 失败 |
-+| `inject-led-wifi.sh` 实跑（模拟编译树） | 3 物件落地、S98 链接、禁项护栏通过；实跑中抓到并修掉「禁项扫描误把注释里历史守护名判违规」导致注入 exit 1 的真 bug，改为只扫代码行 |
-+| LED initd 实跑（模拟 sysfs，rc.common 语义追加 start） | 无 VAP：绿 brightness=255 / trigger=none、红灯不挂 trigger、打印「VAP 未起 → 静态绿」；有 VAP：绑定 netdev、tx=1 rx=1 link=0、device_name=phy0-ap0 |
-+| hotplug 实跑（模拟 VAP出现 / 非无线接口两种） | `ACTION=add INTERFACE=phy0-ap0` 绑 netdev 且 dev=phy0-ap0；`eth1` 直接退出不改动 |
-+| 主题落地链 + 底座回读（R184/R185 桩） | 不受影响，回读含 LED 3 件 PASS |
-+| 端到端覆盖 | R185 基线 + R186 补丁 → 与目标树 `diff -qr` 零差异 |
++| YAML / 两份 workflow 一致 / 16 run 块 + 49 sh与模板 + 全 py 语法 | 0 失败 |
++| **主件离线桩 A**（39 文件，逐字节取自主题仓真实资源，`ZTJM_STRICT=1`） | rc=0，落地 40 文件，26 项映射 + UBNT灰/双路径/图标/R326出厂/R328可改可存断言全过，版本戳 `ZTJM_SINGLE_PACKAGE=ztjm-suite / KERNEL=6.18 / PROFILE=wds` |
++| **主件离线桩 B**（空壳包） | `STRICT=1` → rc=1、`::error::` 拒编、报 38 缺项；`STRICT=0` → rc=0 仅 warning（反证 `ZTJM_STRICT=1` 是本轮关键） |
++| 端到端覆盖 | 线上基线 + R189 补丁 → 与目标树 `diff -qr` 零差异 |
 +
 +### 五、下次编译 / 修复参考
-+- 开机若还闪：先看 `[led] R186 PASS` 与 `[led] 无线 VAP 未起 → 静态绿`；查 `/sys/class/leds/*/trigger`
-+  绿灯应为 `none`、红灯 `none`(无 VAP) 或 `netdev`(有 VAP)、`link` 应为 0。
-+- 有 WiFi 数据但不闪：查红灯 `device_name` 是否是真实 VAP、`tx/rx` 是否 1、内核是否编了
-+  `ledtrig-netdev`；无 trigger 时脚本只会 WARN 并保持静态绿，不会偷偷拉守护。
-+- 想关掉流量闪：把 initd 的 `bind_netdev` 调用去掉即可（静态绿是独立函数，不受影响）。
-+- DTS 绿灯存档仍是开机绿的**内核层源头**（R185 原则不变），本轮脚本只管「不闪 / 有数据才闪」。
++- 编译日志应见 `[layout] ZTJM 单包接入链 OK` → `[ztjm-suite-6.18] 解包落地 N 文件` → `✅ 单包装机完成: 26 项映射齐 … R328 可改可存断言过` → `[readback] PASS`。
++- 若出现 `装配树缺 N 项/断言不符` 且 `ZTJM_STRICT=1`：说明拉到的不是主题仓 R329 口径的单包，先看固定资产 `latest-release.json` 的 tag/资产名，不要临时把 STRICT 调 0 绕过去。
++- 主题仓接线补丁再更新：只覆盖 `nwrt/scripts/ci/ztjm-install-suite.sh` 与 `ztjm-fetch-apk.sh` 两件，门禁 ⑯ 的 sha256 锚点会提示需同步，**build.yml 不用动**。
++- `ztjm-preflight.sh` 仍在 `nwrt/scripts/ci/`（易错常用脚本全集按用户原则不删），但 build.yml 调用数必须为 0，第十六段护栏会盯住。
 +
 +### 六、边界（如实）
-+真 `make`、实机灯色、VAP 起来后 netdev trigger 是否按预期闪黄、7×24 长稳仍需 runner / 实机确认；
-+本轮是编译链与运行期 LED 策略的静态自洽加固，未改任何板级实体文件。
++本轮是**静态核验 + 离线装配树桩 + 全仓护栏**，未跑 Actions 真 `make`、未实机刷机；真包下载在沙盒 403（主题仓固定资产清单与签名资产验签也未代跑），runner 有 `GITHUB_TOKEN` 走真实资产。刷机后主题/界面/配置编辑、LED 实机观感、7×24 长稳、无线满速数值仍需实机确认。
 +
 
 --- nwrt/scripts/ci-gate.sh ---
---- R185/nwrt/scripts/ci-gate.sh
-+++ R186/nwrt/scripts/ci-gate.sh
-@@ -44,5 +44,5 @@
- SCR=['nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/ztjm-preflight.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh',
-      'nwrt/scripts/ci/stage-vendor-dl.sh','nwrt/scripts/ci/inject-bdf.sh','nwrt/scripts/ci/inject-dts.sh',
--     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
-+     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
-      'nwrt/scripts/ci-gate.sh','nwrt/scripts/clean-logs.sh','nwrt/scripts/consolidate-logs.py','nwrt/scripts/check-principles.py']
- ck('③ 关键脚本全在',all(ex(x) for x in SCR),[x for x in SCR if not ex(x)])
+--- f569b36/nwrt/scripts/ci-gate.sh
++++ R189/nwrt/scripts/ci-gate.sh
 @@ -59,5 +59,5 @@
  ck('④ 14 个固定文件逐项在',all(ex(x) for x in FIXED),[x for x in FIXED if not ex(x)])
  _main=rd(FIXED[8]); _cur=rd(FIXED[3])
--ck('④ 主日志 R185 章节 + 清单二十二节','## R184' in _main and '## R185' in _main and '二十一、' in _cur and '二十二、' in _cur)
-+ck('④ 主日志 R186 章节 + 清单二十三节','## R185' in _main and '## R186' in _main and '二十二、' in _cur and '二十三、' in _cur)
+-ck('④ 主日志 R186 章节 + 清单二十三节','## R185' in _main and '## R186' in _main and '二十二、' in _cur and '二十三、' in _cur)
++ck('④ 主日志 R189 章节 + 清单二十四节','## R186' in _main and '## R189' in _main and '二十三、' in _cur and '二十四、' in _cur)
  ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R182' in rd('README.md'))
  # ⑤ 默认 IP / 关 IPv6（最小底座）
-@@ -130,8 +130,8 @@
- ck('⑪ artifact 名按机型（无 profile）','VS010-6.18-R183-${{ matrix.device }}' in str(_up.get('with',{}).get('name','')) if _up else False)
- ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
--_rb=step('底座真值回读（R184 · 主题包不得覆盖 5 项底座）')
--ck('⑪ 底座真值回读 step 在（5 项全检 + 不写文件）',
-+_rb=step('底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）')
-+ck('⑪ 底座真值回读 step 在（含 LED 3 件 + 不写文件）',
-    bool(_rb) and all(k in str(_rb.get('run','')) for k in ("clock_hourcycle 'h23'","172.10.10.254","option enabled '1'",'disable_ipv6=1','172.10.10.241'))
--   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ')))
-+   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ')) and 'files/etc/init.d/nwrt-led-wifi' in str(_rb.get('run','')))
- ck('⑪ 编译 step 只一次主 make',sum(str(x.get('run','')).count('make -j') for x in BS)<=3)
- # ⑫ 只留5
-@@ -182,4 +182,26 @@
-    all((R/'nwrt/board'/d/'bdf'/('board-%s.%s'%(d,e))).is_file()
-        for d in ('cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci') for e in ('ipq5018','qcn6122')))
-+# ⑮ R186 · 开机静态绿 / 仅真实 WiFi 数据闪黄 / 零常驻
-+_i=rd('nwrt/scripts/ci/led-wifi.initd'); _h=rd('nwrt/scripts/ci/led-wifi.hotplug'); _j=rd('nwrt/scripts/ci/inject-led-wifi.sh')
-+_frag=rd('nwrt/config/wds-ap.fragment'); _bd_run=str((_bd or {}).get('run',''))
-+ck('⑮ LED 两份模板 + 注入脚本齐',all(ex(x) for x in
-+   ['nwrt/scripts/ci/led-wifi.initd','nwrt/scripts/ci/led-wifi.hotplug','nwrt/scripts/ci/inject-led-wifi.sh']))
-+ck('⑮ 板级注入 step 调用 inject-led-wifi.sh','inject-led-wifi.sh' in _bd_run)
-+ck('⑮ 一次性 USE_PROCD=0 + 绿灯静态 none/on',
-+   'USE_PROCD=0' in _i and 'echo none > "$G/trigger"' in _i and 'max_b "$G"' in _i and '> "$G/brightness"' in _i
-+   and 'USE_PROCD' not in _h)
-+_code='\n'.join(l for l in (_i+'\n'+_h).splitlines() if not l.lstrip().startswith('#'))
-+ck('⑮ 开机不闪：代码行无 timer/heartbeat/blink/sleep/后台守护',
-+   all(k not in _code for k in ('heartbeat','timer','blink','sleep ','nwrt-led-traffic','>/dev/null 2>&1 &'))
-+   and '不拉守护' in _i)
-+ck('⑮ 仅真实 WiFi 数据闪：netdev tx=1 rx=1 link=0 + 只认无线 VAP',
-+   all(k in _i for k in ('echo netdev > "$R/trigger"','echo 1 > "$R/tx"','echo 1 > "$R/rx"','echo 0 > "$R/link"',"phy*-ap*|phy*-sta*|wlan*|wifi*"))
-+   and all(k in _h for k in ('echo 0 > "$R/link"','echo 1 > "$R/tx"','echo 1 > "$R/rx"')) and 'ACTION' in _h and '= add' in _h)
-+ck('⑮ VAP 未起不挂 trigger（开机静态绿，等 hotplug）',
-+   'VAP 未起 → 静态绿' in _i and '无线 VAP 真正出现' in _h and 'grep -qw netdev' in _h)
-+ck('⑮ 内核 netdev trigger 已勾（CONFIG_KERNEL_，非用户态插件）',
-+   'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
-+ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
-+   'S98nwrt-led-wifi' in _j and '禁止项' in _j and 'USE_PROCD=0' in _j)
+@@ -98,12 +98,12 @@
+    len(re.findall(r'^CONFIG_PACKAGE_luci-app-\S+=y',_frag,flags=re.M))<=1)
+ # ⑧ 主题唯一来源
+-_pf=step('编译前核验主题仓最新包（R177 · 版本变了也拉得到）'); _fa=step('拉取主题仓安装包并落地（R170 · apk 解包）')
+-ck('⑧ 编译前核验 + 安装包落地两步在',bool(_pf) and bool(_fa))
+-ck('⑧ 落地脚本只认单包 ztjm-suite',"WANT=['ztjm-suite']" in rd('nwrt/scripts/ci/ztjm-preflight.sh') and 'ztjm-suite' in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'))
++_su=step('ZTJM 单包接入（现行 R329 · 主题仓接线补丁）')
++ck('⑧ ZTJM 单包接入一步在（R329 接线补丁）',bool(_su))
++ck('⑧ 主件与转发版都只认单包 ztjm-suite',all('ztjm-suite' in rd(x) for x in ('nwrt/scripts/ci/ztjm-install-suite.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh')))
+ ck('⑧ 不再调用旧主题链（vendor 界面/兜底/入口/契约/回读）',
+    all(k not in y for k in ('nwrt-sync-ztjm-theme.sh','ztjm-fill-vendor.sh','ztjm-entry.sh','verify-runtime-contract.sh','verify-rootfs.py','合并 rootfs')))
+ ck('⑧ 不在编译期 apk add / opkg install','apk add' not in y and 'opkg install' not in y)
+-ck('⑧ GH_TOKEN 与版本锁定 env 在',
+-   'GH_TOKEN' in str(_fa) and 'ZTJM_REQUIRE_LATEST' in str(_pf))
++ck('⑧ GH_TOKEN 与 ZTJM_STRICT=1 在',
++   'GH_TOKEN' in str(_su) and 'ZTJM_STRICT' in str(_su))
+ # ⑨ 板级注入
+ _bd=step('板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）')
+@@ -204,4 +204,21 @@
+ ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
+    'S98nwrt-led-wifi' in _j and '禁止项' in _j and 'USE_PROCD=0' in _j)
++# ⑯ R189 · 对照主题仓 R329 接线补丁收口（防再退回双链 / 防静默装旧包）
++_i=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
++_ly=str((step('摆放定制层') or {}).get('run',''))
++ck('⑯ build.yml 不再调用 ztjm-preflight.sh（无第二套拉最新链）','ztjm-preflight.sh' not in y)
++ck('⑯ ZTJM 单包接入一步 + ZTJM_STRICT=1',bool(_su) and "ZTJM_STRICT: '1'" in y and y.count('ztjm-fetch-apk.sh')==2)
++ck('⑯ 摆放定制层检查主件+转发版两件',
++   all(k in _ly for k in ('ztjm-install-suite.sh','ztjm-fetch-apk.sh')) and 'ztjm-preflight.sh' not in _ly)
++ck('⑯ 主件与主题仓 R329 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='9184b70d225dfc61f53be68615e45dab27c44479eef25523fae769fbf5a53a69')
++ck('⑯ 转发版与主题仓 R329 接线补丁逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='9eb1641c45199e6932c438315ffcfed588b759946d1c685fe046eea7173da6be')
++ck('⑯ 主件带 26 项映射 + R326 出厂 + R328 可改可存硬断言',
++   all(k in _i for k in ('26 项装机映射','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT')))
++ck('⑯ 底座真值回读仍在且含 LED 3 件',
++   bool(step('底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）')) and 'nwrt-led-wifi' in y)
++ck('⑯ MODE 恒 wds 仅作版本戳（6.18 无 mode 维度）',
++   "matrix.mode || 'wds'" in y and '无 mode 维度' in y and 'matrix:' in y)
++ck('⑯ 两份 workflow / 两份门禁逐字节一致',
++   rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml') and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
  print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
  sys.exit(1 if F else 0)
+
+--- nwrt/scripts/ci/inject-dts.sh ---
+--- f569b36/nwrt/scripts/ci/inject-dts.sh
++++ R189/nwrt/scripts/ci/inject-dts.sh
+@@ -45,9 +45,9 @@
+   fn=${pair##*|}; D="$DST/$fn"
+   grep -q 'R106-LED-BOOT-GREEN' "$D" \
+-    || { echo "::error::R106-hotfix7 $fn 缺开机绿修复标记（上游 DTS 漂移？）"; exit 1; }
++    || { echo "::error::R106-hotfix7 $fn 缺开机绿修复标记（本仓存档被改？）"; exit 1; }
+   grep -q 'led-boot = &led_status_green' "$D" \
+     || { echo "::error::R106-hotfix7 $fn 的 led-boot 仍指红灯（开机红）"; exit 1; }
+   grep -q 'led-running = &led_status_green' "$D" \
+-    || { echo "::error::R104-hotfix1 $fn 的 led-running 不再是绿灯（上游改动需复核）"; exit 1; }
++    || { echo "::error::R104-hotfix1 $fn 的 led-running 不再是绿灯（本仓存档需复核）"; exit 1; }
+   awk '/led_status_green:/,/};/' "$D" | grep -q 'default-state = "on"' \
+     || { echo "::error::R106-hotfix7 $fn 绿灯节点未补 default-state on"; exit 1; }
 
