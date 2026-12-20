@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-# R196 · apk-tools 3 `apk extract` 兼容 shim（纯 Python，零外部依赖）
+# R197 · apk-tools 3 `apk extract` 兼容 shim（纯 Python，零外部依赖）
 # 调用约定：ztjm-apk-extract-shim.py extract --allow-untrusted --destination <dir> <pkg>
 # 用途：25.12 SDK 出品的 .apk 是 ADB 容器（头 ADBd / ADB. + 块序列），
 #   官方用 apk-tools 3 的 `apk extract` 解；GitHub Ubuntu runner 无该工具，
 #   由本 shim 按 apk-tools 源码（src/adb.h / adb.c / extract_v3.c / apk_adb.h）
 #   的 ADB val / 块布局解析，落地与官方 extract 等价的文件树。
+# R197 / #40：新增 adb_decompress —— 按 apk-tools src/adb_comp.c 的
+#   'ADBd'(ADB_COMP_DEFLATE, raw deflate wbits=-15) / 'ADBc'(zstd) / 'ADB.' 还原
+#   压缩层，再按 src/adb.c::__adb_m_stream 读 8 字节 adb_file_header(ADB_FORMAT_MAGIC) 后的块序列。
 # 布局依据（apk-tools master src/）：adb.h 的 ADB val 类型 / adb_block_init /
 #   adb_r_deref、adb.c 的 __adb_m_stream 块遍历、apk_adb.h 的
 #   ADBI_PKG_PATHS / ADBI_DI_FILES / ADBI_FI_NAME / ADBI_FI_TARGET / ADBI_ACL_MODE、
@@ -90,6 +93,35 @@ def build_tree(adb):
             tree[(p, f)] = (rel, mode, tgt, adb.ival(fo[3]))
     return tree
 
+def adb_decompress(d):
+    """按 apk-tools src/adb_comp.c::adb_decompress 还原完整 ADB 文件流。
+
+    R197 / #40 实锤：v1.0.37 的 ztjm-suite apk 头是 'ADBd'（ADB_COMP_DEFLATE），
+    其后是 **raw deflate（wbits=-15）** 压缩的完整 ADB 文件（'ADB.' magic + schema
+    + adb_block 序列），不是 R196 桩假定的「ADBd + 未压缩块」。日志前 16 字节
+    41444264 ecbd0978 54d77930 2cdb3836 即 'ADBd' + raw deflate 流的开头。
+    兼容：'ADB.'(无压缩) / 'ADBd'(deflate) / 'ADBc'(zstd+spec, 尽力而为) /
+          早期 ADBd 未压缩桩（deflate 解压失败时按块布局回退）。
+    """
+    import zlib
+    if d[:4] == b'ADB.': return d
+    if d[:4] == b'ADBd':
+        try:
+            dec = zlib.decompressobj(-15)          # apk_istream_deflate = raw deflate
+            return dec.decompress(d[4:]) + dec.flush()
+        except zlib.error:
+            return d                                # 早期未压缩桩：块直接跟 4 字节头
+    if d[:4] == b'ADBc':                            # ADB_COMP_ZSTD + adb_compression_spec
+        alg = d[4] if len(d) > 4 else 0
+        off = 4 + 2
+        try:
+            import zstandard as zs
+            return zs.ZstdDecompressor().decompress(d[off:])
+        except ImportError:
+            raise SystemExit('ADBc 压缩容器需 python zstandard 或官方 apk extract（设 ZTJM_SDK_DIR）')
+    if d[:3] == b'ADB': return d
+    raise SystemExit('未知 ADB 压缩头：%s' % d[:4].hex())
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] != 'extract': raise SystemExit('只支持 extract 子命令')
@@ -103,10 +135,14 @@ def main():
     if not dest or not pkg or not os.path.isfile(pkg): raise SystemExit('缺 --destination 或包不存在')
     d = open(pkg, 'rb').read()
     if d[:3] != b'ADB': raise SystemExit('不是 apk v3 ADB 容器（头非 ADB）')
-    # 兼容官方 8 字节 adb_file_header 与 ADBd 4 字节变体：自动探测块起点
-    best, bestblk = None, []
-    for start in (8, 4, 12):
-        bl = blocks(d, start)
+    stream = adb_decompress(d)
+    # 官方 ADB 文件头（magic 0x2e424441='ADB.' + schema）之后才是 adb_block 序列；
+    # 早期 ADBd 未压缩桩的块直接跟在 4 字节头后，自动探测兼容。
+    if u32(stream, 0) == 0x2e424441: starts = (8,)
+    else: starts = (4, 8, 12)
+    best, bestblk, besttree = None, [], None
+    for start in starts:
+        bl = blocks(stream, start)
         adbblob = next((p for t, p in bl if t == 0), b'')
         if len(adbblob) >= 8 and adbblob[0] == 0:
             try:

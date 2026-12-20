@@ -1,23 +1,27 @@
-rax3000q-6.18-R196 累积补丁文件清单（逐文件字节数 + SHA256）
+rax3000q-6.18-R197 累积补丁文件清单（逐文件字节数 + SHA256）
 生成时间: 2026-12-20
-基线: 线上 33218d7（#39 编译失败的那版；本包修 ADBd v3 容器拒编 + 同步主题仓 6.18 R346 主件）
-新增 1 / 修改 10 / 删除 0
+基线: 线上 26224cd（#40 编译失败版；修 shim 无 x 位 + ADBd deflate 真实包解包）
+新增 0 / 修改 10 / 删除 5
 
 ── 修改 ──
-  ~     26198  678b9b7c4d944b1d3ab0d98f65ddcd1ad7db0ea8a6656011600b192bd3335d5c  .github/workflows/build.yml
-  ~     40737  ab348ef6ebf744050ba296ed9ce1fd24a9d7015a3e94574e2a7004116c1a476a  CHECKSUMS.sha256
-  ~     15386  3aa573dd2a977e7ffe45ac9ca60235a66f3079de9d3f11ee07b991feeee030e5  README.md
-  ~     18433  b0839cd96c515a62194a3dac93dc5b4a028f23515d86215ce168885a0e96f7e4  VS010-6.18-配置清单-R179.md
-  ~     27682  c6f4dcca532a033aff5a07ce30cf88a05480ea0279d73fe105b4a24b06c23557  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-  ~     30207  6ef13cd9781430a4660b02bb413f672f01903c261934fb18e179d90fe9a08e87  ci-gate.sh
-  ~     26198  678b9b7c4d944b1d3ab0d98f65ddcd1ad7db0ea8a6656011600b192bd3335d5c  nwrt/.github/workflows/build.yml
-  ~    483116  93043fc330145c108f83ef6d18194f3767252acb6f41ca317288b76b5a5fbfae  nwrt/docs/修复日志-全量合并-R1-R179.md
-  ~     30207  6ef13cd9781430a4660b02bb413f672f01903c261934fb18e179d90fe9a08e87  nwrt/scripts/ci-gate.sh
-  ~     22827  6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca  nwrt/scripts/ci/ztjm-install-suite.sh
+  ~     27030  ce29d902fa5027b6fdd26b9800c6093ce92834bc63422999b42fd79e16c12ed9  .github/workflows/build.yml
+  ~     40737  1c892088abb19ba929729f1f5d00051914feec945f079de0d8c18c046c2dbce6  CHECKSUMS.sha256
+  ~     15464  2634ab727d33928edd1e65a43fd03f7ce34c1cf52b8196e7f25bdaa4eebeec17  README.md
+  ~     18848  689b26a650ba33f5292ad264c58409e8be84017898b0521bd6a9c7163f28ddb9  VS010-6.18-配置清单-R179.md
+  ~     27682  87367a1ab38d491beb379381c267b74c7d13f4f1238de68d86844892f551fccf  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+  ~     31823  d0cc0441819ff8ae9ac0cce4ed45c83337c3a44dcf6294def7ee39758a07b975  ci-gate.sh
+  ~     27030  ce29d902fa5027b6fdd26b9800c6093ce92834bc63422999b42fd79e16c12ed9  nwrt/.github/workflows/build.yml
+  ~    490903  a5355d2d62f0b6a23a399b883d843e5dc31b6ab8311a23e96c1d04cb12fb07c2  nwrt/docs/修复日志-全量合并-R1-R179.md
+  ~     31823  d0cc0441819ff8ae9ac0cce4ed45c83337c3a44dcf6294def7ee39758a07b975  nwrt/scripts/ci-gate.sh
+  ~      8628  ac26a0da2af20f48d04c9879574e674193157679353d7ec42ec5da126de4efad  nwrt/scripts/ci/ztjm-apk-extract-shim.py
 
 ── 新增 ──
-  +      6623  8617f4ae092282528df0a66a10c3cf53804706aa776563b9006f8095c21b79cf  nwrt/scripts/ci/ztjm-apk-extract-shim.py
 
 ── 删除 ──
+  - 删除清单-R196.txt
+  - 变更.diff
+  - 补丁文件清单.txt
+  - 覆盖.sh
+  - 逐行核验说明.md
 
-总计 11 个变更文件 / 727614 字节 / 0 删除项
+总计 10 个变更文件 / 719968 字节 / 5 删除项
