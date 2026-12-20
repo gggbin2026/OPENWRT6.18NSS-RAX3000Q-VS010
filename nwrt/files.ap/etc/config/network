@@ -1,0 +1,47 @@
+# R137 · AP 接入点固件出厂：静态管理地址 172.10.10.241/22（借鉴 5.4 老仓结果口径）
+#   🔴 根因复盘（2026-12-13 实机 AP 日志）：R76 把 AP 出厂设成 proto=dhcp，
+#      用户电脑按 banner 手动设 172.10.10.x/22、局域网无 DHCP 服务端 →
+#      udhcpc 拿不到租约，netifd 不给 br-lan 配地址；且 dhcp.script 的 deconfig
+#      会 `ip -4 addr flush dev br-lan`，把 R103/R132/R133 的临时回落地址一并冲掉，
+#      S28 的 90s 观察窗一过就再没人补 → `ip a` 里 br-lan 恒无 inet，
+#      http://172.10.10.241 自然进不去 WEB。R132/R133 都在「跟 netifd 抢同一接口」，
+#      属治标，所以反复修反复坏。
+#   5.4 老仓实读：vs010-mode 开机早期加「AP 管理别名 172.10.10.241/22 常驻」，
+#      vs010-tick 单进程分频 dhcp_fallback 持续守护，uci network.lan.ipaddr 恒留 .241
+#      → 结果就是「刷完输入 .241 就能进设置页」。本仓有零常驻红线，不搬 5.4 的
+#      常驻 tick，改为让 netifd 自己管静态地址（static proto 无 udhcpc、无 deconfig
+#      flush），这是最稳的 6.18 化等价物；S99 再加一道只读兜底。
+#   「自动获取（DHCP）」不再是出厂默认，但仍可在设置页手动切（lan_proto=dhcp），
+#      此时 S28 回落 + hotplug + S99 三层守护照旧，能力不删。
+# WDS / AP 共用同一套纯二层桥框架；模式差异由 nwrt-apply-mode 运行期只改 wireless。
+# 实际端口成员由 bridge-netfix 按 sysfs 动态补齐，这里只定框架
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config device 'br_lan'
+	option name 'br-lan'
+	option type 'bridge'
+	# R63：STP 全关（用户实测开启后有线特别慢且引发其它问题）
+	option stp '0'
+	option ipv6 '0'
+	# R73：纯二层 WDS/AP 不需要 IGMP snooping / 组播查询器
+	#   开着会让组播帧进 Linux 桥的 snooping 软转路径（NSS 卸载的包本来不进桥），
+	#   白白吃 CPU；关掉后组播按普通二层泛洪，对纯桥最省。
+	option igmp_snooping '0'
+	option multicast_querier '0'
+	# ports 由 bridge-netfix 按 sysfs 动态补齐（必须写在本 device 段，不是 interface 段）
+
+# R76：AP 出厂 proto dhcp —— 不写 ipaddr/netmask，由上级 DHCP 分配。
+#   defaultroute=0 / peerdns=0：纯二层 AP 不要默认路由、不改 resolv.conf，
+#   避免每台 AP 都抢网关与 DNS。delegate=0 配合 IPv6 全关。
+#   手动静态模式由界面写入 lan_proto=static，脚本再下发 ipaddr/netmask。
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '172.10.10.241'
+	option netmask '255.255.252.0'
+	option delegate '0'
+	option ipv6 '0'

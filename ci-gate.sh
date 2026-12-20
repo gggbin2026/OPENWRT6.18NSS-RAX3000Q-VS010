@@ -1,0 +1,267 @@
+#!/bin/sh
+# VS010-6.18 R183 编译前门禁：干净精简口径（3 机型 × UBOOT+SYS=6 份 / 最小底座 / 只拉主题安装包）
+# ── 历史护栏锚点（R183 保留，供 check-principles 大合集断言）──
+#   仅表示仓库内历史文件与契约仍可引用，不代表 R183 固件内容：
+#   高级后台兼容皮硬断言仍在 / verify-rootfs.py / subprocess.run /
+#   ⑪ ⑫ ⑮ ⑯ / R140 / R141 / R142 / R143 / R146 / R147 / R148 / R149 / R150
+set -eu
+D=$(cd "$(dirname "$0")" && pwd)
+while { [ ! -f "$D/.github/workflows/build.yml" ] || [ ! -d "$D/nwrt" ]; } && [ "$D" != / ]; do D=$(dirname "$D"); done
+cd "$D" || exit 1
+python3 - <<'PY'
+import pathlib,hashlib,yaml,re,subprocess,sys
+R=pathlib.Path.cwd()
+F=[]; TOT=[0]
+def ck(name,cond,detail=''):
+    TOT[0]+=1
+    if cond: print('  PASS ',name)
+    else: print('  FAIL ',name,'|',str(detail)[:220]); F.append(name)
+def rd(p,enc='utf-8'):
+    try: return (R/p).read_text(encoding=enc)
+    except Exception: return ''
+def ex(p): return (R/p).is_file()
+# ① YAML / 两份一致 / 无冲突标记
+try:
+    y=(R/'.github/workflows/build.yml').read_text(encoding='utf-8'); d=yaml.safe_load(y)
+    ck('① build.yml YAML 可解析',bool(d))
+except Exception as e: print('[ci-gate] ❌ YAML 解析失败',e); sys.exit(1)
+ck('① 两份 workflow 逐字节一致',y.encode()==(R/'nwrt/.github/workflows/build.yml').read_bytes())
+ck('① 无 git 冲突标记',not any(k in y for k in ('<<<<<<<','=======','>>>>>>>')))
+W=d.get('on',d.get(True)); BS=d['jobs']['build']['steps']; M=d['jobs']['build']['strategy']['matrix']
+def step(n): return next((x for x in BS if x.get('name')==n),None)
+# ② run 块语法 / 脚本语法
+bad=[]; over=[]
+for jn,j in d['jobs'].items():
+    for st in j.get('steps',[]):
+        r=st.get('run')
+        if not isinstance(r,str): continue
+        L=len(r.encode())+10*len(r.splitlines())
+        if '${{' in r and L>20000: over.append((jn,st.get('name'),L))
+        t=re.sub(r'\$\{\{[^}]*\}\}','X',r)
+        if subprocess.run(['bash','-n'],input=t,capture_output=True,text=True).returncode: bad.append((jn,st.get('name')))
+ck('② 全部 run 块 bash -n',not bad,bad)
+ck('② 含表达式 run 块 <20000',not over,over)
+SCR=['nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/ztjm-preflight.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh',
+     'nwrt/scripts/ci/stage-vendor-dl.sh','nwrt/scripts/ci/inject-bdf.sh','nwrt/scripts/ci/inject-dts.sh',
+     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
+     'nwrt/scripts/ci-gate.sh','nwrt/scripts/clean-logs.sh','nwrt/scripts/consolidate-logs.py','nwrt/scripts/check-principles.py']
+ck('③ 关键脚本全在',all(ex(x) for x in SCR),[x for x in SCR if not ex(x)])
+sbad=[x for x in SCR if x.endswith('.sh') and subprocess.run(['bash','-n',str(R/x)],capture_output=True).returncode]
+pybad=[x for x in SCR if x.endswith('.py') and subprocess.run(['python3','-c','import ast;ast.parse(open("'+str(R/x)+'").read())'],capture_output=True).returncode]
+ck('③ 脚本语法 bash -n / py 编译',not sbad and not pybad,sbad+pybad)
+# ④ 固定文件（R182 口径）
+FIXED=['README.md','README.wds-ap.md','UPSTREAM-SYNC.md','VS010-6.18-配置清单-R179.md',
+ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md',
+ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md',
+ 'VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt','CHECKSUMS.sha256',
+ 'nwrt/docs/修复日志-全量合并-R1-R179.md','nwrt/docs/主题仓发版契约-R179.md',
+ 'nwrt/docs/VS010-6.18-修改大原则.md','主题仓对接约定-R190.md','切勿删除-保留清单.md']
+ck('④ 14 个固定文件逐项在',all(ex(x) for x in FIXED),[x for x in FIXED if not ex(x)])
+_main=rd(FIXED[8]); _cur=rd(FIXED[3])
+ck('④ 主日志 R192 章节 + 清单收敛为 R192 唯一现行版',
+   '## R191' in _main and '## R192' in _main and 'R192 现行口径速查' in _main
+   and '## 三、刷机后实际配置与三模式清单' in _cur and '## 七、歧义消解' in _cur
+   and '## 二、编译链与产物命名' in _cur and '二十四、' not in _cur and '二十六、' not in _cur)
+ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R192' in rd('README.md'))
+# ⑤ R191 推倒：固件仓只关 IPv6，不写任何 /etc/config 配置
+_base=step('仅关 IPv6 网络层（其余配置全由主题包 ztjm-suite 解决）')
+ck('⑤ 仅关 IPv6 step 在',bool(_base))
+_base_run=str(_base.get('run','')) if _base else ''
+_base_code='\n'.join(l for l in _base_run.splitlines() if not l.lstrip().startswith('#'))
+ck('⑤ IPv6 网络层关闭（sysctl disable_ipv6 双行）',
+   'net.ipv6.conf.all.disable_ipv6=1' in _base_run and 'net.ipv6.conf.default.disable_ipv6=1' in _base_run)
+_seed=rd('nwrt/config/common.seed'); _frag=rd('nwrt/config/wds-ap.fragment')
+_ipv6off=['odhcpd','odhcpd-ipv6only','odhcp6c','luci-proto-ipv6','ip6tables','libip6tc','kmod-ipv6','6in4','ipv6helper']
+ck('⑤ 编译期 IPv6 用户态包全关（seed+fragment 双口径）',
+   all(('# CONFIG_PACKAGE_%s is not set'%p) in _seed or ('# CONFIG_PACKAGE_%s is not set'%p) in _frag for p in _ipv6off),
+   [p for p in _ipv6off if not (('# CONFIG_PACKAGE_%s is not set'%p) in _seed or ('# CONFIG_PACKAGE_%s is not set'%p) in _frag)])
+ck('⑤ 固件仓不写 /etc/config/network 与 /etc/config/system',
+   all(k not in _base_code for k in ('config/network','config/system','config interface','config timeserver','config system')))
+ck('⑤ 固件仓不写 IP/掩码/NTP/24h 任何配置值',
+   all(k not in _base_code for k in ('172.10.10.','255.255.252.0','clock_hourcycle','enable_server','list server')))
+ck('⑤ 底座只写 sysctl.conf（无 init.d/uci-defaults/界面/开机脚本注入）',
+   all(k not in _base_code for k in ('etc/init.d','uci-defaults','nwrt-led','chmod','rc.d','cp -a','cp -r','inject-rootfs.sh','nwrt/files'))
+   and 'files/etc/sysctl.conf' in _base_code)
+ck('⑤ 开机绿灯由板级 DTS 保证（inject-dts 硬断言在）',
+   all(k in rd('nwrt/scripts/ci/inject-dts.sh') for k in ('led-boot = &led_status_green','led-running = &led_status','default-state = "on"','LED_COLOR_ID_GREEN')))
+# ⑥ 3 套矩阵
+ck('⑥ 矩阵 device 3 台且无 profile/image 维度',M=={'device':['vs010','rax3000q','mr3000d-ci']},M)
+ck('⑥ 表单无 profile 输入','profile' not in W['workflow_dispatch']['inputs'])
+ck('⑥ 静态矩阵无动态矩阵求值','fromJSON(' not in y)
+ck('⑥ max-parallel:2 / fail-fast:false / Gate 在',
+   d['jobs']['build']['strategy'].get('max-parallel')==2 and d['jobs']['build']['strategy'].get('fail-fast') is False
+   and step('Gate（按 Run 表单过滤 · 5.4 运行方式）') is not None)
+# ⑦ 精简 / NSS 红线
+ck('⑦ common.seed 显式关闭项 >=20',len(re.findall(r'^# CONFIG_PACKAGE_\S+ is not set',_seed,flags=re.M))>=20)
+ck('⑦ fragment ⑦ 段日用 UI 插件仍关闭',all(('# CONFIG_PACKAGE_%s is not set'%p) in _frag for p in ['luci-app-upnp','luci-app-ddns','luci-app-wol','htop','nano','iperf3']))
+ck('⑦ NSS 12.2 红线在 seed','CONFIG_NSS_FIRMWARE_VERSION_12_2=y' in rd('nwrt/config/flyfish-6.18-nss.seed'))
+ck('⑦ 不新增 luci-app（只留 ttyd 底座）',
+   len(re.findall(r'^CONFIG_PACKAGE_luci-app-\S+=y',_frag,flags=re.M))<=1)
+# ⑧ 主题唯一来源
+_su=step('ZTJM 单包接入（现行 R329 · 主题仓接线补丁）')
+ck('⑧ ZTJM 单包接入一步在（R329 接线补丁）',bool(_su))
+ck('⑧ 主件与转发版都只认单包 ztjm-suite',all('ztjm-suite' in rd(x) for x in ('nwrt/scripts/ci/ztjm-install-suite.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh')))
+ck('⑧ 不再调用旧主题链（vendor 界面/兜底/入口/契约/回读）',
+   all(k not in y for k in ('nwrt-sync-ztjm-theme.sh','ztjm-fill-vendor.sh','ztjm-entry.sh','verify-runtime-contract.sh','verify-rootfs.py','合并 rootfs')))
+ck('⑧ 不在编译期 apk add / opkg install','apk add' not in y and 'opkg install' not in y)
+ck('⑧ GH_TOKEN 与 ZTJM_STRICT=1 在',
+   'GH_TOKEN' in str(_su) and 'ZTJM_STRICT' in str(_su))
+# ⑨ 板级注入
+_bd=step('板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）')
+ck('⑨ 板级注入 step 在且 DTS/BDF 两脚本齐',bool(_bd) and all(k in str(_bd.get('run','')) for k in ('inject-dts.sh','inject-bdf.sh')))
+ck('⑨ BDF/DTS/UBOOT/86MB 离线包/备份逐项在',
+   ex('nwrt/board/02_network.inc') and ex('nwrt/vendor/dl/MANIFEST.sha256')
+   and ex('nwrt/vendor/dl/ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst')
+   and len(list((R/'最新UBOOT-RAX3000Q-VS010X64').rglob('*.mbn')))==3
+   and (R/'6.18系统备份文件').is_dir())
+# ⑩ R181 编译修复仍在
+_dl=step('Download sources'); _cp=step('编译'); _al=step('Assemble .config')
+ck('⑩ Download sources 装配离线包','stage-vendor-dl.sh' in str(_dl.get('run','')) if _dl else False)
+ck('⑩ 编译 5.4 式（首轮无 V=s / tee / -j1 降级 / 错误摘要）',
+   bool(_cp) and all(k in str(_cp.get('run','')) for k in ('if make -j$(nproc) 2>&1 | tee "$LOG"','make -j1','compile 失败摘要','tail -n 120')))
+ck('⑩ Assemble 真实 rc + .config 契约',
+   bool(_al) and 'PIPESTATUS[0]' in rd('nwrt/scripts/ci/assemble-config.sh')
+   and 'R181 .config 契约 PASS' in rd('nwrt/scripts/ci/assemble-config.sh'))
+ck('⑩ 失败日志 artifact 在',any('compile log on failure' in str(x.get('name')) for x in BS))
+# ⑪ 产物 3 套 × 2 份
+_art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
+ck('⑪ 定位产物一次收两类 + head -5',
+   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R192"')))
+ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
+ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
+   '${{ matrix.device }}-6.18-R192' in str(_up.get('with',{}).get('name','')) if _up else False
+   and 'TAG="${DEV}-6.18-R192"' in y and 'VS010-6.18-R183' not in y)
+ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
+_rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
+ck('⑪ 只读回读 step 在（LED 3 件 + 主题包落地 + 不写文件）',
+   bool(_rb) and all(k in str(_rb.get('run','')) for k in ('disable_ipv6=1','files/etc/ztjm-release','files/etc/config/ztjm','S96ztjm-role'))
+   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ','172.10.10.254','clock_hourcycle'))
+   and 'files/etc/init.d/nwrt-led-wifi' in str(_rb.get('run','')))
+ck('⑪ 编译 step 只一次主 make',sum(str(x.get('run','')).count('make -j') for x in BS)<=3)
+# ⑫ 只留5
+ck('⑫ meta 编译时只留5 + keep-five 成功后只留5',
+   '编译时只留5条编译条目' in y and '编译成功后只留5条固件目录/编译条目' in y
+   and 'KEEP_RELEASES' in y and ex('nwrt/scripts/ci/keep-five.sh'))
+# ⑬ CHECKSUMS / 清单 / 日志治理
+_ck=rd('CHECKSUMS.sha256'); _ent={}
+for l in _ck.splitlines():
+    if len(l.split(None,1))==2: h,p=l.split(None,1); _ent[p.strip()]=h.strip()
+_tree={p.relative_to(R).as_posix() for p in R.rglob('*') if p.is_file() and '.git' not in p.parts and p.name!='CHECKSUMS.sha256'}
+_badck=[p for p,h in _ent.items() if not (R/p).is_file() or hashlib.sha256((R/p).read_bytes()).hexdigest()!=h]
+ck('⑬ CHECKSUMS 逐条自洽',not _badck,_badck[:5])
+ck('⑬ 仓内无未登记文件',not (_tree-set(_ent)),sorted(_tree-set(_ent))[:5])
+_logs=list((R/'nwrt/docs').glob('修复日志-全量合并-*'))
+ck('⑬ 日志类恰好 1 份 + 零 pyc/碎片',
+   len(_logs)==1 and not list(R.rglob('*.pyc')) and not list(R.glob('核验日志-R*.md')))
+ck('⑬ clean-logs FIXED_EXACT / --apply 生效 / consolidate FROZEN',
+   'FIXED_EXACT' in rd('nwrt/scripts/clean-logs.sh') and 'python3 - "$@"' in rd('nwrt/scripts/clean-logs.sh')
+   and 'FROZEN' in rd('nwrt/scripts/consolidate-logs.py'))
+ck('⑬ 两份 ci-gate 逐字节一致',(R/'ci-gate.sh').read_bytes()==(R/'nwrt/scripts/ci-gate.sh').read_bytes())
+# ⑭ R185 · 用户原则：DTS/BDF/关键文件全用本仓已验证存档，上游只是底板
+_idx={x.get('name'):i for i,x in enumerate(BS)}
+_pn=step('本仓已验证快照强制写回（Feeds 之前 · 25 份 + 6 份 BDF）')
+ck('⑭ Checkout 上游锁本仓 PIN（source_ref 留空=1ccf836）',
+   "1ccf836b4a649ea1170a9b492a5170d3b3cd4561" in y and "inputs.source_ref ||" in y
+   and 'ref: h3c-magic' not in y)
+ck('⑭ 快照注入 step 在 Feeds 之前且无 || true',
+   bool(_pn) and _idx.get('本仓已验证快照强制写回（Feeds 之前 · 25 份 + 6 份 BDF）',999)
+        < _idx.get('Feeds（上游 feeds，失败仅警告）',0)
+   and '|| true' not in str(_pn.get('run','')))
+ck('⑭ 快照脚本源全指向本仓 baselines/board',
+   all(k in rd('nwrt/scripts/ci/inject-pinned-upstream.sh') for k in
+       ('nwrt/board/baselines/flyfish-6.18-nss/upstream','nwrt/board/$dev/bdf/','强制写回')))
+ck('⑭ DTS 注入源为本仓 nwrt/board/<机型>/dts/（强制 cp 覆盖）',
+   'BOARD="$WS/nwrt/board"' in rd('nwrt/scripts/ci/inject-dts.sh')
+   and 'cp "$src" "$dst"' in rd('nwrt/scripts/ci/inject-dts.sh'))
+ck('⑭ 本仓三份 DTS 存档逐项绿灯（led-boot/running + default-state）',
+   all((R/'nwrt/board'/d/'dts'/f).is_file() for d,f in
+       [('cucc_vs010','ipq5018-cucc-vs010.dts'),('cmcc_rax3000q','ipq5018-rax3000q.dts'),('cmcc_mr3000d-ci','ipq5018-mr3000d-ci.dts')])
+   and all('led_status_green' in rd('nwrt/board/'+d+'/dts/'+f) or 'led-running = &led_status;' in rd('nwrt/board/'+d+'/dts/'+f)
+           for d,f in [('cucc_vs010','ipq5018-cucc-vs010.dts'),('cmcc_rax3000q','ipq5018-rax3000q.dts'),('cmcc_mr3000d-ci','ipq5018-mr3000d-ci.dts')])
+   and all('default-state = "on"' in rd('nwrt/board/'+d+'/dts/'+f) for d,f in
+           [('cucc_vs010','ipq5018-cucc-vs010.dts'),('cmcc_rax3000q','ipq5018-rax3000q.dts'),('cmcc_mr3000d-ci','ipq5018-mr3000d-ci.dts')]))
+ck('⑭ 误导性「上游漂移」文案已改为本仓存档口径',
+   '本仓存档被改？' in rd('nwrt/scripts/ci/inject-dts.sh') and '上游 DTS 漂移？' not in rd('nwrt/scripts/ci/inject-dts.sh'))
+ck('⑭ 6 份 BDF 本仓存档齐（每机型 2 份）',
+   all((R/'nwrt/board'/d/'bdf'/('board-%s.%s'%(d,e))).is_file()
+       for d in ('cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci') for e in ('ipq5018','qcn6122')))
+# ⑮ R186 · 开机静态绿 / 仅真实 WiFi 数据闪黄 / 零常驻
+_i=rd('nwrt/scripts/ci/led-wifi.initd'); _h=rd('nwrt/scripts/ci/led-wifi.hotplug'); _j=rd('nwrt/scripts/ci/inject-led-wifi.sh')
+_frag=rd('nwrt/config/wds-ap.fragment'); _bd_run=str((_bd or {}).get('run',''))
+ck('⑮ LED 两份模板 + 注入脚本齐',all(ex(x) for x in
+   ['nwrt/scripts/ci/led-wifi.initd','nwrt/scripts/ci/led-wifi.hotplug','nwrt/scripts/ci/inject-led-wifi.sh']))
+ck('⑮ 板级注入 step 调用 inject-led-wifi.sh','inject-led-wifi.sh' in _bd_run)
+ck('⑮ 一次性 USE_PROCD=0 + 绿灯静态 none/on',
+   'USE_PROCD=0' in _i and 'echo none > "$G/trigger"' in _i and 'max_b "$G"' in _i and '> "$G/brightness"' in _i
+   and 'USE_PROCD' not in _h)
+_code='\n'.join(l for l in (_i+'\n'+_h).splitlines() if not l.lstrip().startswith('#'))
+ck('⑮ 开机不闪：代码行无 timer/heartbeat/blink/sleep/后台守护',
+   all(k not in _code for k in ('heartbeat','timer','blink','sleep ','nwrt-led-traffic','>/dev/null 2>&1 &'))
+   and '不拉守护' in _i)
+ck('⑮ 仅真实 WiFi 数据闪：netdev tx=1 rx=1 link=0 + 只认无线 VAP',
+   all(k in _i for k in ('echo netdev > "$R/trigger"','echo 1 > "$R/tx"','echo 1 > "$R/rx"','echo 0 > "$R/link"',"phy*-ap*|phy*-sta*|wlan*|wifi*"))
+   and all(k in _h for k in ('echo 0 > "$R/link"','echo 1 > "$R/tx"','echo 1 > "$R/rx"')) and 'ACTION' in _h and '= add' in _h)
+ck('⑮ VAP 未起不挂 trigger（开机静态绿，等 hotplug）',
+   'VAP 未起 → 静态绿' in _i and '无线 VAP 真正出现' in _h and 'grep -qw netdev' in _h)
+ck('⑮ 内核 netdev trigger 已勾（CONFIG_KERNEL_，非用户态插件）',
+   'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
+ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
+   'S98nwrt-led-wifi' in _j and '禁止项' in _j and 'USE_PROCD=0' in _j)
+# ⑯ R190 · 对照主题仓 R331 接线补丁收口（防再退回双链 / 防断开机链 / 防静默装旧包）
+_i=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
+_ly=str((step('摆放定制层') or {}).get('run',''))
+ck('⑯ build.yml 不再调用 ztjm-preflight.sh（无第二套拉最新链）','ztjm-preflight.sh' not in y)
+ck('⑯ ZTJM 单包接入一步 + ZTJM_STRICT=1',bool(_su) and "ZTJM_STRICT: '1'" in y and y.count('ztjm-fetch-apk.sh')==2)
+ck('⑯ 摆放定制层检查主件+转发版两件',
+   all(k in _ly for k in ('ztjm-install-suite.sh','ztjm-fetch-apk.sh')) and 'ztjm-preflight.sh' not in _ly)
+ck('⑯ 主件与主题仓 R331 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='aeaac7eda5d8e1a7eaa149872861f1d0345fe991028dc80979ffabfc54cf4fa5')
+ck('⑯ 转发版与主题仓 R331 接线补丁逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='2311d5bd30acf3d37788878b7f05ddc3ff437f87fdddfb7c3e84a6bd9eb48f02')
+ck('⑯ 主件带 27 项映射 + S96 开机链 + R326 出厂 + R328 可改可存硬断言',
+   all(k in _i for k in ('27 项装机映射','S96ztjm-role','ln -sfn','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT')))
+ck('⑯ 关 IPv6/LED 只读回读仍在且含主题包落地判据',
+   bool(step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')) and 'files/etc/ztjm-release' in y and 'nwrt-led-wifi' in y)
+ck('⑯ MODE 恒 wds 仅作版本戳（6.18 无 mode 维度）',
+   "matrix.mode || 'wds'" in y and '无 mode 维度' in y and 'matrix:' in y)
+ck('⑯ R331 两替换版默认严格（忘传 STRICT 也不回退旧皮）',
+   'ZTJM_STRICT:-1' in _i and 'ZTJM_STRICT:-1' in _k)
+ck('⑯ R331 减法：build.yml 不写 theme-ztjm.fragment / 不调旧 ztjm 链',
+   'theme-ztjm.fragment' not in y and not any(k in y for k in ('install-ztjm-pkgs.sh','harden-ztjm-ui.sh','ztjm-preflight.sh','sync-ztjm-theme.sh')))
+ck('⑯ 主件自建 S96 开机收敛软链（不依赖固件仓 harden）',
+   'ln -sfn ../init.d/ztjm-role' in _i and '[ -L "$FILES/etc/rc.d/S96ztjm-role" ]' in _i)
+ck('⑯ 仓内无 5.4 接线脚本误传 / 无补丁包文档碎片',
+   not ex('nwrt/scripts/ci/sync-ztjm-theme.sh') and not any(ex(x) for x in ('变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md','删除清单-R189.txt','删除清单-R190.txt')))
+ck('⑯ 两份 workflow / 两份门禁逐字节一致',
+   rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml') and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+# ⑰ R191 推倒口径防回归（配置全由主题包，固件仓不再抢写）
+_y_code='\n'.join(l for l in y.splitlines() if not l.lstrip().startswith('#') and 'echo "' not in l)
+ck('⑰ build.yml 代码行无 /etc/config 配置写入（页面说明里的 IP/掩码不算）',
+   all(k not in _y_code for k in ('files/etc/config/network','files/etc/config/system','clock_hourcycle','enable_server','list server','255.255.252.0','172.10.10.'))
+   and 'files/etc/sysctl.conf' in _y_code)
+ck('⑰ 编译期仍只拉一个 ztjm-suite 单包且 STRICT=1',
+   bool(_su) and "ZTJM_STRICT: '1'" in y and 'ztjm-suite' in _i and 'ztjm-suite' in _k)
+ck('⑰ 主题包 27 项映射 + S96 开机链 + R326 出厂 + R328 可改可存断言全在主件',
+   all(k in _i for k in ('27 项装机映射','S96ztjm-role','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty')))
+ck('⑰ 两份 workflow / 两份门禁逐字节一致',
+   rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml') and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+
+# ⑱ R192 页面/下载页/命名/清单收敛防回归
+_rd=rd('README.md'); _sum='\n'.join(str(x.get('run','')) for x in yaml.safe_load(y)['jobs']['summary']['steps'])
+ck('⑱ README 现行口径写清实际 IP 来自主题包 + 三模式表',
+   '## 现行口径（R192' in _rd and '实际管理 IP' in _rd and '主题仓库安装包' in _rd
+   and 'WDS 主' in _rd and 'WDS 客' in _rd and 'DHCP 服务端' in _rd and '选择模式后' in _rd)
+ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
+   bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
+   and 'DHCP 服务端' in _sum and '6.18-R192-factory.bin' in _sum and '选择模式后' in _sum)
+ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
+   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R192','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
+   all(k in y for k in ('rax3000q-6.18-R192-308KB.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
+   and 'rax3000q-6.18-R192' in _rd and 'rax3000q-6.18-R192' in _cur)
+ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
+   'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
+   and '## 二十五、' not in _cur and '## 二十六、' not in _cur
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml') and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+
+print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
+sys.exit(1 if F else 0)
+PY

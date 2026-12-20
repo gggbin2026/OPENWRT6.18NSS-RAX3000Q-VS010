@@ -1,0 +1,130 @@
+#!/bin/sh
+# R89 · 首次开机兜底（由 OpenWrt base-files 的 /etc/init.d/boot 自动执行，成功后自动删除）
+#
+# 背景：R88 实机回读发现「banner / IP 是咱的，但主题 / 无线 / 出厂配置全没注入」。
+#   静态文件（/etc/banner、/etc/config/network）证明 files/ 进了 squashfs，
+#   但依赖 /etc/rc.d/S* 符号链接的动作没生效（overlay 遮蔽 / 链接失效 / 旧 .configured）。
+#   uci-defaults 是 base-files 自带的「首次开机必跑」机制，比 files/ 里的符号链接可靠，
+#   这里做三重兜底：重建自启链接 → 补无线 → 关 IPv6 委派 → 只在配置确实为空时下发出厂值。
+#
+# 🔴 幂等：同一固件只跑一次（标记 + base-files 自动删除）；绝不二次注入配置。
+# 🔴 与 S18/S23/S24 不冲突：enable 只建链接；apply-mode 自带 .configured 保护。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+MARK=/etc/nwrt/.firstboot-r89
+REPORT=/etc/nwrt/firstboot-report
+mkdir -p /etc/nwrt 2>/dev/null || true
+{
+  echo "=== R89 首启兜底报告 ==="
+  echo "固件: $(cat /etc/nwrt/build 2>/dev/null || echo '?')"
+  echo "身份: $(cat /etc/nwrt/profile 2>/dev/null || echo '?')"
+  echo "时间: $(date -u '+%Y-%m-%d %H:%M:%S UTC' 2>/dev/null)"
+} > "$REPORT"
+
+# R111 · 标记只挡「配置下发」，不挡「主题/自启链修复」：
+#   刷机勾了「保留配置」时旧 overlay 带着 .firstboot-r89 回来，旧版在这里秒退，
+#   结果 rc.d 链接没重建、被 sed 污染的 ucode 模板没恢复 → 高级后台报
+#   "Unable to render any theme header template / Invalid count"。
+#   模板修复与 enable 都是幂等纯动作，每次开机都跑一遍，零写入配置。
+if [ -f "$MARK" ]; then
+  echo "已执行过：仅重建自启链接 + 恢复 ucode 模板，跳过配置下发" >> "$REPORT"
+  for s in luci-fix nwrt-entry-guard bridge-netfix nwrt-wifi-bringup nwrt-mode nwrt-led-color; do
+    [ -x "/etc/init.d/$s" ] && /etc/init.d/$s enable >/dev/null 2>&1 || true
+  done
+  [ -x /usr/sbin/nwrt-theme-fix ] && /usr/sbin/nwrt-theme-fix >/dev/null 2>&1 || true
+  [ -x /etc/init.d/luci-fix ] && /etc/init.d/luci-fix start >/dev/null 2>&1 || true
+  [ -x /etc/init.d/nwrt-entry-guard ] && /etc/init.d/nwrt-entry-guard start >/dev/null 2>&1 || true
+  rm -rf /tmp/luci-templatecache* /tmp/luci-indexcache* 2>/dev/null || true
+  echo "R111 模板修复: ubnt/header.ut=$([ -f /usr/share/ucode/luci/template/themes/ubnt/header.ut ] && echo present || echo MISSING)" >> "$REPORT"
+  exit 0
+fi
+
+# ① 重建全部自启链接（/etc/init.d/xxx enable 由 rc.common 写到 overlay，实体可靠）
+ENABLED=0
+for s in nwrt-time luci-fix nwrt-passwd bridge-netfix l2-guard nwrt-wifi-bringup \
+         no-firewall nwrt-mode nwrt-mem-tune nwrt-longrun nwrt-ap-fallback nwrt-led nwrt-led-color nwrt-entry-guard; do
+  if [ -x "/etc/init.d/$s" ]; then
+    /etc/init.d/$s enable >/dev/null 2>&1 && ENABLED=$((ENABLED+1)) \
+      || echo "WARN enable 失败: $s" >> "$REPORT"
+  else
+    echo "WARN 缺 init.d 脚本: $s" >> "$REPORT"
+  fi
+done
+echo "自启链接 enable: $ENABLED/14" >> "$REPORT"
+
+# ⑤ R100：LED 接管必须【首启第一件事】，不能排在下面「等双 phy 最多 120s」之后。
+#   官方 diag.sh 是 S95 done 调的（set_state done → status_led_on(running)=:power
+#   常亮红），disable /etc/init.d/led (S96) 根本拦不住它。
+#   这里先 disable S96、再立刻用 S98 清残留 + 写绿，然后才去等无线。
+[ -x /etc/init.d/led ] && /etc/init.d/led disable >/dev/null 2>&1 || true
+if [ -x /etc/init.d/nwrt-led-color ]; then
+  /etc/init.d/nwrt-led-color start >/dev/null 2>&1 || true
+  echo "LED 接管: $(cat /etc/nwrt/.r98-led-state 2>/dev/null || echo '未生成')" >> "$REPORT"
+else
+  echo "LED 接管: WARN 缺 S98 nwrt-led-color" >> "$REPORT"
+fi
+echo "rc.d 链接清单:" >> "$REPORT"
+ls -1 /etc/rc.d/S*nwrt* /etc/rc.d/S*luci-fix* 2>/dev/null >> "$REPORT" || true
+
+# ② 显式关闭 IPv6 前缀委派（用户点名）+ 禁用 DHCPv6/RA/NDP
+#    纯二层 WDS/AP 不做任何 v6 路由/委派；内核 CONFIG_IPV6 仍保留（NSS 依赖）。
+uci -q delete network.lan.ip6assign 2>/dev/null || true
+uci -q set   network.lan.delegate='0' 2>/dev/null || true
+uci -q set   network.lan.ipv6='0' 2>/dev/null || true
+uci -q set   dhcp.lan.dhcpv6='disabled' 2>/dev/null || true
+uci -q set   dhcp.lan.ra='disabled' 2>/dev/null || true
+uci -q set   dhcp.lan.ndp='disabled' 2>/dev/null || true
+uci -q set   dhcp.lan.master='0' 2>/dev/null || true
+uci -q commit network 2>/dev/null || true
+uci -q commit dhcp 2>/dev/null || true
+
+# ── R103 · 本机 DHCP 服务端全模式恒关（用户点名；5.4 老仓 vs010-mode 同款）──
+#   /etc/config/dhcp 里 dhcp.lan.ignore=1 只是不发地址池，dnsmasq / odhcpd
+#   进程仍会起。这里显式 stop + disable，保证 AP / WDS 都不抢发地址、不占内存。
+#   DHCP 【客户端】udhcpc 是 busybox 自带，不受影响：AP 仍能自动获取上级地址。
+for srv in dnsmasq odhcpd; do
+  [ -x "/etc/init.d/$srv" ] && {
+    /etc/init.d/$srv stop    >/dev/null 2>&1 || true
+    /etc/init.d/$srv disable >/dev/null 2>&1 || true
+  }
+done
+echo "DHCP 服务端: dnsmasq / odhcpd 已 stop+disable（全模式恒关，客户端 udhcpc 保留）" >> "$REPORT"
+echo "IPv6 委派: delegate=$(uci -q get network.lan.delegate) dhcpv6=$(uci -q get dhcp.lan.dhcpv6) ra=$(uci -q get dhcp.lan.ra)" >> "$REPORT"
+
+# ③ 主题注册（静态 /etc/config/luci 之外再兜一次，防 overlay 里旧值遮蔽）
+if [ -x /etc/init.d/luci-fix ]; then
+  /etc/init.d/luci-fix start >/dev/null 2>&1 || true
+fi
+echo "主题: mediaurlbase=$(uci -q get luci.main.mediaurlbase 2>/dev/null)" >> "$REPORT"
+
+# ④ R113 · 首启彻底不等 phy（拆掉「刷完像死机」的 120 秒阻塞）
+#   本文件是 /etc/uci-defaults/，由 S10 boot 同步执行；而 ath11k 由
+#   S19 nss / S23 nwrt-wifi-bringup 加载，两者都排在 S10 之后。
+#   旧版这里有个 120 秒的硬等（等「双 phy」才放行）→ 必然白等满
+#   120s，串口停在 "kmodloader: done" 两分钟无输出，被误判「进不了系统」。
+#   干净首刷（overlay 全新、无 .firstboot-r89）才走完整分支，所以旧固件
+#   偶发、#17 必现；勾「保留配置」时走秒退分支反而没事，造成「越修越坏」错觉。
+#   R113：等待双 phy 整体移交 S23 nwrt-wifi-bringup（补加载 ath11k）
+#   + /etc/hotplug.d/ieee80211/20-nss-wifi-netifd（phy 晚到自动补配置）。
+#   本脚本只写一句报告立即放行 boot，绝不 sleep、绝不在这里调用
+#   nwrt-apply-mode boot（它内部也有等待，交给 S24 nwrt-mode 顺序执行）。
+echo "等待双 phy: R113 已移交 S23 nwrt-wifi-bringup + ieee80211 hotplug（uci-defaults 不阻塞 boot）" >> "$REPORT"
+# R100：led disable + S98 接管已在上面执行过，此处不重复。
+#   S97 nwrt-led 委托 S98，两者写同一组状态不冲突。
+PHY=$(ls -1 /sys/class/ieee80211 2>/dev/null | wc -l)
+echo "phy 数(此刻快照，允许为 0，后续由 S23 补): $PHY" >> "$REPORT"
+
+RN=$(uci -q show wireless 2>/dev/null | grep -c '^wireless\.radio[01]=' || true)
+if [ "$RN" -lt 2 ]; then
+  echo "出厂配置: wireless 结构缺失($RN)，由 S24 nwrt-mode 的 nwrt-apply-mode boot 兜底" >> "$REPORT"
+else
+  echo "出厂配置: wireless 已有 $RN 个 radio，跳过下发（升级保持）" >> "$REPORT"
+fi
+echo "5G 信道=$(uci -q get wireless.radio1.channel 2>/dev/null) 频宽=$(uci -q get wireless.radio1.htmode 2>/dev/null) 功率=$(uci -q get wireless.radio1.txpower 2>/dev/null)" >> "$REPORT"
+
+# ⑤ 开机自检回执（quiet 也可见）
+[ -x /usr/sbin/nwrt-boot-check ] && /usr/sbin/nwrt-boot-check >/dev/null 2>&1 || true
+[ -x /usr/sbin/nwrt-factory-check ] && /usr/sbin/nwrt-factory-check --report >> "$REPORT" 2>&1 || true
+
+printf 'done\n' > "$MARK"
+echo "=== 完成：刷完跑 nwrt-factory-check 逐项核对 ===" >> "$REPORT"
+exit 0

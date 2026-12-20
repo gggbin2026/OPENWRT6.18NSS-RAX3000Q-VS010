@@ -1,0 +1,92 @@
+#!/bin/sh
+# rpcd 插件：ubus 对象 ztjm
+# 主题按钮 → ubus call ztjm role '{"mode":"client"}' → ztjm-role
+# 只读状态也走这里：ubus call ztjm status
+# 注意：对象名 ztjm / 方法名 role 必须与前端 js 调用一字不差
+
+case "$1" in
+	list)
+		echo '{
+			"role":   { "params": { "mode": "ap|master|client" } },
+			"status": { },
+			"confirm":{ },
+			"scan":   { },
+			"join":   { "params": { "ssid": "string", "key": "string", "syspass": "string", "bssid": "string", "channel": "string", "freq_mhz": "string" } },
+			"ping":   { "params": { "ip": "string" } },
+			"speed":  { "params": { "ip": "string" } },
+			"kick":   { "params": { "mac": "string" } }
+		}'
+		;;
+	call)
+		read -r input
+		case "$2" in
+			role)
+				mode=$(echo "$input" | jsonfilter -e '@.mode' 2>/dev/null)
+				case "$mode" in
+					master|client|ap)
+						/usr/sbin/ztjm-role "$mode" >/dev/null 2>&1
+						rc=$?
+						if [ "$rc" = "0" ]; then
+							ip=$(uci -q get network.lan.ipaddr 2>/dev/null)
+							m=$(uci -q get wireless.@wifi-iface[0].mode 2>/dev/null)
+							w=$(uci -q get wireless.@wifi-iface[0].wds 2>/dev/null)
+							sec=$(uci -q get ztjm.global.rollback_sec 2>/dev/null)
+							printf '{"ok":true,"mode":"%s","ip":"%s","uci_mode":"%s","wds":"%s","rollback_sec":"%s","msg":"已切换，%s 秒内请确认"}' \
+								"$mode" "${ip:-}" "${m:-}" "${w:-}" "${sec:-30}" "${sec:-30}"
+						else
+							printf '{"ok":false,"mode":"%s","err":"切换失败 rc=%s"}' "$mode" "$rc"
+						fi
+						;;
+					*) printf '{"ok":false,"err":"mode 必须是 master|client|ap"}' ;;
+				esac
+				;;
+			status)
+				role=$(cat /etc/ztjm/role 2>/dev/null || echo unknown)
+				ip=$(uci -q get network.lan.ipaddr 2>/dev/null)
+				m=$(uci -q get wireless.@wifi-iface[0].mode 2>/dev/null)
+				w=$(uci -q get wireless.@wifi-iface[0].wds 2>/dev/null)
+				hn=$(uci -q get system.@system[0].hostname 2>/dev/null)
+				pending=$([ -f /etc/ztjm/role.pending ] && echo 1 || echo 0)
+				printf '{"role":"%s","ip":"%s","uci_mode":"%s","wds":"%s","hostname":"%s","pending":%s}' \
+					"$role" "${ip:-}" "${m:-}" "${w:-}" "${hn:-}" "$pending"
+				;;
+			confirm)
+				/usr/sbin/ztjm-role confirm >/dev/null 2>&1
+				printf '{"ok":true,"msg":"已确认，看门狗解除"}'
+				;;
+			scan)
+				# 搜索附近无线 / 疑似 WDS 组；只在点击时执行一次，不轮询
+				/usr/sbin/ztjm-role scan 2>/dev/null
+				;;
+			join)
+				ssid=$(echo "$input" | jsonfilter -e '@.ssid' 2>/dev/null)
+				key=$(echo "$input" | jsonfilter -e '@.key' 2>/dev/null)
+				syspass=$(echo "$input" | jsonfilter -e '@.syspass' 2>/dev/null)
+				bssid=$(echo "$input" | jsonfilter -e '@.bssid' 2>/dev/null)
+				ch=$(echo "$input" | jsonfilter -e '@.channel' 2>/dev/null)
+				fq=$(echo "$input" | jsonfilter -e '@.freq_mhz' 2>/dev/null)
+				if [ -z "$ssid" ]; then
+					printf '{"ok":false,"err":"ssid 不能为空"}'
+				else
+					# 参数化传参，不经 eval/sh -c；syspass 只走 stdin/argv，不进 URL
+					# R301：搜索结果的主端 BSSID / 信道 / 频点一起传，客户端锁定后建链
+					/usr/sbin/ztjm-role join "$ssid" "$key" "$syspass" "$bssid" "$ch" "$fq" 2>/dev/null
+				fi
+				;;
+			ping)
+				ip=$(echo "$input" | jsonfilter -e '@.ip' 2>/dev/null)
+				/usr/sbin/ztjm-role ping "$ip" 2>/dev/null
+				;;
+			speed)
+				ip=$(echo "$input" | jsonfilter -e '@.ip' 2>/dev/null)
+				/usr/sbin/ztjm-role speed "$ip" 2>/dev/null
+				;;
+			kick)
+				mac=$(echo "$input" | jsonfilter -e '@.mac' 2>/dev/null)
+				/usr/sbin/ztjm-role kick "$mac" 2>/dev/null
+				;;
+			*) echo '{"ok":false,"err":"unknown method"}' ;;
+		esac
+		;;
+esac
+exit 0
