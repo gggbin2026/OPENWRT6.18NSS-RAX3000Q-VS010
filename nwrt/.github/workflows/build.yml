@@ -6,7 +6,10 @@
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
 # ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R195-<大小标识>.zip）。
+#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R196-<大小标识>.zip）。
+#   R196 / #39：主题仓 v1.0.37 的 25.12 apk 是 apk-tools v3 ADB 容器（ADBd），
+#     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R346 版（认 ADBd + apk extract），
+#     并新增纯 Python 解包 shim 作为 ZTJM_APK_BIN（runner 无 apk-tools 3）。
 #   R195：两件接线补丁同步主题仓 6.18 R339 版；删净 5.4 接线套件误传与补丁包文档碎片（#39）。
 #   R194 用户定调：三机型 DTS / BDF / dtsi 全在 nwrt/board/ 与 shared/dtsi/，
 #   编译期强制读本仓存档，上游删不删改不改跟这没关系（R193 create 写回 + inject-dts 全覆盖延续）。
@@ -133,10 +136,10 @@ jobs:
           echo "[layout] nwrt -> $(readlink -f nwrt)"
           # R189 / 主题仓 R329 确定答案：接线补丁两件在（主件 + 转发版）。
           #   固件仓不再维护第二套 ztjm 脚本/配置，preflight(R177) 已从编译链撤下。
-          for f in nwrt/scripts/ci/ztjm-install-suite.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
+          for f in nwrt/scripts/ci/ztjm-install-suite.sh nwrt/scripts/ci/ztjm-fetch-apk.sh nwrt/scripts/ci/ztjm-apk-extract-shim.py; do
             [ -f "$f" ] || { echo "::error::缺 $f（主题仓接线补丁未上传）"; exit 1; }
           done
-          echo "[layout] ZTJM 单包接入链 OK（不注入任何界面/配置）"
+          echo "[layout] ZTJM 单包接入三件 OK（主件/转发版/ADB解包shim，不注入任何界面/配置）"
 
       - name: Checkout 上游源码树
         if: steps.gate.outputs.go == 'true'
@@ -210,36 +213,38 @@ jobs:
           #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
 
-      - name: ZTJM 单包接入（现行 R329 · 主题仓接线补丁）
+      - name: ZTJM 单包接入（现行 R346 · 主题仓接线补丁）
         if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ZTJM_STRICT: '1'
         run: |
-          # ── R193 / #38：修 vs010、rax3000q 挂在「ZTJM 单包接入」的问题 ──
-          # 主题仓主件已扩到 R332~R335（28 项映射 + 新硬断言），逐项核对源码与断言自洽；
-          # 失败点在【拉包通道】：CDN 固定资产清单 / browser_download_url 在 runner 上
-          # 可能 403/未命中 → fetch 脚本 STRICT=1 拒编。只换下载通道，不新增第二套链：
+          # ── R193 / #38 拉包通道 + R196 / #39 ADB v3 容器解包 ──
           # ztjm-prefetch-api.py 用 GITHUB_TOKEN 走 API /releases/latest 拿 asset id，
           # 带 Accept: application/octet-stream 拉 apk 并比 .sha256；成功后主件走离线桩
           # ZTJM_LOCAL_PKG（跳过 CDN），失败则 unset 完全回退主题仓三路链（不比原来差）。
+          # 🔴 R196：主题仓 v1.0.37 起 25.12 SDK 出的 .apk 是 apk-tools v3 ADB 容器（ADBd），
+          #   R339 主件只认 gzip-tar v2 → #39 实锤拒编；主件已同步主题仓 6.18 R346 版
+          #   （认 ADBd + 调 apk-tools 3 的 apk extract）。GitHub Ubuntu runner 无该工具，
+          #   故 export ZTJM_APK_BIN 指向本仓纯 Python shim，按 apk-tools 官方 ADB
+          #   val/块布局解包，落地与 apk extract 等价的文件树；不联网、不装包、不写 uci。
           DEST="$GITHUB_WORKSPACE/openwrt/ztjm-latest"
           mkdir -p "$DEST"
           if python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-prefetch-api.py" "$DEST"; then
             export ZTJM_LOCAL_PKG="$(find "$DEST" -maxdepth 1 -name 'ztjm-suite*.apk' -size +4k | head -1)"
-            echo "[ztjm-pre] 离线桩接入：$ZTJM_LOCAL_PKG（主件跳过 CDN，直接解包 + 28 项断言）"
+            echo "[ztjm-pre] 离线桩接入：$ZTJM_LOCAL_PKG（主件跳过 CDN，直接解包 + 34 项映射断言）"
             { echo "### ZTJM 主题包（R193 API 资产通道）"; grep '^ZTJM_TAG=' "$DEST/release-stamp.txt"; } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::[ztjm-pre] API 资产预下载不可用，回退主题仓 ztjm-latest-fetch 三路链"
             unset ZTJM_LOCAL_PKG
           fi
-          # 主题仓 R329 确定答案：build.yml 只此一行接入，全部主题/界面/配置/脚本
-          #   由 ztjm-suite 单包经 ztjm-latest-fetch.sh（固定资产清单 schema 5）
-          #   → ztjm-install-suite.sh（sha256 + 解包进 files/ + 28 项映射
-          #   + R331 S96 开机收敛软链 + R326 出厂 + R328 可改可存硬断言）落地，
-          #   ZTJM_STRICT=1 缺一拒编；主题仓 R331 起两接线补丁默认严格。
+          # 主题仓 R346 现行口径：build.yml 只此一行接入，全部主题/界面/配置/脚本
+          #   由 ztjm-suite 单包（v1.0.37 起为 ADBd v3 容器）经
+          #   ztjm-install-suite.sh（R336 包体格式校验 + shim 解包进 files/
+          #   + 34 项映射 + R332~R339 全硬断言）落地，ZTJM_STRICT=1 缺一拒编。
           # 6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds，仅作版本戳；
           #   模式差异由运行期 applyMode 决定，编译期不删任何模式页。
+          export ZTJM_APK_BIN="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
           MODE="${{ matrix.mode || 'wds' }}" \
             sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh"
 
@@ -332,7 +337,7 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-6.18-R195"
+          TAG="${DEV}-6.18-R196"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -372,7 +377,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-6.18-R195
+          name: ${{ matrix.device }}-6.18-R196
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -407,7 +412,7 @@ jobs:
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-6.18-R195-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R195-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-6.18-R196-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R196-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""

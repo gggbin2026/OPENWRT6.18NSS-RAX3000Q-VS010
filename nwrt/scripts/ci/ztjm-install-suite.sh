@@ -48,33 +48,71 @@ import sys
 p,fmt=sys.argv[1],sys.argv[2]
 d=open(p,'rb').read()
 if fmt=='ipk':
-    assert d[:8]==b'!<arch>\n', '5.4/24.10 期望 ipk(ar)，实得非 ar 包（很可能拉到了 6.18 的 apk）'
-    assert b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536], '缺 24.10 opkg 控制元数据'
-    # 控制段 Architecture 必须是 all（noarch，x86_64 SDK 产物可装到 ipq50xx）
-    off=8; ctl=b''
-    import io,tarfile
-    while off+60<=len(d):
-        h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
-        b=d[off+60:off+60+size]
-        if name.rstrip('/')=='control.tar.gz': ctl=b; break
-        off+=60+size+(size%2)
+    import io,tarfile,gzip
+    # R346：24.10 的 scripts/ipkg-build 产 gzip(tar of debian-binary/data.tar.gz/control.tar.gz)，
+    # 头 1f8b08...（gzip -n）是合法 opkg ipk；不能把 gzip 头一律当 6.18 的 apk v2。
+    AR = d[:8]==b'!<arch>\n'
+    GZ = d.startswith(b'\x1f\x8b\x08')
+    assert AR or GZ, '5.4/24.10 期望 ipk(ar 或 24.10 gzip-tar)，实得未知包体'
+    ctl=b''; container=''
+    if AR:
+        assert b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536], '缺 24.10 opkg 控制元数据'
+        off=8
+        while off+60<=len(d):
+            h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
+            b=d[off+60:off+60+size]
+            if name.rstrip('/')=='control.tar.gz': ctl=b; break
+            off+=60+size+(size%2)
+        container='ar'
+    else:
+        raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
+        t=tarfile.open(fileobj=io.BytesIO(raw))
+        names={m.name.lstrip('./').lstrip('/'):m for m in t.getmembers()}
+        assert {'debian-binary','control.tar.gz','data.tar.gz'} <= set(names), \
+            'gzip 头但 tar 内无 24.10 opkg 三件套（很可能拉到了 6.18 的 apk v2 段）'
+        ctl=t.extractfile(names['control.tar.gz']).read()
+        container='gzip-tar(24.10 opkg)'
     assert ctl, 'ipk 缺 control.tar.gz'
     t=tarfile.open(fileobj=io.BytesIO(ctl),mode='r:gz')
     c=t.extractfile('./control' if './control' in t.getnames() else 'control').read().decode(errors='replace')
     assert 'Architecture: all' in c, '控制元数据不是 Architecture: all（noarch 口径被破坏）'
-    print('[ztjm-suite-%s] 包体校验 OK: ipk(ar) / debian-binary / control.tar.gz / Architecture: all'%fmt)
+    print('[ztjm-suite-%s] 包体校验 OK: ipk %s / debian-binary / control.tar.gz / Architecture: all'%(fmt,container))
 else:
-    assert d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n'), '6.18/25.12 期望 apk(gzip-tar 段)，实得非 apk 包（很可能拉到了 5.4 的 ipk：ipk 内 control.tar.gz 也带 gzip 头，必须排除 ar 头）'
-    print('[ztjm-suite-%s] 包体校验 OK: apk(gzip-tar 段)'%fmt)
+    # R344：25.12 现行 apk-tools v3 ADB 容器（ADBd）；旧 v2 gzip-tar 段仍兼容
+    assert d[:4]==b'ADBd' or (d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n')), \
+        '6.18/25.12 期望 apk v3 ADB 容器(ADBd) 或 v2 gzip-tar 段，实得非 apk 包（ipk 内 control.tar.gz 也带 gzip 头，必须排除 ar 头）'
+    print('[ztjm-suite-%s] 包体校验 OK: apk %s'%(fmt,'v3 ADB 容器(ADBd)' if d[:4]==b'ADBd' else 'v2 gzip-tar 段'))
 PY
 
 # ---- 2. 解包进 files/（ipk = ar 归档内 data.tar.gz；纯 python，不依赖 ar）----
-python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败/格式不支持: $(basename "$PKG")（前 16 字节 hex=$(head -c 16 "$PKG" | od -An -tx1 | tr -d ' \n')；file=$(file -b "$PKG")；期望 ipk=!<arch> ar / apk=gzip-tar）"
+python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败/格式不支持: $(basename "$PKG")（前 16 字节 hex=$(head -c 16 "$PKG" | od -An -tx1 | tr -d ' \n')；file=$(file -b "$PKG")；期望 ipk=!<arch> ar / apk=ADBd(v3) 或 gzip-tar(v2)）"
 import sys,tarfile,io,os
 pkg,files,fmt=sys.argv[1],sys.argv[2],sys.argv[3]
 d=open(pkg,'rb').read(); bodies=[]
-if fmt=='ipk':
-    assert d[:8]==b'!<arch>\n','不是 ipk(ar) 包'
+# ---- R344：apk-tools v3 ADB 容器（ADBd）不能用 gzip-tar 段扫描解包 ----
+# 25.12 的 .apk 是 adb 块序列（apk mkpkg 产出），官方口径用 apk extract 解；
+# 优先 25.12 SDK 自带的 staging_dir/host/bin/apk，其次 PATH / ZTJM_APK_BIN。
+if fmt=='apk' and d[:4]==b'ADBd':
+    import subprocess,shutil
+    cand=[os.environ.get('ZTJM_APK_BIN','')]
+    sdk=os.environ.get('ZTJM_SDK_DIR','')
+    if sdk: cand.append(os.path.join(sdk,'staging_dir','host','bin','apk'))
+    cand += [shutil.which('apk') or '', shutil.which('apk.static') or '']
+    exe=next((c for c in cand if c and os.path.isfile(c) and os.access(c,os.X_OK)),None)
+    if not exe: raise SystemExit('apk v3 ADB 容器需 apk-tools 3 的 apk extract：设 ZTJM_APK_BIN 或 ZTJM_SDK_DIR（25.12 SDK 自带 staging_dir/host/bin/apk）')
+    os.makedirs(files,exist_ok=True)
+    r=subprocess.run([exe,'extract','--allow-untrusted','--destination',files,pkg],capture_output=True,text=True)
+    if r.returncode!=0: raise SystemExit('apk extract 失败: '+(r.stderr or r.stdout)[:300])
+    n=0
+    for dp,_,fn in os.walk(files):
+        for f in fn:
+            q=os.path.join(dp,f); rel=os.path.relpath(q,files)
+            if rel.startswith(('www/cgi-bin/','etc/init.d/','etc/uci-defaults/','usr/sbin/','usr/bin/','usr/libexec/','lib/upgrade/keep.d/')) or f.endswith(('.sh','ztjm-data','ztjm-role','ztjm-update','ztjm')):
+                os.chmod(q,0o755)
+            n+=1
+    print('[ztjm-suite-6.18] apk v3 ADB 容器 extract 落地 %d 文件 → %s（%s）'%(n,files,exe))
+    raise SystemExit(0 if n else 'apk extract 解包为空')
+if fmt=='ipk' and d[:8]==b'!<arch>\n':
     off=8
     while off+60<=len(d):
         h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
@@ -82,6 +120,19 @@ if fmt=='ipk':
         if name.rstrip('/') in ('data.tar.gz','data.tar.zst'):
             bodies.append((name,b)); break
         off+=60+size+(size%2)
+elif fmt=='ipk' and d.startswith(b'\x1f\x8b\x08'):
+    # R346：24.10 opkg ipk = gzip(外层 tar 含 debian-binary/data.tar.gz/control.tar.gz)，
+    # 取外层 tar 里的 data.tar.gz 成员再按 gzip tar 解出真正装机文件。
+    import gzip
+    raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
+    outer=tarfile.open(fileobj=io.BytesIO(raw))
+    got=None
+    for m in outer.getmembers():
+        n=m.name.lstrip('./').lstrip('/')
+        if n=='data.tar.gz': got=outer.extractfile(m).read(); break
+    assert got, '24.10 opkg ipk 外层 tar 缺 data.tar.gz'
+    bodies.append(('data.tar.gz',got))
+    print('[ztjm-suite] 识别 24.10 opkg ipk 的 gzip-tar 容器（R346）')
 else:
     import gzip
     pos=0; n=0
@@ -112,6 +163,9 @@ t=tarfile.open(fileobj=io.BytesIO(b),mode='r:gz'); n=0
 for m in t.getmembers():
     if not m.isfile(): continue
     rel=m.name.lstrip('/')
+    # R346：24.10 ipkg-build 的 data.tar.gz 成员名是 ./xxx（tar -cf - .），
+    # 不归一化会被 startswith('.') 全跳过、落地 0 文件。
+    while rel.startswith('./'): rel=rel[2:]
     if rel.startswith('.') or '..' in rel.split('/'): continue
     p=os.path.join(files,rel); os.makedirs(os.path.dirname(p),exist_ok=True)
     with open(p,'wb') as o: o.write(t.extractfile(m).read())
