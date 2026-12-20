@@ -1,0 +1,452 @@
+# VS010-6.18 · R191 —— 推倒收敛：固件仓只出精简满速稳定固件
+# ★ 用户本轮口径：插件少 / 关 IPv6 / 占用低 / 有线无线满速满格 / 不死机不卡机；
+#   DTS、BDF、已验证快照全用【本仓修改好的】强制覆盖上游（开机绿灯、信号满格、满速）；
+#   固件侧【只写 files/etc/sysctl.conf 关 IPv6 网络层】，不写任何 /etc/config 配置；
+#   刷机后 IP/掩码、NTP 客户端、NTP 服务端地址、24h、主题界面切换全部由
+#   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
+#   → 以后配置只改主题仓一个仓，不再三仓来回修。
+# ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
+#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R195-<大小标识>.zip）。
+#   R195：两件接线补丁同步主题仓 6.18 R339 版；删净 5.4 接线套件误传与补丁包文档碎片（#39）。
+#   R194 用户定调：三机型 DTS / BDF / dtsi 全在 nwrt/board/ 与 shared/dtsi/，
+#   编译期强制读本仓存档，上游删不删改不改跟这没关系（R193 create 写回 + inject-dts 全覆盖延续）。
+#   R193 / #38：板级 BDF 上游占位文件删除时用本仓存档 create 写回 + R92 兜底；
+#   ZTJM 接入加 GH_TOKEN 走 API 资产端点预下载（只换下载通道，不动主题仓接线补丁）。
+#   仓库页 README 与下载页（本文件「写汇总」）都写明刷机后实际 IP 来自主题包、
+#   选模式后 SSID/DHCP 如何变更或关闭，逐项见现行配置清单第四节。
+# device(vs010/rax3000q/mr3000d-ci)，无 wds/ap 模式维度
+# ★ 参考 5.4 仓 r29.31/r29.64：一次 make 天然同时出 factory 与 sysupgrade；
+#   不把 image 拆成矩阵维度，也不再按 WDS/AP 模式拆（模式由主题包解决）。
+# 修复：①主题脚本路径（工作目录统一 openwrt/）②Feeds exit 0 + pipefail ③OWD 未绑定
+name: Build WDS / AP 分固件（本仓定制 · 6.18NSS）
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: '机型'
+        required: true
+        default: 'both'
+        type: choice
+        options: [both, vs010, rax3000q, mr3000d-ci]
+      source_ref:
+        description: '上游 commit（留空=本仓已验证 PIN 1ccf836，不跟进滚动分支）'
+        required: false
+        default: ''
+      strict_theme:
+        description: '主题缺失是否停编（false=仅警告继续）'
+        required: true
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: vs010-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: 批次与编译条目清理（只留5条 · 5.4 运行方式）
+    runs-on: ubuntu-latest
+    steps:
+      # ★ 参考 5.4 仓 r29.65a：清理放第一个 job（总在跑、continue-on-error），
+      #   publish/keep-five 失败被 skipped 也照样清理；KEEP-1 历史 + 当前 run = 页面共 5 条。
+      - name: 编译时只留5条编译条目
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ vars.KEEP_RUNS || 5 }}
+        run: |
+          set -u
+          WF_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id') || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF_ID/runs?per_page=100" > /tmp/runs.json || exit 0
+          python3 - <<'PY'
+          import json, os, subprocess
+          KEEP = int(os.environ.get('KEEP', '5'))
+          cur = int(os.environ['GITHUB_RUN_ID'])
+          d = json.load(open('/tmp/runs.json'))
+          rs = [r for r in d.get('workflow_runs', [])
+                if r.get('status') == 'completed' and r['id'] != cur]
+          rs.sort(key=lambda r: r.get('created_at', ''), reverse=True)
+          keep_history = max(0, KEEP - 1)
+          drop = rs[keep_history:]
+          for r in drop:
+              print('[meta] 删除旧 run #%s (%s)' % (r['run_number'], r['id']))
+              subprocess.run(['gh', 'api', '--method', 'DELETE',
+                              'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + str(r['id'])],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          print('[meta] 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d 条'
+                % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), len(drop)))
+          PY
+
+  build:
+    needs: meta
+    name: ${{ matrix.device }}（UBOOT+SYS 一套两包）
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      # ★ R183 参考 5.4 仓 r29.64：静态写死 3 机型 = 3 套，无动态矩阵求值
+      #   （#35 是动态矩阵空输入导致 job 一个没起来；R172 已修；R183 再去掉 profile 维度）。
+      #   每套一次 make 同时产出 factory(=UBOOT 刷机) 与 sysupgrade(=系统升级)，
+      #   由「定位产物并改名」一次收两类；表单筛选交给 Gate 的 go + 各步 if，与 5.4 仓一致。
+      matrix:
+        device: [vs010, rax3000q, mr3000d-ci]
+    defaults:
+      run:
+        shell: bash
+        working-directory: openwrt
+    steps:
+      - name: Gate（按 Run 表单过滤 · 5.4 运行方式）
+        id: gate
+        working-directory: ${{ github.workspace }}
+        env:
+          DEV_IN: ${{ inputs.device }}
+        run: |
+          set -eu
+          GO=true
+          [ "$DEV_IN" = both ] || [ "$DEV_IN" = '${{ matrix.device }}' ] || GO=false
+          printf 'go=%s\n' "$GO" >> "$GITHUB_OUTPUT"
+          echo "[gate] ${{ matrix.device }} → $GO（一套出 UBOOT+SYS）"
+      - name: Checkout 本仓定制层（nwrt/）
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@v4
+        with:
+          path: nwrt-src
+          fetch-depth: 1
+
+      - name: 摆放定制层
+        if: steps.gate.outputs.go == 'true'
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          if [ -d nwrt-src/nwrt ]; then
+            ln -sfn "$(pwd)/nwrt-src/nwrt" nwrt
+          else
+            ln -sfn "$(pwd)/nwrt-src" nwrt
+          fi
+          echo "[layout] nwrt -> $(readlink -f nwrt)"
+          # R189 / 主题仓 R329 确定答案：接线补丁两件在（主件 + 转发版）。
+          #   固件仓不再维护第二套 ztjm 脚本/配置，preflight(R177) 已从编译链撤下。
+          for f in nwrt/scripts/ci/ztjm-install-suite.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
+            [ -f "$f" ] || { echo "::error::缺 $f（主题仓接线补丁未上传）"; exit 1; }
+          done
+          echo "[layout] ZTJM 单包接入链 OK（不注入任何界面/配置）"
+
+      - name: Checkout 上游源码树
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: FlyFish-go/H3C-Magic-NSS
+          # R185 用户原则：DTS/BDF/关键文件全用本仓已验证存档，不去上游碰运气。
+          #   留空 = 锁 baseline.env 的 PIN_FLYFISH_6_18_NSS（本仓核验过的 commit）；
+          #   手填 source_ref 才临时跟进别的 commit（排障用）。
+          ref: ${{ inputs.source_ref || '1ccf836b4a649ea1170a9b492a5170d3b3cd4561' }}
+          path: openwrt
+          fetch-depth: 1
+
+      - name: 环境信息
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          echo "matrix: ${{ matrix.device }} (UBOOT+SYS 一套两包)"
+          echo "strict_theme: ${{ inputs.strict_theme }}"
+          df -h . | tail -2
+
+      - name: 本仓已验证快照强制写回（Feeds 之前 · 25 份 + 6 份 BDF）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          # R185 原则：上游 checkout 只是「源码树底板」，feeds.conf.default / 三片段 .config /
+          #   config-6.18 / ipq-wifi Makefile / dtsi / 6 份 BDF 等一律以本仓
+          #   nwrt/board/baselines/.../upstream/ 与 nwrt/board/<机型>/bdf/ 的已验证版为准。
+          #   必须在 Feeds 之前（feeds.conf.default）与 Assemble .config 之前（三片段）；
+          #   🔴 R183/R184 曾把它放在 Feeds 之后且加错误吞掉后缀 → 失败被吞、上游漂移直接用上游的。
+          #   现在 CRITICAL 缺件/红线冲突直接停编，绝不静默放过。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-pinned-upstream.sh" "$GITHUB_WORKSPACE"
+
+      - name: Feeds（上游 feeds，失败仅警告）
+        if: steps.gate.outputs.go == 'true'
+        continue-on-error: true
+        run: |
+          ./scripts/feeds update -a 2>&1 | tail -30 || echo "::warning::feeds update 报错，继续"
+          ./scripts/feeds install -a 2>&1 | tail -20 || echo "::warning::feeds install 报错，继续"
+
+      - name: 仅关 IPv6 网络层（其余配置全由主题包 ztjm-suite 解决）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -e
+          mkdir -p files/etc
+          printf '%s\n' 'net.ipv6.conf.all.disable_ipv6=1' 'net.ipv6.conf.default.disable_ipv6=1' > files/etc/sysctl.conf
+          # R191 推倒：固件仓不再写 /etc/config/network（IP/掩码）、/etc/config/system
+          #   （NTP/24h）、任何 uci-defaults / 界面 / 切换 / 开机配置脚本。
+          #   刷机后这些全部来自主题仓单包的 /etc/config/ztjm 与 uci-defaults，
+          #   由 S96ztjm-role 开机收敛落到 uci；用户可在后台「配置」页改并保存。
+          echo "[base] 仅关 IPv6 网络层；IP/掩码/NTP/24h/主题/界面/切换全由主题包提供"
+
+      - name: 板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+          NWRT_DEVICE: ${{ matrix.device }}
+        run: |
+          # 🔴 R194 用户定调：三机型 DTS / BDF / dtsi 全在本仓，强制读咱自己的，
+          #   上游删不删、改不改跟这没关系（当初存这批就为防上游老改动）。
+          # DTS：inject-dts.sh mkdir -p 目标目录（上游改目录不停编）→ 3 份共享 dtsi
+          #   从 nwrt/board/shared/dtsi/ 强制写回 → 3 份 DTS 无条件 cp 本仓绿灯版
+          #   （led-boot/led-running 指绿 + default-state on）→ 值断言只认落进编译树的结果。
+          # BDF：R104 create 级已把【本仓 nwrt/board/<机型>/bdf/】6 份强制写回编译树
+          #   package/firmware/ipq-wifi/files/（上游占位删了也建回来），这里 R92 再兜底 +
+          #   注入通用 rootfs（含魔数校验）。board-fallback.sh 的旧"不覆盖上游"口径已作废。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-dts.sh"
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
+          # R186 用户点名：开机静态绿，不闪；只有真实 WiFi 收发包才闪黄。
+          #   落地 3 个物件（init.d 一次性 + hotplug 事件驱动 + S98 链接），
+          #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
+
+      - name: ZTJM 单包接入（现行 R329 · 主题仓接线补丁）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZTJM_STRICT: '1'
+        run: |
+          # ── R193 / #38：修 vs010、rax3000q 挂在「ZTJM 单包接入」的问题 ──
+          # 主题仓主件已扩到 R332~R335（28 项映射 + 新硬断言），逐项核对源码与断言自洽；
+          # 失败点在【拉包通道】：CDN 固定资产清单 / browser_download_url 在 runner 上
+          # 可能 403/未命中 → fetch 脚本 STRICT=1 拒编。只换下载通道，不新增第二套链：
+          # ztjm-prefetch-api.py 用 GITHUB_TOKEN 走 API /releases/latest 拿 asset id，
+          # 带 Accept: application/octet-stream 拉 apk 并比 .sha256；成功后主件走离线桩
+          # ZTJM_LOCAL_PKG（跳过 CDN），失败则 unset 完全回退主题仓三路链（不比原来差）。
+          DEST="$GITHUB_WORKSPACE/openwrt/ztjm-latest"
+          mkdir -p "$DEST"
+          if python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-prefetch-api.py" "$DEST"; then
+            export ZTJM_LOCAL_PKG="$(find "$DEST" -maxdepth 1 -name 'ztjm-suite*.apk' -size +4k | head -1)"
+            echo "[ztjm-pre] 离线桩接入：$ZTJM_LOCAL_PKG（主件跳过 CDN，直接解包 + 28 项断言）"
+            { echo "### ZTJM 主题包（R193 API 资产通道）"; grep '^ZTJM_TAG=' "$DEST/release-stamp.txt"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::[ztjm-pre] API 资产预下载不可用，回退主题仓 ztjm-latest-fetch 三路链"
+            unset ZTJM_LOCAL_PKG
+          fi
+          # 主题仓 R329 确定答案：build.yml 只此一行接入，全部主题/界面/配置/脚本
+          #   由 ztjm-suite 单包经 ztjm-latest-fetch.sh（固定资产清单 schema 5）
+          #   → ztjm-install-suite.sh（sha256 + 解包进 files/ + 28 项映射
+          #   + R331 S96 开机收敛软链 + R326 出厂 + R328 可改可存硬断言）落地，
+          #   ZTJM_STRICT=1 缺一拒编；主题仓 R331 起两接线补丁默认严格。
+          # 6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds，仅作版本戳；
+          #   模式差异由运行期 applyMode 决定，编译期不删任何模式页。
+          MODE="${{ matrix.mode || 'wds' }}" \
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh"
+
+      - name: 关 IPv6 与 LED 回读（配置真值全由主题包落地）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -e
+          # 只读回读，不写任何文件、不替主题包做任何配置决策。
+          grep -Fq 'disable_ipv6=1' files/etc/sysctl.conf || { echo "::error::关 IPv6 丢失"; exit 1; }
+          for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
+            [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
+          done
+          # 主题包已落地（27 项映射由主件 STRICT=1 保证，这里只确认版本戳与出厂配置在）
+          [ -s files/etc/ztjm-release ] || { echo "::error::主题包版本戳缺失（单包接入未生效）"; exit 1; }
+          [ -s files/etc/config/ztjm ] || { echo "::error::主题包出厂配置 /etc/config/ztjm 缺失"; exit 1; }
+          [ -L files/etc/rc.d/S96ztjm-role ] || { echo "::error::S96 开机收敛链缺失"; exit 1; }
+          echo "[readback] PASS：关 IPv6 / LED 3 件 / 主题包版本戳+出厂配置+S96 齐；配置真值以主题包为准"
+
+      - name: Download sources
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          # ★ R181 参考 5.4 r29.65ak：仓内 86MB 离线包先装配进 dl/，清掉残留 .dl 锁，
+          #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+          if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
+            echo "[dl] make download 完成"
+          else
+            echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
+            grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
+          fi
+
+      - name: Assemble .config
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          ASSEM="$GITHUB_WORKSPACE/nwrt/scripts/ci/assemble-config.sh"
+          if [ ! -f "$ASSEM" ]; then
+            echo "::error::缺 assemble-config.sh（适配层），无法组装 .config"
+            echo "Repo 应有 nwrt/scripts/ci/assemble-config.sh → 桥接到 config/gen-config.sh"
+            ls -la "$GITHUB_WORKSPACE/nwrt/scripts/ci/" || true
+            exit 1
+          fi
+          bash "$ASSEM" \
+            --device "${{ matrix.device }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
+          echo "--- .config 关键核验 ---"
+          grep -E '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_' .config | head || true
+          grep -n 'luci-theme' .config | head -10 || true
+
+      - name: 编译
+        if: steps.gate.outputs.go == 'true'
+        id: compile
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          # ★ R181 参考 5.4 r29.21/r29.6/r29.35：首轮不带 V=s（日志不再撑爆页面），
+          #   全量 tee 到 /tmp；失败自动 -j1 降级重试；再失败才 V=s 并打错误摘要；
+          #   失败日志上传 artifact（GitHub 页面会把大 step 输出截断）。
+          make defconfig 2>&1 | tail -30
+          set -o pipefail
+          LOG=/tmp/vs010-6.18-build.log
+          : > "$LOG"
+          if make -j$(nproc) 2>&1 | tee "$LOG"; then
+            echo "[compile] 首轮 -j$(nproc) 成功"
+          else
+            echo "[compile] 首轮失败：再装配一次仓内离线包并 -j1 降级重试"
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+            if make -j1 2>&1 | tee -a "$LOG"; then
+              echo "[compile] -j1 重试成功"
+            elif make -j1 V=s 2>&1 | tee -a "$LOG"; then
+              echo "[compile] -j1 V=s 重试成功"
+            else
+              echo "::group::[compile 失败摘要] 错误行（最后 100 条）"
+              grep -nE 'make(\[[0-9]+\])?: \*\*\*|Error [0-9]+|error:|fatal error|No rule to make|not found|undefined reference|Package .* is missing|missing separator|No space left on device|Killed|Cannot allocate memory|Collected errors|check_data_file_clashes|Cannot install package|Download failed|unable to execute' "$LOG" | tail -100 || true
+              echo "::endgroup::"
+              echo "::group::[compile 失败摘要] 完整日志最后 120 行"
+              tail -n 120 "$LOG"
+              echo "::endgroup::"
+              grep -E 'make(\[[0-9]+\])?: \*\*\*|error:|Error [0-9]+' "$LOG" | tail -8 | while IFS= read -r l; do echo "::error::$l"; done || true
+              echo "::error::编译失败，上面两段 + Annotations 错误行 + compile-log artifact 就是定位依据"
+              exit 1
+            fi
+          fi
+          echo "status=success" >> $GITHUB_OUTPUT
+
+      - name: 定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）
+        if: steps.gate.outputs.go == 'true'
+        id: art
+        run: |
+          set -e
+          DEV="${{ matrix.device }}"
+          ROOT="$(cd .. && pwd)"
+          TAG="${DEV}-6.18-R195"
+          mkdir -p "$ROOT/out"
+          # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
+          #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
+          FF=$(find bin/targets -type f -name '*-factory.bin' 2>/dev/null | sort | head -5)
+          if [ -z "$FF" ]; then
+            echo "::error::未找到 factory(UBOOT 刷机) 产物"
+            find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
+            exit 1
+          fi
+          i=0
+          for f in $FF; do
+            i=$((i + 1))
+            if [ "$i" = "1" ]; then new="${TAG}-factory.bin"; else new="${TAG}-factory-UBOOT-${i}.bin"; fi
+            cp "$f" "$ROOT/out/$new"
+            echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))  [UBOOT 刷机包]"
+          done
+          # ① 优先收源码树原生 sysupgrade 产物（名字不固定，自动发现，不硬编码）
+          SU=$(find bin/targets -type f -name '*-sysupgrade.bin' 2>/dev/null | sort | head -5)
+          j=0
+          if [ -n "$SU" ]; then
+            for f in $SU; do
+              j=$((j + 1))
+              if [ "$j" = "1" ]; then new="${TAG}-sysupgrade.bin"; else new="${TAG}-sysupgrade-SYS-${j}.bin"; fi
+              cp "$f" "$ROOT/out/$new"
+              echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))  [系统内升级包·原生]"
+            done
+          else
+            # ② 上游只出 factory 时：复制同一份镜像另命名，如实写明，不伪装成两种固件
+            cp "$(echo "$FF" | head -1)" "$ROOT/out/${TAG}-sysupgrade.bin"
+            echo "· [note] 源码树无原生 sysupgrade，复制 factory 镜像另命名（内容逐字节相同，仅用途/刷入命令不同）"
+            j=1
+          fi
+          echo "[art] ✅ 本套 $DEV 共 $((i + j)) 份：UBOOT 刷机包 $i + SYS 升级包 $j"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: 上传本套（factory+sysupgrade 2 份）
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.device }}-6.18-R195
+          path: ${{ github.workspace }}/out
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload compile log on failure（R181 · 页面截断也能定位）
+        if: failure() && steps.gate.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log-${{ matrix.device }}-${{ github.run_id }}
+          path: |
+            /tmp/vs010-6.18-build.log
+            /tmp/nwrt-download.log
+            /tmp/nwrt-assemble.log
+            /tmp/nwrt-gen-config.log
+            /tmp/nwrt-defconfig.log
+            /tmp/nwrt-defconfig2.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  summary:
+    name: 3 套 / 6 份汇总
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: 写汇总（下载页 · 含刷机后实际配置与模式清单）
+        run: |
+          {
+            echo "## VS010-6.18 · 3 机型 = 3 套编译 / 每套自动出 UBOOT + SYS = 6 份固件"
+            echo ""
+            echo "| 维度 | 取值 |"
+            echo "| --- | --- |"
+            echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
+            echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
+            echo "| 每套产物 | \`<机型>-6.18-R195-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R195-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo ""
+            echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
+            echo ""
+            echo "**实际管理 IP 不是固件仓写死的，而是主题仓库安装包 \`/etc/config/ztjm\` 里的值。**"
+            echo "固件仓只写 \`files/etc/sysctl.conf\` 关 IPv6，不写 \`/etc/config/network\` / \`/etc/config/system\`；"
+            echo "首次开机由主题包 \`30_ztjm-role\` 写出厂基线、\`S96ztjm-role\` 跑 \`ztjm-role boot\` 回灌 uci；"
+            echo "在界面「配置」页改、点保存即写入用户值，开机不再 force 回滚。"
+            echo "出厂基线：管理 IP \`172.10.10.241\`（WDS 客 \`.242\`）、掩码 \`255.255.252.0\`、网关 \`.241\`、"
+            echo "附加管理 IP \`.254\`；NTP 客户端模式（当前主题仓服务端 \`172.10.10.254\`）、24 小时制；"
+            echo "开机绿灯；**本机不发 DHCP**，电脑手动设同段 \`172.10.10.x/22\` 才 ping 得通。"
+            echo ""
+            echo "**选择模式后，SSID、DHCP、无线频段会随之变更或关闭**："
+            echo ""
+            echo "| 模式 | 管理 IP | 5G SSID / 形态 | 2.4G | DHCP 服务端 | 防火墙 | 其它 |"
+            echo "| --- | --- | --- | --- | --- | --- | --- |"
+            echo "| WDS 主 master | .241 | WDS_AP / AP+WDS 4addr (HE160) | 关闭 | 关闭 | 关 | STP 开；不下发 DHCP 拦截 |"
+            echo "| WDS 客 client | .242 | WDS_AP / STA+WDS（可锁 bssid/信道） | 关闭 | 关闭 | 关 | STP 开；下挂终端从上级 DHCP 拿 IP |"
+            echo "| AP ap（默认） | .241 | AP / 纯 AP (HE160) | AP / HE40 | 关闭 | 关 | STP 开；下发无线侧 DHCP Offer 拦截 |"
+            echo ""
+            echo "三模式共同：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h / led_boot=green / dhcp_snooping=1 / 失联回滚 30s。"
+            echo "逐项真值见仓库 \`VS010-6.18-配置清单-R179.md\` 第四节「刷机后实际配置与三模式清单」；仓库首页 README 现行口径段同款说明。"
+            echo ""
+            echo "构建结果：\`${{ needs.build.result }}\`"
+            echo ""
+            echo "🔴 factory 首次刷别勾「保留配置」；sysupgrade 用于同模式升级可留配置；本机不发 DHCP，电脑要手动设 172.10.10.x/22。"
+          } >> "$GITHUB_STEP_SUMMARY"
+  keep-five:
+    needs: [build]
+    if: ${{ always() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: 编译成功后只留5条固件目录/编译条目
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ vars.KEEP_RELEASES || 5 }}
+          MODE: all
+        run: |
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/keep-five.sh"

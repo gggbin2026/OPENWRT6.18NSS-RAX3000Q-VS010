@@ -1,0 +1,760 @@
+#!/bin/sh
+# ztjm-role —— WDS 主 / WDS 客户端 / AP 三角色切换引擎
+# 移植自 5.4 仓 vs010-role + vs010-wds-pair，6.18 仓 nwrt-apply-mode/apply-config
+# 原则：只写 UCI + reload，不编译内核模块，noarch，5.4(21.02/Lua5.1) 与 6.18 通用
+# 铁律：本机 DHCP 服务端永久关、防火墙关、IPv6 关、br-lan 开 STP 防环、
+#       纯二层 br-lan（透明网桥 = mac80211 4-address WDS，不跑 relayd/NAT）、
+#       WDS 下 2.4G 整段关只留 5G 桥接；AP 下双频同名全开
+#       IP 固化 主.241 / 客.242 / AP.241，掩码 /22
+#       默认值可被 uci 覆盖，用户改过的值不被默认值回滚
+
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+CFG=/etc/config/ztjm
+STATE=/etc/ztjm
+ROLE=$STATE/role
+PREV=$STATE/role.prev
+CONFIRM=$STATE/confirm.flag
+LOCK=/var/lock/ztjm-role.lock
+LOG=/var/log/ztjm-role.log
+ALT_CONF=/etc/config/ztjm.user
+BACKUP=$STATE/backup
+HISTORY=$STATE/history.log
+
+# ---------- 默认值（全部可 uci 覆盖） ----------
+D_IP_MASTER=172.10.10.241
+D_IP_CLIENT=172.10.10.242
+D_IP_AP=172.10.10.241
+D_MASK=255.255.252.0
+D_GW=172.10.10.241
+D_SSID_5G=WDS-Z
+D_SSID_AP=AP-WIFI
+D_SSID_24=AP-WIFI
+D_EXTRA_IP=172.10.10.254
+D_NTP=172.10.10.241
+D_ROLLBACK=30
+D_FIREWALL=0
+D_DHCPD=0
+D_IPV6=0
+D_STP=1
+D_SNOOP=1
+
+mkdir -p "$STATE" 2>/dev/null
+
+log() { echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; }
+
+# ---------- uci 取值：用户配置 > 包默认 ----------
+gv() { # gv <键> <默认>
+	local v=""
+	[ -f "$CFG" ] && v=$(uci -q get ztjm.global.$1 2>/dev/null)
+	[ -n "$v" ] && { echo "$v"; return; }
+	[ -f "$ALT_CONF" ] && v=$(uci -q -c /etc/config get ztjm.user.$1 2>/dev/null)
+	[ -n "$v" ] && { echo "$v"; return; }
+	echo "$2"
+}
+
+need() { command -v "$1" >/dev/null 2>&1; }
+
+# ---------- 无线段名自动探测（5.4 QSDK 与 6.18 mac80211 命名不同） ----------
+detect_wifi() {
+	local m
+	m=$(gv ifname_5g "")
+	[ -n "$m" ] && { echo "$m"; return; }
+	for m in default_radio1 wifinet1 wifi1 radio1.1 wlan1; do
+		uci -q get wireless.$m >/dev/null 2>&1 && { echo "$m"; return; }
+	done
+	# 兜底：取第一个有 device 的 wifi-iface 段
+	for s in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\(@wifi-iface\[[0-9]*\]\)\..*/\1/p' | sort -u); do
+		d=$(uci -q get wireless.$s.device 2>/dev/null)
+		[ -n "$d" ] && { echo "$s"; return; }
+	done
+	echo "default_radio1"
+}
+detect_wifi24() {
+	local m
+	m=$(gv ifname_24 "")
+	[ -n "$m" ] && { echo "$m"; return; }
+	for m in default_radio0 wifinet0 wifi0 radio0.1 wlan0; do
+		uci -q get wireless.$m >/dev/null 2>&1 && { echo "$m"; return; }
+	done
+	echo "default_radio0"
+}
+
+mac_suffix() {
+	local m=""
+	m=$(uci -q get network.globals.ila_mac 2>/dev/null)
+	[ -z "$m" ] && m=$(cat /sys/class/net/br-lan/address 2>/dev/null)
+	[ -z "$m" ] && m=$(cat /sys/class/net/eth0/address 2>/dev/null)
+	[ -z "$m" ] && m="0000"
+	echo "$m" | tr -d ':' | tr '[:lower:]' '[:upper:]' | tail -c 5
+}
+
+# ---------- 主机名：AP 多台防重名 ----------
+set_hostname() {
+	local role=$1 suf hn
+	suf=$(mac_suffix)
+	case "$role" in
+		ap)  hn="ztjm-ap-$suf" ;;
+		master) hn="ztjm-wds-main-$suf" ;;
+		client) hn="ztjm-wds-cli-$suf" ;;
+		*) hn="ztjm-$suf" ;;
+	esac
+	uci -q set system.@system[0].hostname="$hn" 2>/dev/null
+	log "hostname=$hn"
+}
+
+# ---------- IP 固化 ----------
+set_ip() {
+	local ip=$1 mask extra
+	mask=$(gv mask "$D_MASK")
+	uci -q set network.lan.proto=static
+	uci -q set network.lan.ipaddr="$ip"
+	uci -q set network.lan.netmask="$mask"
+	uci -q delete network.lan.gateway 2>/dev/null
+	uci -q delete network.lan.dns 2>/dev/null
+	# 附加管理 IP 作为别名（不抢主 IP）
+	extra=$(gv extra_ip "$D_EXTRA_IP")
+	if [ -n "$extra" ] && [ "$extra" != "$ip" ]; then
+		uci -q set network.lan.ipaddr="$ip"
+		uci -q add_list network.lan.ipaddr="$extra" 2>/dev/null || {
+			uci -q set network.lan_alias=interface
+			uci -q set network.lan_alias.proto=static
+			uci -q set network.lan_alias.ipaddr="$extra"
+			uci -q set network.lan_alias.netmask="$mask"
+			uci -q set network.lan_alias.ifname='@lan'
+		}
+	fi
+	log "ip=$ip mask=$mask extra=$extra"
+}
+
+# ---------- 无线：主(AP+WDS 4addr) / 客(STA+WDS) / AP(纯AP双频) ----------
+wireless_master() {
+	w5=$(detect_wifi); w24=$(detect_wifi24)
+	[ -z "$w5" ] && { log "ERR: 5G iface 未探测到"; return 1; }
+	uci -q set wireless.$w5.mode=ap
+	uci -q set wireless.$w5.wds=1
+	uci -q set wireless.$w5.network=lan
+	uci -q set wireless.$w5.ssid="$(gv ssid_5g "$D_SSID_5G")"
+	uci -q set wireless.$w5.disabled=0
+	pw=$(gv key_5g "")
+	[ -n "$pw" ] && uci -q set wireless.$w5.key="$pw"
+	# 2.4G 在 WDS 下整段关
+	[ -n "$w24" ] && { uci -q set wireless.$w24.disabled=1; uci -q delete wireless.$w24.wds 2>/dev/null; uci -q set wireless.radio0.disabled=1 2>/dev/null; }
+	log "wireless master: $w5 mode=ap wds=1, 2.4G off"
+}
+
+wireless_client() {
+	local radio bssid ch fq pw
+	w5=$(detect_wifi); w24=$(detect_wifi24)
+	[ -z "$w5" ] && { log "ERR: 5G iface 未探测到"; return 1; }
+	uci -q set wireless.$w5.mode=sta
+	uci -q set wireless.$w5.wds=1
+	uci -q set wireless.$w5.network=lan
+	uci -q set wireless.$w5.ssid="$(gv ssid_5g "$D_SSID_5G")"
+	uci -q set wireless.$w5.disabled=0
+	pw=$(gv key_5g "")
+	[ -n "$pw" ] && uci -q set wireless.$w5.key="$pw"
+	# ---- R301：锁定搜索到的主端（BSSID + 信道/频率），避免客户端自己乱扫 ----
+	# 三项都来自 scan 的真实结果，写到 /etc/config/ztjm 后由这里读取；
+	# 用户手填 SSID 没选中扫描结果时，三个值为空 → 主动清掉 bssid，回退驱动自动扫描。
+	bssid=$(gv peer_bssid ""); ch=$(gv peer_channel ""); fq=$(gv peer_freq_mhz "")
+	case "$bssid" in
+		[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
+			uci -q set wireless.$w5.bssid="$bssid" ;;
+		*) uci -q delete wireless.$w5.bssid 2>/dev/null ;;
+	esac
+	case "$ch" in
+		''|*[!0-9]*) ;;
+		*) radio=$(uci -q get wireless.$w5.device 2>/dev/null)
+		   [ -n "$radio" ] && uci -q set wireless.$radio.channel="$ch" ;;
+	esac
+	[ -n "$w24" ] && { uci -q set wireless.$w24.disabled=1; uci -q delete wireless.$w24.wds 2>/dev/null; uci -q set wireless.radio0.disabled=1 2>/dev/null; }
+	log "wireless client: $w5 mode=sta wds=1, 2.4G off, lock bssid=${bssid:-none} ch=${ch:-auto} freq=${fq:-auto}"
+}
+
+wireless_ap() {
+	w5=$(detect_wifi); w24=$(detect_wifi24)
+	[ -n "$w5" ] && {
+		uci -q set wireless.$w5.mode=ap
+		uci -q delete wireless.$w5.wds 2>/dev/null
+		uci -q set wireless.$w5.network=lan
+		uci -q set wireless.$w5.ssid="$(gv ssid_ap "$D_SSID_AP")"
+		uci -q set wireless.$w5.disabled=0
+		pw=$(gv key_ap "")
+		[ -z "$pw" ] && pw=$(gv key_24 "")
+		[ -n "$pw" ] && uci -q set wireless.$w5.key="$pw"
+	}
+	# AP 模式 2.4G 打开（SSID/密码可与 5G 同）
+	[ -n "$w24" ] && {
+		uci -q set wireless.$w24.mode=ap
+		uci -q set wireless.$w24.network=lan
+		uci -q set wireless.$w24.ssid="$(gv ssid_24 "$D_SSID_24")"
+		uci -q set wireless.$w24.disabled=0
+		uci -q delete wireless.radio0.disabled 2>/dev/null
+		pw24=$(gv key_24 "")
+		[ -z "$pw24" ] && pw24=$(gv key_ap "")
+		[ -n "$pw24" ] && uci -q set wireless.$w24.key="$pw24"
+	}
+	log "wireless ap: 双频 $w5/$w24"
+}
+
+# ---------- 系统策略：防火墙 / DHCP 服务端 / IPv6 全关，br-lan 开 STP ----------
+# R293 对齐上游低占用口径：不只在 UCI 里"配置关"，还要 stop 掉常驻服务，
+# 否则 nftables / dnsmasq / odhcpd 仍在占内存与 CPU；disable 只管开机自启。
+# 全部可 uci 覆盖：firewall / dhcpd / ipv6 / stp，用户改过的值不被默认值回滚。
+apply_system_policy() {
+	[ "$(gv firewall "$D_FIREWALL")" = "0" ] && {
+		uci -q set firewall.@zone[0].input=ACCEPT 2>/dev/null
+		uci -q set firewall.@zone[0].forward=ACCEPT 2>/dev/null
+		uci -q set firewall.@zone[0].output=ACCEPT 2>/dev/null
+		[ -x /etc/init.d/firewall ] && {
+			/etc/init.d/firewall stop 2>/dev/null
+			/etc/init.d/firewall disable 2>/dev/null
+		}
+	}
+	# 本机 DHCP 服务端永久关（含 DHCPv6 / RA / NDP 通告）
+	[ "$(gv dhcpd "$D_DHCPD")" = "0" ] && {
+		uci -q set dhcp.lan.ignore=1 2>/dev/null
+		uci -q set dhcp.lan.dhcpv6=disabled 2>/dev/null
+		uci -q set dhcp.lan.ra=disabled 2>/dev/null
+		uci -q set dhcp.lan.ndp=disabled 2>/dev/null
+		for svc in dnsmasq odhcpd; do
+			[ -x /etc/init.d/$svc ] && { /etc/init.d/$svc stop 2>/dev/null; /etc/init.d/$svc disable 2>/dev/null; }
+		done
+	}
+	# IPv6 全关（UCI 层，不碰内核/驱动/固件仓）
+	[ "$(gv ipv6 "$D_IPV6")" = "0" ] && {
+		uci -q set network.lan.ipv6=0 2>/dev/null
+		uci -q set network.lan.delegate=0 2>/dev/null
+		uci -q delete network.lan.ip6assign 2>/dev/null
+		uci -q delete network.lan.ip6hint 2>/dev/null
+		uci -q delete network.globals.ula_prefix 2>/dev/null
+		# 存在 wan6 接口段时禁用（不删，保留可恢复性）
+		[ -n "$(uci -q get network.wan6 2>/dev/null)" ] && uci -q set network.wan6.disabled=1 2>/dev/null
+	}
+	# br-lan 开 STP：WDS/有线双路径时不开会环路打瘫全网（上游 netui 同口径）
+	[ "$(gv stp "$D_STP")" = "1" ] && {
+		uci -q set network.lan.stp=1 2>/dev/null
+		# 25.12 DSA：桥在 @device 段，兼容老式 network.lan.stp
+		for d in $(uci show network 2>/dev/null \
+			| sed -n "s/^network\.\([^.=]*\)\.name='br-lan'.*/\1/p"); do
+			uci -q set network.$d.stp=1 2>/dev/null
+		done
+	}
+	log "system policy: firewall=$(gv firewall "$D_FIREWALL") dhcpd=$(gv dhcpd "$D_DHCPD") ipv6=$(gv ipv6 "$D_IPV6") stp=$(gv stp "$D_STP")"
+}
+# ---------- 无线 DHCP Snooping（R294） ----------
+# 只拦"无线用户私开 DHCP 服务端"发出的 BOOTP reply（udp sport 67），
+# 有线口不拦（上级 DHCP 常在有线侧）、WDS 角色不下发任何拦截规则，
+# 因此 WDS 客户端下挂用户仍从上游 DHCP 正常拿 IP，桥接完全不受影响。
+# 低占用：能力检测已有 ebtables/nft，一次性下发，不启动 firewall 服务、
+# 不加包依赖、不常驻进程；判不准就降级不下规则，绝不误伤。
+snoop_engine() {
+	case "$(gv snooping_engine auto)" in
+		off) echo ""; return ;;
+		ebtables) need ebtables && { echo ebtables; return; }; echo ""; return ;;
+		nft) need nft && { echo nft; return; }; echo ""; return ;;
+		*) if need ebtables; then echo ebtables; elif need nft; then echo nft; else echo ""; fi ;;
+	esac
+}
+snoop_flush() {  # 只清本仓下发的链/表，绝不碰别的规则
+	local e; e=$(snoop_engine)
+	[ "$e" = ebtables ] && {
+		local i=0
+		# 限次：部分 ebtables 实现对不存在的规则也返回 0，避免空转
+		while [ "$i" -lt 8 ] && ebtables -D FORWARD -j ZTJM_SNOOP 2>/dev/null; do i=$((i + 1)); done
+		ebtables -F ZTJM_SNOOP 2>/dev/null
+		ebtables -X ZTJM_SNOOP 2>/dev/null
+	}
+	[ "$e" = nft ] && nft delete table bridge ztjm_snoop 2>/dev/null
+}
+snoop_ports() {  # 本地无线口（排除用户指定 trusted）
+	local p up; up=$(gv trusted_ports "")
+	for p in /sys/class/net/wlan*; do
+		[ -e "$p" ] || continue
+		p=${p##*/}
+		case " $up " in *" $p "*) continue ;; esac
+		echo "$p"
+	done
+}
+apply_snooping() {
+	local role=$1 eng ports p
+	snoop_flush
+	[ "$(gv dhcp_snooping "$D_SNOOP")" = "1" ] || { log "snooping=off（用户关闭）"; return; }
+	# WDS 主/客：唯一无线口是 5G trusted 上行，2.4G 已关 → 不下发拦截
+	[ "$role" != "ap" ] && { log "snooping: WDS $role，5G 为 trusted 上行，桥接不受影响"; return; }
+	eng=$(snoop_engine)
+	[ -n "$eng" ] || { log "snooping 降级：无 ebtables/nft，仅本机 DHCP 服务端已关"; return; }
+	ports=$(snoop_ports)
+	[ -n "$ports" ] || { log "snooping 降级：未探到本地无线口，不下规则"; return; }
+	if [ "$eng" = ebtables ]; then
+		ebtables -N ZTJM_SNOOP 2>/dev/null || { log "snooping 降级：ebtables 不可用"; return; }
+		for p in $ports; do
+			ebtables -A ZTJM_SNOOP -i "$p" -p IPv4 --ip-proto udp --ip-sport 67 -j DROP 2>/dev/null
+		done
+		ebtables -A FORWARD -j ZTJM_SNOOP 2>/dev/null || { log "snooping 降级：ebtables 下发失败"; snoop_flush; return; }
+	else
+		nft add table bridge ztjm_snoop 2>/dev/null || { log "snooping 降级：nft 不可用"; return; }
+		nft add chain bridge ztjm_snoop forward '{ type filter hook forward priority -190 ; }' 2>/dev/null \
+			|| { log "snooping 降级：nft 建链失败"; snoop_flush; return; }
+		for p in $ports; do
+			nft add rule bridge ztjm_snoop forward iifname "$p" ether type ip udp sport 67 drop 2>/dev/null
+		done
+	fi
+	log "snooping=ap engine=$eng ports=$(echo $ports | tr '\n' ' ')"
+}
+
+# ---------- NTP：客户端模式指内网主路由，不查公网 ----------
+set_ntp() {
+	local role=$1 srv
+	case "$role" in
+		client) srv=$(gv ntp_client "$(gv ntp "$D_NTP")") ;;
+		*)      srv=$(gv ntp "") ;;
+	esac
+	if [ -n "$srv" ]; then
+		uci -q delete system.ntp.server 2>/dev/null
+		uci -q add_list system.ntp.server="$srv"
+		log "ntp=$srv (role=$role)"
+	fi
+}
+
+# ---------- 切前 UCI 快照 + 变更历史（只留最近 5 份，纯文本极小） ----------
+backup_state() {
+	local ts i f
+	ts=$(date +%s 2>/dev/null); [ -z "$ts" ] && ts=0
+	mkdir -p "$BACKUP" 2>/dev/null
+	{ uci show network; uci show wireless; uci show system;
+	  uci show dhcp; uci show firewall; } > "$BACKUP/uci-$ts.conf" 2>/dev/null
+	i=0
+	for f in $(ls -1t "$BACKUP"/uci-*.conf 2>/dev/null); do
+		i=$((i + 1)); [ "$i" -gt 5 ] && rm -f "$f" 2>/dev/null
+	done
+	log "backup=uci-$ts.conf"
+}
+write_history() {
+	echo "$(date '+%F %T') role=$1 rb=$2 prev=$(cat "$PREV" 2>/dev/null)" >> "$HISTORY" 2>/dev/null
+}
+
+commit_all() {
+	uci commit network 2>/dev/null
+	uci commit wireless 2>/dev/null
+	uci commit system 2>/dev/null
+	uci commit dhcp 2>/dev/null
+	uci commit firewall 2>/dev/null
+	uci commit ztjm 2>/dev/null
+}
+
+# ---------- 搜索上游 WDS 组（R295） ----------
+# 只在用户点「搜索无线 / WDS 组」时执行一次（无轮询、无常驻、无额外依赖）。
+# 优先 iwinfo（ztjm-role 已声明 +iwinfo），没有则 iw（能力检测，不加依赖）。
+# R298：输出合法 JSON：ssid / mac(=bssid) / model / signal / channel / encryption / wds_hint。
+# R301：增 freq_mhz（扫描到的真实频点，来自 iwinfo 的 GHz 括号或 iw scan 的 freq: 行），
+#       供客户端加入时锁定主端频率与信道，不做「按信道号猜频段」以外的编造。
+# model 只做能力检测：上游在扫描原始输出里广播了 Model/Hardware/Device 明文才取真值；
+# 普通 802.11 扫描不含设备型号（未关联时内核拿不到对端型号），取不到一律 null→"--"，
+# 绝不按 OUI 前缀猜厂商、绝不写死机型常量。
+# 中文 SSID：全链路按字节透传（jesc 只转义 \ 和 "，urldecode 走八进制），不做字符集转换。
+# wds_hint = SSID 含 WDS 或等于本机当前 ssid_5g，用来把"疑似 WDS 组"排前面；
+# 注意：扫描看不到对端是否真开了 4addr WDS，连接成功与否由 30 秒回滚兜底验证。
+jesc() {
+	printf '%s' "${1:-}" | tr -d '\r\n' | tr '\t' ' ' \
+		| sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+scan_radio() {
+	local w5 r d
+	w5=$(detect_wifi)
+	r=$(uci -q get wireless.$w5.device 2>/dev/null)
+	[ -n "$r" ] || {
+		for d in /sys/class/ieee80211/*; do
+			[ -e "$d" ] && { r=${d##*/}; break; }
+		done
+	}
+	echo "${r:-radio1}"
+}
+# 输出 7 列：ssid<TAB>bssid(=mac)<TAB>signal<TAB>channel<TAB>encryption<TAB>model<TAB>freq_mhz
+parse_iwinfo() {
+	awk '
+	function flush() {
+		# R301：空列必须填占位，否则下游 sort/read 会把连续 TAB 合并，
+		# 型号为空时频点会错位到 model 列（真机上普通 AP 不广播型号，必踩）。
+		if (bs != "") { if(sig=="")sig=-999; if(chan=="")chan=-1; if(fq=="")fq=-1;
+			if(enc=="")enc="-"; if(model=="")model="-";
+			printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", ssid, bs, sig, chan, enc, model, fq }
+		ssid=""; enc=""; sig=""; chan=""; bs=""; model=""; fq=""
+	}
+	/Cell [0-9]+ - Address:/ { flush(); bs=$NF }
+	/ESSID:/ { ss=$0; sub(/^.*ESSID: *"?/,"",ss); sub(/"?[[:space:]]*$/,"",ss); if (ss != "") ssid=ss }
+	/Channel:/ { c=$0; if (match(c,/Channel: *[0-9]+/)) chan=substr(c,RSTART+9,RLENGTH-9)+0
+		if (match(c,/\([0-9.]+ GHz\)/)) { g=substr(c,RSTART+1,RLENGTH-2); gsub(/[^0-9.]/,"",g); fq=g*1000 } }
+	/Signal:/ { c=$0; if (match(c,/Signal: *-?[0-9]+/)) sig=substr(c,RSTART+8,RLENGTH-8)+0 }
+	/Encryption:/ { e=$0; sub(/^.*Encryption: */,"",e); gsub(/["\\]/,"",e); enc=e }
+	/Model Name:|Hardware:|Device Name:/ { m=$0; sub(/^.*(Model Name|Hardware|Device Name): */,"",m);
+		gsub(/["\\]/,"",m); if (m != "" && length(m)<=48) model=m }
+	END { flush() }' 2>/dev/null
+}
+parse_iw() {
+	awk '
+	function flush() {
+		# R301：空列必须填占位，否则下游 sort/read 会把连续 TAB 合并，
+		# 型号为空时频点会错位到 model 列（真机上普通 AP 不广播型号，必踩）。
+		if (bs != "") { if(sig=="")sig=-999; if(chan=="")chan=-1; if(fq=="")fq=-1;
+			if(enc=="")enc="-"; if(model=="")model="-";
+			printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", ssid, bs, sig, chan, enc, model, fq }
+		ssid=""; enc=""; sig=""; chan=""; bs=""; model=""; fq=""
+	}
+	/^BSS / { flush(); bs=$2; enc="unknown" }
+	/^[[:space:]]*SSID:/ { s=$0; sub(/^[[:space:]]*SSID: */,"",s); ssid=s }
+	/^[[:space:]]*signal:/ { s=$0; if (match(s,/-?[0-9]+\.[0-9]+/)) sig=substr(s,RSTART,RLENGTH)+0 }
+	/^[[:space:]]*DS Parameter set: channel/ { s=$0; if (match(s,/channel [0-9]+/)) chan=substr(s,RSTART+8,RLENGTH-8)+0 }
+	/^[[:space:]]*freq:/ { s=$0; if (match(s,/freq:[[:space:]]*[0-9]+/)) { v=substr(s,RSTART,RLENGTH); sub(/.*:[[:space:]]*/,"",v); fq=v } }
+	/^[[:space:]]*RSN:/ { enc="WPA2/RSN" }
+	/^[[:space:]]*WPA:/ { enc="WPA" }
+	/^[[:space:]]*Privacy:/ { if (enc=="unknown") enc="WEP/open" }
+	/Model Name:|Hardware:|Device Name:/ { m=$0; sub(/^.*(Model Name|Hardware|Device Name): */,"",m);
+		gsub(/["\\]/,"",m); if (m != "" && length(m)<=48) model=m }
+	END { flush() }' 2>/dev/null
+}
+scan_json() {
+	local radio tmp cur TAB role out
+	TAB=$(printf '\t')
+	radio=$(scan_radio)
+	role=$(cat "$ROLE" 2>/dev/null || echo unknown)
+	tmp="$STATE/.scan.$$"
+	# 采集+解析+排序一条管道写完，避免"先写 tmp 再 sort/mv"的中间态竞态
+	if need iwinfo; then
+		iwinfo "$radio" scan 2>/dev/null | parse_iwinfo | sort -t "$TAB" -k3,3nr > "$tmp"
+	elif need iw; then
+		(iw dev "$radio" scan 2>/dev/null || iw dev wlan1 scan 2>/dev/null) \
+			| parse_iw | sort -t "$TAB" -k3,3nr > "$tmp"
+	fi
+	[ -f "$tmp" ] || : > "$tmp"
+	cur=$(gv ssid_5g "$D_SSID_5G")
+	# R301：一次 awk 直接产出合法 JSON，不再用 `IFS=TAB read` 拆列。
+	# POSIX read 会把连续 TAB 当成一个分隔符，型号为空时频点会错位移列；
+	# awk -F'\t' 严格按列取值，占位符 -999/-1/- 在 num()/str() 里还原为 null。
+	out=$(awk -F'\t' -v cur="$cur" -v role="$role" -v radio="$radio" '
+		function esc(x){ gsub(/\\/,"\\\\",x); gsub(/"/,"\\\"",x);
+			gsub(/\r/,"",x); gsub(/\n/,"",x); gsub(/\t/," ",x); return x }
+		function num(x){ if(x ~ /^-?[0-9.]+$/ && x+0 > -200 && x+0 != -1) return x; return "null" }
+		function str(x){ if(x=="" || x=="-" || x=="null") return "null"; return "\"" esc(x) "\"" }
+		{
+			if ($1=="" || c>=32) next
+			u=toupper($1); hint=(u ~ /WDS/ || $1==cur) ? 1 : 0
+			if (o!="") o=o ","
+			o=o "{\"ssid\":\"" esc($1) "\",\"mac\":\"" esc($2) "\",\"bssid\":\"" esc($2) "\","
+			o=o "\"model\":" str($6) ",\"signal\":" num($3) ",\"channel\":" num($4) ","
+			o=o "\"freq_mhz\":" num($7) ",\"encryption\":" str($5) ",\"wds_hint\":" hint "}"
+			c++
+		}
+		END { printf "{\"ok\":true,\"role\":\"%s\",\"radio\":\"%s\",\"count\":%d,\"aps\":[%s]}", \
+			esc(role), esc(radio), c+0, o }
+	' "$tmp" 2>/dev/null)
+	rm -f "$tmp" 2>/dev/null
+	# 不用 ${out:-...}：shell 会把参数展开外的 '}' 当字面量拼上（桩实测多出一个 }）
+	if [ -n "$out" ]; then printf '%s' "$out"
+	else printf '%s' '{"ok":true,"count":0,"aps":[]}'; fi
+}
+
+# join <ssid> [key] [syspass] [bssid] [channel] [freq_mhz]
+# R297：必须先校验系统登录密码，未通过一律不写入、不切换（"先要输入系统密码才能保存"）
+# R301：搜索结果带过来的 bssid/信道/频点一起固化，客户端锁定主端频率与信道后建链通信。
+join() {
+	local ssid="$1" key="${2:-}" syspass="${3:-}" bssid="${4:-}" ch="${5:-}" fq="${6:-}" sec
+	if ! check_syspass "$syspass"; then
+		printf '{"ok":false,"err":"系统密码不正确或无法校验（需 openssl passwd），未保存、未切换"}'
+		return 1
+	fi
+	case "$ssid" in
+		'') printf '{"ok":false,"err":"ssid 不能为空"}'; return 1 ;;
+		*[\"\\\$\`]*) printf '{"ok":false,"err":"ssid 含非法字符"}'; return 1 ;;
+	esac
+	[ "$(printf '%s' "$ssid" | wc -c | tr -d ' ')" -le 32 ] || { printf '{"ok":false,"err":"ssid 过长"}'; return 1; }
+	uci -q set ztjm.global.ssid_5g="$ssid" 2>/dev/null
+	# 密码留空 = 上游只改了 SSID，保留原 key_5g，不覆盖、不删除
+	[ -n "$key" ] && uci -q set ztjm.global.key_5g="$key" 2>/dev/null
+	# 锁定主端：BSSID 必须像 MAC，channel / freq 必须纯数字，否则不写、不锁死
+	case "$bssid" in
+		[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
+			uci -q set ztjm.global.peer_bssid="$bssid" 2>/dev/null ;;
+		'') uci -q delete ztjm.global.peer_bssid 2>/dev/null ;;
+	esac
+	case "$ch" in ''|*[!0-9]*) uci -q delete ztjm.global.peer_channel 2>/dev/null ;;
+		*) uci -q set ztjm.global.peer_channel="$ch" 2>/dev/null ;; esac
+	case "$fq" in ''|*[!0-9]*) uci -q delete ztjm.global.peer_freq_mhz 2>/dev/null ;;
+		*) uci -q set ztjm.global.peer_freq_mhz="$fq" 2>/dev/null ;; esac
+	uci commit ztjm 2>/dev/null
+	log "join: ssid=$ssid key=$([ -n "$key" ] && echo changed || echo keep) bssid=${bssid:-none} ch=${ch:-auto} freq=${fq:-auto}"
+	# force=1：即使当前已是 client 也重灌模板并 wifi reload（上游改 SSID/密码就靠这条）
+	apply client 1 0 1 >/dev/null 2>&1 || { printf '{"ok":false,"err":"apply client 失败"}'; return 1; }
+	sec=$(gv rollback_sec "$D_ROLLBACK")
+	printf '{"ok":true,"mode":"client","ssid":"%s","key_action":"%s","ip":"%s","bssid":"%s","channel":%s,"freq_mhz":%s,"rollback_sec":"%s","msg":"已锁定主端并切换，%s 秒内请确认连接正常"}' \
+		"$(jesc "$ssid")" "$([ -n "$key" ] && echo changed || echo keep)" \
+		"$(gv ip_client "$D_IP_CLIENT")" "$(jesc "$bssid")" \
+		"${ch:-null}" "${fq:-null}" "$sec" "$sec"
+}
+
+# ---------- 系统密码校验（R297：扫描加入前必须先输入系统密码） ----------
+# 只读 /etc/shadow 的 root hash，用 openssl passwd 以同 salt 重算后比对。
+# 密码不落盘、不进日志、不进 URL（ubus stdin / CGI POST body）。
+# openssl 不可用或 hash 类型不支持 → 明确拒绝，绝不静默放行、不编造能力。
+check_syspass() {
+	local p="$1" h salt gen
+	[ -n "$p" ] || return 1
+	command -v openssl >/dev/null 2>&1 || return 2
+	h=$(awk -F: '$1=="root"{print $2;exit}' /etc/shadow 2>/dev/null)
+	[ -n "$h" ] || return 2
+	case "$h" in
+		'$1$'*) salt=${h#\$1\$}; salt=${salt%%\$*}; algo=1 ;;
+		'$5$'*) salt=${h#\$5\$}; salt=${salt%%\$*}; algo=5 ;;
+		'$6$'*) salt=${h#\$6\$}; salt=${salt%%\$*}; algo=6 ;;
+		*) return 2 ;;
+	esac
+	[ -n "$salt" ] || return 2
+	# 优先 -stdin（密码不进 argv/进程列表），老 openssl 不支持时退回位置参数
+	gen=$(printf '%s' "$p" | openssl passwd -"$algo" -stdin -salt "$salt" 2>/dev/null)
+	[ -z "$gen" ] && gen=$(openssl passwd -"$algo" -salt "$salt" "$p" 2>/dev/null)
+	[ -n "$gen" ] && [ "$gen" = "$h" ]
+}
+
+# ---------- 单次 Ping（R297：观察桥接延时/干扰） ----------
+# 严格 IPv4 校验、只发 1 个包、1 秒超时；不循环、不常驻、不留后台进程。
+valid_ipv4() {
+	local ip="$1" oifs a b c d x
+	case "$ip" in *[!0-9.]*|'') return 1 ;; esac
+	oifs="$IFS"; IFS='.'; set -- $ip; IFS="$oifs"
+	[ "$#" -eq 4 ] || return 1
+	for x in "$@"; do
+		case "$x" in ''|*[!0-9]*) return 1 ;; esac
+		[ "$x" -le 255 ] 2>/dev/null || return 1
+	done
+	return 0
+}
+ping_once() {
+	local ip="$1" out rtt loss
+	if ! valid_ipv4 "$ip"; then
+		printf '{"ok":false,"err":"IP 格式不合法（仅 IPv4）"}'; return 1
+	fi
+	command -v ping >/dev/null 2>&1 || { printf '{"ok":false,"err":"ping 命令不可用"}'; return 1; }
+	out=$(ping -c 1 -W 1 -q "$ip" 2>/dev/null)
+	rtt=$(printf '%s\n' "$out" | awk '
+		/time[=<]/{ for(i=1;i<=NF;i++) if($i ~ /^time[=<]/ || $i ~ /^time=/) {
+			v=$i; gsub(/[^0-9.]/,"",v); if(v!=""){print v;exit} } }
+		/round-trip|rtt min\/avg\/max/ { if(match($0,/= *[0-9.]+\/[0-9.]+/)){
+			v=substr($0,RSTART,RLENGTH); sub(/^= */,"",v); split(v,a,"/"); print a[2]; exit } }' | head -1)
+	case "$rtt" in ''|*[!0-9.]*) rtt='' ;; esac
+	if [ -n "$rtt" ]; then loss=0; else loss=100; fi
+	printf '{"ok":true,"ip":"%s","rtt_ms":%s,"loss":%s}' "$ip" "${rtt:-null}" "$loss"
+}
+
+# ---------- 桥接链路测速（R300：无线桥接后仍能测无线链路吞吐） ----------
+# 回答「桥接后还能测速吗」：能，前提是固件侧有 iperf3 且对端运行 iperf3 -s。
+# 本包不带任何二进制/内核模块，只做能力检测 + 单次 3 秒单流短测，返回真值；
+# 工具缺失或对端没开服务端 → 明确报原因，绝不编造 Mbps、不常驻、不轮询。
+# WDS 是纯二层桥，本机不发 DHCP/不做 NAT，测的是「本机 ↔ 对端」这一段无线链路，
+# 不是外网宽带速度；目标 IP 留空自动取对端（主→客 / 客→主），与 Ping 窗口同口径。
+speed_peer_ip() {
+	local role
+	role=$(cat "$ROLE" 2>/dev/null)
+	case "$role" in
+		client) gv ip_master "$D_IP_MASTER" ;;
+		*)      gv ip_client "$D_IP_CLIENT" ;;
+	esac
+}
+speed_once() {
+	local ip="${1:-}" tool out bps tx rx mbps rxm txm secs=3
+	[ -n "$ip" ] || ip=$(speed_peer_ip)
+	if ! valid_ipv4 "$ip"; then
+		printf '{"ok":false,"err":"IP 格式不合法（仅 IPv4）"}'; return 1
+	fi
+	if command -v iperf3 >/dev/null 2>&1; then
+		tool=iperf3
+	elif command -v iperf >/dev/null 2>&1; then
+		tool=iperf
+	else
+		printf '{"ok":false,"err":"固件未安装 iperf3：本包不含测速二进制。装 iperf3 后在对端运行 iperf3 -s，即可测桥接链路"}'
+		return 1
+	fi
+	# 超时护栏：单次最多 8 秒，绝不留下后台进程
+	if command -v timeout >/dev/null 2>&1; then
+		if [ "$tool" = iperf3 ]; then
+			out=$(timeout 8 iperf3 -c "$ip" -t "$secs" -P 1 -J 2>/dev/null)
+		else
+			out=$(timeout 8 iperf -c "$ip" -t "$secs" -f m 2>/dev/null)
+		fi
+	else
+		if [ "$tool" = iperf3 ]; then
+			out=$(iperf3 -c "$ip" -t "$secs" -P 1 -J 2>/dev/null)
+		else
+			out=$(iperf -c "$ip" -t "$secs" -f m 2>/dev/null)
+		fi
+	fi
+	if [ -z "$out" ]; then
+		printf '{"ok":false,"err":"未取到测速结果：请确认对端已运行 %s -s、两端 IP 互通且未被防火墙拦截"}' \
+			"$tool"
+		return 1
+	fi
+	if [ "$tool" = iperf3 ]; then
+		# -J 是 JSON：优先用 OpenWrt 自带 jsonfilter 精确取 sum_received / sum_sent；
+		# 老版无 jsonfilter 时退回 awk 扫 "bits_per_second"，只认数字不猜。
+		if command -v jsonfilter >/dev/null 2>&1; then
+			rx=$(printf '%s' "$out" | jsonfilter -e '@.end.sum_received.bits_per_second' 2>/dev/null)
+			tx=$(printf '%s' "$out" | jsonfilter -e '@.end.sum_sent.bits_per_second' 2>/dev/null)
+		fi
+		# iperf3 -J 默认美化输出里冒号后带空格（"bits_per_second": 943450000），
+		# 正则必须容忍空白，否则真机上永远取不到数值（桩实测复现）。
+		bps="$rx"
+		# 无 jsonfilter 时只能取到首个数值作为总吞吐，不冒充 rx/tx 方向
+		[ -z "$bps" ] && bps=$(printf '%s' "$out" | awk 'match($0,/"bits_per_second"[[:space:]]*:[[:space:]]*[0-9.]+/){v=substr($0,RSTART,RLENGTH);sub(/.*:/,"",v);gsub(/[^0-9.]/,"",v);print v;exit}')
+	else
+		# iperf 纯文本：最后一行 "  xxxx Mbits/sec"
+		bps=$(printf '%s\n' "$out" | awk '/Mbits\/sec|Gbits\/sec|Kbits\/sec/{v=$(NF-1);u=$NF} END{print v}' | head -1)
+		case "$(printf '%s\n' "$out" | awk 'END{print $NF}')" in
+			*Gbits/sec) bps=$(awk -v n="${bps:-0}" 'BEGIN{printf "%.0f",n*1000000000}') ;;
+			*Mbits/sec) bps=$(awk -v n="${bps:-0}" 'BEGIN{printf "%.0f",n*1000000}') ;;
+			*Kbits/sec) bps=$(awk -v n="${bps:-0}" 'BEGIN{printf "%.0f",n*1000}') ;;
+		esac
+		rx="$bps"
+	fi
+	case "$bps" in ''|*[!0-9.]*) bps='' ;; esac
+	case "$rx" in ''|*[!0-9.]*) rx='' ;; esac
+	case "$tx" in ''|*[!0-9.]*) tx='' ;; esac
+	if [ -z "$bps" ]; then
+		printf '{"ok":false,"err":"测速完成但未取到吞吐数值（对端是否已运行 %s -s？）"}' "$tool"
+		return 1
+	fi
+	# bits_per_second → Mbps（保留 1 位小数），只做单位换算不估算
+	mbps=$(awk -v b="$bps" 'BEGIN{printf "%.1f",b/1000000}')
+	rxm=$( [ -n "$rx" ] && awk -v b="$rx" 'BEGIN{printf "%.1f",b/1000000}' || printf 'null' )
+	txm=$( [ -n "$tx" ] && awk -v b="$tx" 'BEGIN{printf "%.1f",b/1000000}' || printf 'null' )
+	log "speed: ip=$ip tool=$tool ${mbps}Mbps ${secs}s"
+	printf '{"ok":true,"ip":"%s","tool":"%s","mbps":%s,"rx_mbps":%s,"tx_mbps":%s,"secs":%s,"msg":"本端↔对端无线桥接链路，单次 %s 秒单流"}' \
+		"$ip" "$tool" "$mbps" "$rxm" "$txm" "$secs" "$secs"
+}
+
+# ---------- 踢除关联用户（R297：连接用户表「退出」按钮） ----------
+valid_mac() { case "$1" in ''|*[!0-9A-Fa-f:]*) return 1 ;; *) return 0 ;; esac; }
+kick_station() {
+	local mac="$1" wif
+	if ! valid_mac "$mac" || [ ${#mac} -ne 17 ]; then
+		printf '{"ok":false,"err":"MAC 格式不合法"}'; return 1
+	fi
+	command -v iw >/dev/null 2>&1 || { printf '{"ok":false,"err":"iw 命令不可用"}'; return 1; }
+	wif=$(detect_wifi)
+	wif=$(uci -q get "wireless.$wif.device" 2>/dev/null)
+	[ -n "$wif" ] || { printf '{"ok":false,"err":"未识别无线接口"}'; return 1; }
+	if iw dev "$wif" station del "$mac" 2>/dev/null; then
+		log "kick: $mac on $wif"
+		printf '{"ok":true,"mac":"%s"}' "$mac"
+	else
+		printf '{"ok":false,"err":"踢除失败（站点可能已离线）"}'
+	fi
+}
+
+# ---------- 看门狗：切换后 N 秒未确认则回滚（防失联） ----------
+start_watchdog() {
+	local sec=$1 prev=$2
+	[ "${sec:-0}" -lt 1 ] 2>/dev/null && { log "rollback 关闭"; return; }
+	rm -f "$CONFIRM"
+	echo "$prev" > "$PREV"
+	log "看门狗启动 ${sec}s，prev=$prev"
+	(
+		sleep "$sec"
+		if [ ! -f "$CONFIRM" ] && [ -s "$PREV" ]; then
+			log "未确认 → 回滚到 $(cat "$PREV")"
+			ztjm-role "$(cat "$PREV")" --rollback 2>&1 | logger -t ztjm-role 2>/dev/null
+		fi
+	) >/dev/null 2>&1 &
+}
+
+confirm() {
+	touch "$CONFIRM"
+	rm -f "$PREV"
+	log "已确认，看门狗解除"
+}
+
+# ---------- 应用 ----------
+apply() { # apply <role> <是否起看门狗> <是否回滚> <是否强制重灌>
+	local role=$1 wd=${2:-1} rb=${3:-0} force=${4:-0} ip
+	case "$role" in
+		master|client|ap) ;;
+		*) echo "用法: ztjm-role master|client|ap|show|confirm|status"; return 1 ;;
+	esac
+	# 已在目标角色则不重复 reload（避免无故断链）
+	[ -f "$ROLE" ] && [ "$(cat "$ROLE")" = "$role" ] && [ "$rb" = "0" ] && [ "$force" = "0" ] && {
+		log "已是 $role，跳过"; echo "already $role"; return 0;
+	}
+	[ "$rb" = "0" ] && [ -f "$ROLE" ] && cp "$ROLE" "$PREV"
+	[ "$rb" = "0" ] && echo "$role" > "$STATE/role.pending"
+
+	backup_state
+	apply_system_policy
+	apply_snooping "$role"
+	case "$role" in
+		master) ip=$(gv ip_master "$D_IP_MASTER"); set_ip "$ip"; wireless_master ;;
+		client) ip=$(gv ip_client "$D_IP_CLIENT"); set_ip "$ip"; wireless_client ;;
+		ap)     ip=$(gv ip_ap "$D_IP_AP");         set_ip "$ip"; wireless_ap ;;
+	esac
+	set_ntp "$role"
+	set_hostname "$role"
+	commit_all
+
+	# reload：只动无线用 wifi reload（不断全网）；动了 IP 才 network reload
+	if need wifi; then wifi reload >/dev/null 2>&1 || wifi up >/dev/null 2>&1; fi
+	[ "$(gv reload_network 1)" = "1" ] && /etc/init.d/network reload >/dev/null 2>&1
+	# 只有用户显式开启防火墙时才 reload；策略关闭时 reload 会把刚 stop 的服务拉起
+	[ "$(gv firewall "$D_FIREWALL")" != "0" ] && [ -x /etc/init.d/firewall ] \
+		&& /etc/init.d/firewall reload >/dev/null 2>&1
+
+	rm -f "$STATE/role.pending"
+	echo "$role" > "$ROLE"
+	[ "$rb" = "1" ] && rm -f "$CONFIRM"
+	write_history "$role" "$rb"
+	log "=== 切换完成 role=$rb:$role ==="
+	# 起看门狗（仅真切换，回滚不再起）
+	if [ "$wd" = "1" ] && [ "$rb" = "0" ]; then
+		start_watchdog "$(gv rollback_sec "$D_ROLLBACK")" "$(cat "$PREV" 2>/dev/null)"
+	fi
+	return 0
+}
+
+show() {
+	local role="unknown" mode wds
+	[ -f "$ROLE" ] && role=$(cat "$ROLE")
+	mode=$(uci -q get wireless.@wifi-iface[0].mode 2>/dev/null)
+	wds=$(uci -q get wireless.@wifi-iface[0].wds 2>/dev/null)
+	printf 'role=%s\nuci_mode=%s\nuci_wds=%s\nip=%s\nhostname=%s\nfirewall=%s\ndhcpd=%s\nipv6=%s\nstp=%s\nsnooping=%s\nneed_passwd_change=%s\n' \
+		"$role" "${mode:-?}" "${wds:-?}" \
+		"$(uci -q get network.lan.ipaddr 2>/dev/null)" \
+		"$(uci -q get system.@system[0].hostname 2>/dev/null)" \
+		"$(gv firewall "$D_FIREWALL")" "$(gv dhcpd "$D_DHCPD")" \
+		"$(gv ipv6 "$D_IPV6")" "$(gv stp "$D_STP")" \
+		"$(gv dhcp_snooping "$D_SNOOP")" \
+		"$([ -f $STATE/need-passwd-change ] && echo yes || echo no)"
+}
+
+# ---------- 入口 ----------
+case "${1:-}" in
+	scan)  scan_json ;;
+	join)  join "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" "${7:-}" ;;
+	ping)  ping_once "${2:-}" ;;
+	speed) speed_once "${2:-}" ;;
+	kick)  kick_station "${2:-}" ;;
+	master|client|ap)
+		# 简单互斥：锁文件存在且新鲜则跳过，避免并发切换打架
+		if [ -f "$LOCK" ] && [ -n "$(find "$LOCK" -mmin -1 2>/dev/null)" ]; then
+			log "另一切换进行中，忽略本次 $1"; echo "busy"; exit 0
+		fi
+		: > "$LOCK" 2>/dev/null
+		apply "$1" 1 0
+		rm -f "$LOCK" 2>/dev/null
+		;;
+	--rollback) apply "${2:-}" 0 1 ;;
+	confirm) confirm ;;
+	show|status) show ;;
+	boot)
+		# 开机收敛：只按已存角色回灌配置，不切角色、不起看门狗
+		r=$(cat "$ROLE" 2>/dev/null)
+		[ -n "$r" ] && { apply "$r" 0 0; log "boot 收敛 $r"; }
+		;;
+	*) echo "用法: ztjm-role master|client|ap|confirm|scan|join|ping|speed|kick|show|boot" ;;
+esac
