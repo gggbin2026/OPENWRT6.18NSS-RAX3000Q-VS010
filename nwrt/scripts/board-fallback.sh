@@ -1,5 +1,11 @@
 #!/bin/sh
 # R87 · 编译前板级兜底：上游树缺的 DTS / dtsi / BDF 从 nwrt/board/ 补齐。
+#
+# 🔴 R194 口径更正：本脚本是 R87 历史兜底，现行 .github/workflows/build.yml
+#    不调用它（已核调用链）。「上游已有只 warning 不覆盖」是已作废的旧口径；
+#    现行三机型 DTS/BDF/dtsi 一律强制读 nwrt/board/<机型>/ 与 shared/dtsi/（用户定调：
+#    上游删不删改不改跟这没关系）。本文件保留仅供溯源，不要接回编译链。
+#
 #   sh nwrt/scripts/board-fallback.sh openwrt "$GITHUB_WORKSPACE"
 # 规则：上游已有 → 一致跳过 / 不一致只记录不覆盖（后续 pinned / inject-dts 强制覆盖）；缺失才 cp。
 # 绝不反向覆盖上游：内核/驱动/NSS/caldata/DTS 修复永远以上游最新为准。

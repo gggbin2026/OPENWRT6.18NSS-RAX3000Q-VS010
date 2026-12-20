@@ -1,8 +1,11 @@
 # nwrt/board · 三机型 6.18NSS 板级资料（DTS / BDF / caldata / 网口）
 
-> R87 收拢。**编译仍以每次 checkout 的上游树为准**，本目录是
-> **① 上游缺失时的编译兜底 ② 救砖/换板调参资料 ③ 溯源快照**。
-> 三条同时成立，不冲突：上游有的文件一律不覆盖，上游修复照旧自动进固件。
+> R87 收拢、R194 改口径。**三机型 DTS / BDF / dtsi 是本仓唯一真值源，编译期强制读自己的：
+> 上游删不删、改不改，跟这没关系**（用户当初存这批就为防上游老改动）。
+> 现行编译链：`inject-pinned-upstream.sh`(R104 create 级) + `inject-dts.sh`(强制覆盖 3 DTS +
+> 写回 3 dtsi) + `inject-bdf.sh`(R92 兜底) 全用本目录存档；`board-fallback.sh` 是 R87 历史
+> 兜底脚本，**现行 workflow 不调用它**，"上游有一律不覆盖"是已作废的旧口径。
+> 内核 / 驱动 / NSS / caldata / 编译链配置仍随上游 checkout，不在本目录强制覆盖范围内。
 
 ## 目录
 
@@ -31,20 +34,27 @@ MR3000D-CI 两份 SHA256 全值：
 8f810c5ee16afe844e55845c1c5c78337dadc71aaada6623f54b4f063620b934  board-cmcc_mr3000d-ci.qcn6122
 ```
 
-🔴 **为什么仍要本地存**：上游 `ipq-wifi/Makefile` 列了 `cmcc_mr3000d-ci`，
+🔴 **为什么仍要本地存（用户本轮重申）**：上游 `ipq-wifi/Makefile` 列了 `cmcc_mr3000d-ci`，
 但 `files/` 下这两份实体文件不存在 → 上游编出来的是空包。
 `board-fallback.sh` 在 Checkout 之后、Feeds 之前把它们补进编译树，
 红线体检里「MR3000D-CI 缺 BDF」的 WARN 随之消失。
-等上游自己补上了，脚本会自动让位（已有且哈希一致 → 跳过；不一致 → 只 warning，保留上游）。
+R194 起不等上游：6 份 BDF 一律从本仓 `nwrt/board/<机型>/bdf/` 强制写回（#38 上游删占位
+文件导致停编的旧路已修），3 份 DTS 同理用改好的绿灯存档无条件覆盖。
 
-## 编译前兜底规则（board-fallback.sh）
+## 编译期现行规则（R194 · 全用本仓存档，上游形态无关）
 
-1. 先 `sha256sum -c` 自检本仓 6 份 BDF + 3 份 DTS + 3 份 dtsi，坏一份 → `::error::` 停编；
-2. 上游目标已有同名文件 → 比哈希，**一致跳过 / 不一致只 warning 不覆盖**；
-3. 上游目标缺失 → 从本仓 `cp` 补齐（BDF 6 份、DTS 3 份、dtsi 3 份）；
-4. 打印 `[board] PASS：… 兜底注入 N 份`，随后才跑 `check-upstream-fixes.py` 红线体检。
+1. `inject-pinned-upstream.sh`(R104)：Feeds 前把 25 份已验证快照 + **6 份 BDF + 共享 dtsi**
+   用 `create` 级强制写回编译树（目标不存在也 mkdir + cp 本仓存档）；25 份编译链快照的
+   CRITICAL 目标不存在仍停编（那是 checkout 错树的信号，与板级无关）。
+2. `inject-dts.sh`：`mkdir -p` 目标目录（上游改目录不停编）→ 3 份共享 dtsi 从 `shared/dtsi/`
+   强制写回 → 3 份 DTS 无条件 `cp` 本仓绿灯版 → 开机全绿值断言只认落进编译树的结果。
+3. `inject-bdf.sh`(R92)：`$SRC` 缺件时从 `nwrt/board/<机型>/bdf/` 兜底补齐，再走魔数校验，
+   两份 `board-2.bin` 进通用 rootfs。
+4. `check-upstream-fixes.py` 红线体检仍在，只管内核/驱动/NSS/caldata/三机型板级红线。
 
-**绝不反向覆盖上游** —— 内核、驱动、NSS、caldata、DTS 的修复永远以上游最新为准。
+🔴 **R194 起不再「绝不反向覆盖上游」**：板级 DTS / BDF / dtsi 一律以本仓存档为准，
+上游改红、删占位、挪目录都被盖掉或重建；`board-fallback.sh` 的"一致跳过 / 不一致只 warning
+不覆盖"仅作 R87 历史留痕，**不在现行 workflow 调用链**。
 
 ## 🔴 三个坑（BDF ≠ ART）
 
@@ -140,3 +150,16 @@ checkout 上游。所以新增 `nwrt/scripts/ci/inject-dts.sh`，在「合并 ro
    `/etc/config/system`，LuCI「系统 → LED 配置」可见。
 
 > 🔴 **R125 注**：5.4 `reference/...` 资料已删除，本表为历史对照，不指向现存文件。
+
+
+## R194 · 三机型板级存档清单（用户点名"我记得三个机型都有"）
+
+| 机型 | DTS（改好的绿灯版） | BDF ×2 | 共享 dtsi |
+|---|---|---|---|
+| CUCC VS010 | `cucc_vs010/dts/ipq5018-cucc-vs010.dts`（8509 B） | `cucc_vs010/bdf/` 131240 B ×2 | `shared/dtsi/` 3 份 |
+| CMCC RAX3000Q | `cmcc_rax3000q/dts/ipq5018-rax3000q.dts`（7911 B） | `cmcc_rax3000q/bdf/` 131244 B ×2 | 同上 |
+| CMCC MR3000D-CI | `cmcc_mr3000d-ci/dts/ipq5018-mr3000d-ci.dts`（8947 B） | `cmcc_mr3000d-ci/bdf/` 131188 B ×2 | 同上 |
+
+三份 DTS 与本目录 `baselines/flyfish-6.18-nss/upstream/` 的上游快照 **sha 全不同、体积更大**，
+正是 R103/R106 改过并保存下来的开机绿灯版（VS010 红灯根因已修）；MR3000D-CI 的 DTS 与
+2 份 BDF 在上游 baselines 里根本没有，只在本仓。**编译期强制读这些，不读上游。**

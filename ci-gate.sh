@@ -58,8 +58,8 @@ FIXED=['README.md','README.wds-ap.md','UPSTREAM-SYNC.md','VS010-6.18-配置清�
  'nwrt/docs/VS010-6.18-修改大原则.md','主题仓对接约定-R190.md','切勿删除-保留清单.md']
 ck('④ 14 个固定文件逐项在',all(ex(x) for x in FIXED),[x for x in FIXED if not ex(x)])
 _main=rd(FIXED[8]); _cur=rd(FIXED[3])
-ck('④ 主日志 R192 章节 + 清单收敛为 R192 唯一现行版',
-   '## R191' in _main and '## R192' in _main and 'R192 现行口径速查' in _main
+ck('④ 主日志 R194 章节 + 清单收敛为 R192 唯一现行版',
+   '## R192' in _main and '## R193' in _main and 'R192 现行口径速查' in _main
    and '## 三、刷机后实际配置与三模式清单' in _cur and '## 七、歧义消解' in _cur
    and '## 二、编译链与产物命名' in _cur and '二十四、' not in _cur and '二十六、' not in _cur)
 ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R192' in rd('README.md'))
@@ -126,11 +126,11 @@ ck('⑩ 失败日志 artifact 在',any('compile log on failure' in str(x.get('na
 # ⑪ 产物 3 套 × 2 份
 _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
 ck('⑪ 定位产物一次收两类 + head -5',
-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R192"')))
+   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R194"')))
 ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
 ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
-   '${{ matrix.device }}-6.18-R192' in str(_up.get('with',{}).get('name','')) if _up else False
-   and 'TAG="${DEV}-6.18-R192"' in y and 'VS010-6.18-R183' not in y)
+   '${{ matrix.device }}-6.18-R194' in str(_up.get('with',{}).get('name','')) if _up else False
+   and 'TAG="${DEV}-6.18-R194"' in y and 'VS010-6.18-R183' not in y)
 ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
 _rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
 ck('⑪ 只读回读 step 在（LED 3 件 + 主题包落地 + 不写文件）',
@@ -214,10 +214,10 @@ ck('⑯ build.yml 不再调用 ztjm-preflight.sh（无第二套拉最新链）',
 ck('⑯ ZTJM 单包接入一步 + ZTJM_STRICT=1',bool(_su) and "ZTJM_STRICT: '1'" in y and y.count('ztjm-fetch-apk.sh')==2)
 ck('⑯ 摆放定制层检查主件+转发版两件',
    all(k in _ly for k in ('ztjm-install-suite.sh','ztjm-fetch-apk.sh')) and 'ztjm-preflight.sh' not in _ly)
-ck('⑯ 主件与主题仓 R331 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='aeaac7eda5d8e1a7eaa149872861f1d0345fe991028dc80979ffabfc54cf4fa5')
+ck('⑯ 主件与主题仓 R335 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='a45d9a8a8b7efc157201d8fb704f8476eac9b4df9767622c8e24651fc3f03fdd')
 ck('⑯ 转发版与主题仓 R331 接线补丁逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='2311d5bd30acf3d37788878b7f05ddc3ff437f87fdddfb7c3e84a6bd9eb48f02')
-ck('⑯ 主件带 27 项映射 + S96 开机链 + R326 出厂 + R328 可改可存硬断言',
-   all(k in _i for k in ('27 项装机映射','S96ztjm-role','ln -sfn','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT')))
+ck('⑯ 主件带 28 项映射 + R332~R335 硬断言 + S96 开机链',
+   all(k in _i for k in ('28 项装机映射','S96ztjm-role','ln -sfn','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT','shutdown_audit()','WDS_Z-','lan_fallback_check()','R335')))
 ck('⑯ 关 IPv6/LED 只读回读仍在且含主题包落地判据',
    bool(step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')) and 'files/etc/ztjm-release' in y and 'nwrt-led-wifi' in y)
 ck('⑯ MODE 恒 wds 仅作版本戳（6.18 无 mode 维度）',
@@ -239,8 +239,8 @@ ck('⑰ build.yml 代码行无 /etc/config 配置写入（页面说明里的 IP/
    and 'files/etc/sysctl.conf' in _y_code)
 ck('⑰ 编译期仍只拉一个 ztjm-suite 单包且 STRICT=1',
    bool(_su) and "ZTJM_STRICT: '1'" in y and 'ztjm-suite' in _i and 'ztjm-suite' in _k)
-ck('⑰ 主题包 27 项映射 + S96 开机链 + R326 出厂 + R328 可改可存断言全在主件',
-   all(k in _i for k in ('27 项装机映射','S96ztjm-role','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty')))
+ck('⑰ 主题包 28 项映射 + S96 开机链 + R326/R328/R335 断言全在主件',
+   all(k in _i for k in ('28 项装机映射','S96ztjm-role','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','shutdown_audit()')))
 ck('⑰ 两份 workflow / 两份门禁逐字节一致',
    rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml') and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 
@@ -251,16 +251,75 @@ ck('⑱ README 现行口径写清实际 IP 来自主题包 + 三模式表',
    and 'WDS 主' in _rd and 'WDS 客' in _rd and 'DHCP 服务端' in _rd and '选择模式后' in _rd)
 ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
    bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
-   and 'DHCP 服务端' in _sum and '6.18-R192-factory.bin' in _sum and '选择模式后' in _sum)
+   and 'DHCP 服务端' in _sum and '6.18-R194-factory.bin' in _sum and '选择模式后' in _sum)
 ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
-   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R192','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R194','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
 ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
-   all(k in y for k in ('rax3000q-6.18-R192-308KB.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
-   and 'rax3000q-6.18-R192' in _rd and 'rax3000q-6.18-R192' in _cur)
+   all(k in y for k in ('rax3000q-6.18-R194-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
+   and 'rax3000q-6.18-R194' in _rd and 'rax3000q-6.18-R194' in _cur)
 ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
    'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
    and '## 二十五、' not in _cur and '## 二十六、' not in _cur
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml') and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+
+# ⑲ R193 / #38 编译失败修复防回归（3 job 全挂的两类根因）
+_p=rd('nwrt/scripts/ci/inject-pinned-upstream.sh'); _b=rd('nwrt/scripts/ci/inject-bdf.sh')
+_py=rd('nwrt/scripts/ci/ztjm-prefetch-api.py')
+_su19=str((step('ZTJM 单包接入（现行 R329 · 主题仓接线补丁）') or {}).get('run',''))
+ck('⑲ R104 六份 BDF 用 create 级（上游删占位文件也写回本仓存档）',
+   'critical|optional|create' in _p and 'if [ "$lvl" = create ]; then' in _p
+   and _p.count('"package/firmware/ipq-wifi/files/board-$dev.$ext" create')==1
+   and 'CREATE %s' in _p and 'R193 / #38 实锤根因' in _p)
+ck('⑲ R92 源缺失时从本仓 nwrt/board/<机型>/bdf 兜底补齐（魔数校验不删）',
+   'if [ ! -s "$s" ]; then' in _b and '$WS/nwrt/board/$BD/bdf/board-$BD.$ext' in _b
+   and 'QCA-ATH11K-BOARD' in _b and 'mkdir -p "$SRC"' in _b and '全用本仓存档原则' in _b)
+ck('⑲ ZTJM 接入加 API 资产预下载（只换下载通道，失败 unset 回退原链）',
+   'ztjm-prefetch-api.py' in _su19 and 'ZTJM_LOCAL_PKG' in _su19
+   and 'unset ZTJM_LOCAL_PKG' in _su19 and '回退主题仓' in _su19
+   and "ZTJM_STRICT: '1'" in y and "matrix.mode || 'wds'" in _su19)
+ck('⑲ 预下载脚本带 GH_TOKEN / API asset / sha256 / size 校验（不写配置）',
+   bool(_py) and all(k in _py for k in ("os.environ.get('GH_TOKEN'",'releases/assets/',
+   'application/octet-stream','hashlib.sha256','.sha256','release-stamp.txt','int(a'))
+   and all(k not in _py for k in ('uci','apk add','opkg install','mediaurlbase')))
+ck('⑲ 主件仍与主题仓 R335 逐字节一致 + 两份 workflow/门禁一致 + 无旧跳过残留',
+   hashlib.sha256(_i.encode()).hexdigest()=='a45d9a8a8b7efc157201d8fb704f8476eac9b4df9767622c8e24651fc3f03fdd'
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and 'board-$dev.$ext" optional' not in _p and 'R92 BDF 源缺失/为空 $s（board-fallback 没补齐？）' not in _b)
+
+# ⑳ R194 用户定调：三机型 DTS/BDF/dtsi 全强制读本仓，上游形态无关
+_dt=rd('nwrt/scripts/ci/inject-dts.sh'); _pp=rd('nwrt/scripts/ci/inject-pinned-upstream.sh')
+_bb=rd('nwrt/scripts/ci/inject-bdf.sh'); _br=rd('nwrt/board/README.md'); _bf=rd('nwrt/scripts/board-fallback.sh')
+_bd19=str((step('板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）') or {}).get('run',''))
+ck('⑳ inject-dts 只认本仓存档：无上游存在断言 / mkdir -p / 3 dtsi 写回 / 3 DTS 无条件 cp',
+   'mkdir -p "$DST"' in _dt and '$BOARD/shared/dtsi/$di' in _dt
+   and 'R194 强制注入本仓绿灯版' in _dt and 'R194 强制写回本仓 dtsi' in _dt
+   and '编译树缺 $DST' not in _dt and '编译树不像 qualcommax' not in _dt
+   and 'led-boot = &led_status_green' in _dt and 'default-state = "on"' in _dt)
+ck('⑳ R104 共享 dtsi 用本仓绝对路径 create + 6 BDF create + R92 兜底仍在',
+   '$WS/nwrt/board/shared/dtsi/ipq5018-qcn6122.dtsi' in _pp
+   and _pp.count('"package/firmware/ipq-wifi/files/board-$dev.$ext" create')==1
+   and 'if [ "$lvl" = create ]; then' in _pp
+   and '$WS/nwrt/board/$BD/bdf/board-$BD.$ext' in _bb and 'QCA-ATH11K-BOARD' in _bb)
+ck('⑳ 三机型 3 DTS + 6 BDF + 3 dtsi 实物齐且绿灯/魔数正确',
+   all(ex('nwrt/board/'+d+'/dts/'+f) for d,f in
+       [('cucc_vs010','ipq5018-cucc-vs010.dts'),('cmcc_rax3000q','ipq5018-rax3000q.dts'),('cmcc_mr3000d-ci','ipq5018-mr3000d-ci.dts')])
+   and all(ex('nwrt/board/'+d+'/bdf/board-'+d+'.'+e)
+           for d in ['cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci'] for e in ['ipq5018','qcn6122'])
+   and all(ex('nwrt/board/shared/dtsi/'+x) for x in ['ipq5018-ess.dtsi','ipq5018-nss.dtsi','ipq5018-qcn6122.dtsi'])
+   and 'R106-LED-BOOT-GREEN' in rd('nwrt/board/cmcc_rax3000q/dts/ipq5018-rax3000q.dts')
+   and 'LED_COLOR_ID_GREEN' in rd('nwrt/board/cucc_vs010/dts/ipq5018-cucc-vs010.dts')
+   and 'QCA-ATH11K-BOARD' in (R/'nwrt/board/cmcc_mr3000d-ci/bdf/board-cmcc_mr3000d-ci.ipq5018').read_bytes()[:16].decode(errors='replace'))
+ck('⑳ board/README + 三份摘要 + board-fallback 头已改 R194 口径（旧口径作废）',
+   'R194 改口径' in _br and '强制读自己的' in _br and '现行 workflow 不调用它' in _br
+   and 'R194 起不再「绝不反向覆盖上游」' in _br
+   and all('R194 现行口径' in rd('nwrt/board/'+d+'/板级摘要.md') for d in ['cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci'])
+   and 'R194 口径更正' in _bf and '现行 .github/workflows/build.yml' in _bf)
+ck('⑳ build.yml 注释 + 现行清单 + 两份 workflow/门禁一致',
+   'R194 用户定调' in y and '上游删不删、改不改跟这没关系' in _bd19
+   and '三机型板级存档（R194 定调）' in _cur and 'R194 作废' in _cur
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)

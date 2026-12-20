@@ -21,7 +21,12 @@
 #      修复；冲突就明确停编，不静默。
 #
 # 分级：CRITICAL 目标路径不存在 → 停编（说明 checkout 的不是对的上游树）；
-#       OPTIONAL 目标路径不存在 → 只 warning 跳过（上游改目录不新增失败）。
+#       OPTIONAL 目标路径不存在 → 只 warning 跳过（上游改目录不新增失败）；
+#       CREATE（R193 6 份 BDF / R194 共享 dtsi）→ 目标不存在也 mkdir + cp 写回本仓存档。
+# 🔴 R193 / #38 实锤根因：上游把 board-cmcc_mr3000d-ci.{ipq5018,qcn6122} 两份占位
+#    文件删了/挪了，旧版对这 6 份用 OPTIONAL → 只 warning 跳过不覆盖 →
+#    inject-bdf.sh(R92) 随后读不到源 → "R92 BDF 源缺失/为空" exit 1 → 板级注入挂。
+#    BDF 是【满速满格/开机绿灯的本仓唯一真值源】，绝不能因上游没占位文件就不写回。
 # 位置：必须在 Feeds 之前（feeds.conf.default）与 Assemble .config 之前（三片段）。
 # ==========================================================================
 set -eu
@@ -35,19 +40,27 @@ REPORT="$WS/pinned-drift.txt"
 [ -s "$BASE/feeds.conf.default" ] || { echo "::error::R104 本仓缺 feeds.conf.default 快照"; exit 1; }
 
 N=0; SAME=0; DRIFT=0; SKIP=0
-pin(){ # <本仓快照相对 BASE> <编译树相对 TREE> <critical|optional>
+pin(){ # <本仓快照相对 BASE> <编译树相对 TREE> <critical|optional|create>
   case "$1" in /*) src="$1" ;; *) src="$BASE/$1" ;; esac
   dst="$TREE/$2"; lvl="$3"
   [ -s "$src" ] || { echo "::error::R104 本仓缺已验证快照 $1"; echo "MISSING src $1" >> "$REPORT"; exit 1; }
+  a=$(sha256sum "$src" | awk '{print $1}')
   if [ ! -e "$dst" ]; then
     if [ "$lvl" = critical ]; then
       echo "::error::R104 编译树缺关键路径 $2（checkout 的不是 FlyFish 6.18NSS 树 / 上游改了目录）"
       echo "MISSING dst $2" >> "$REPORT"; exit 1
     fi
+    if [ "$lvl" = create ]; then
+      # R193：上游删了占位文件也强制写回本仓已验证版（BDF 全用本仓存档原则）
+      mkdir -p "$(dirname "$dst")"
+      cp "$src" "$dst"
+      printf 'CREATE %s  upstream=absent -> pinned=%s…\n' "$2" "$(printf '%.12s' "$a")" >> "$REPORT"
+      echo "::warning::R104 [pinned] 上游已无 $2 → 用本仓已验证版创建（不等上游占位）"
+      DRIFT=$((DRIFT+1)); N=$((N+1)); return 0
+    fi
     echo "::warning::R104 上游树无 $2（路径可能已改），跳过不覆盖，不阻断编译"
     echo "SKIP $2 (path absent)" >> "$REPORT"; SKIP=$((SKIP+1)); return 0
   fi
-  a=$(sha256sum "$src" | awk '{print $1}')
   b=$(sha256sum "$dst" | awk '{print $1}')
   if [ "$a" = "$b" ]; then SAME=$((SAME+1)); return 0; fi
   mkdir -p "$(dirname "$dst")"
@@ -74,11 +87,16 @@ pin '02_network'                'target/linux/qualcommax/ipq50xx/base-files/etc/
 pin '11-ath11k-caldata'         'target/linux/qualcommax/ipq50xx/base-files/etc/hotplug.d/firmware/11-ath11k-caldata' optional
 pin 'qualcommax-Makefile'       'target/linux/qualcommax/Makefile'                      optional
 pin 'ath11k-firmware-Makefile'  'package/firmware/ath11k-firmware/Makefile'             optional
-pin 'ipq5018-qcn6122.dtsi'      'target/linux/qualcommax/dts/ipq5018-qcn6122.dtsi'     optional
+# R194：共享 dtsi 也纳入「全用本仓存档」——源直接用 nwrt/board/shared/dtsi/（绝对路径），
+#   上游删了/改了占位文件都 create 写回，不再因 OPTIONAL 跳过而让 inject-dts 读到旧值。
+pin "$WS/nwrt/board/shared/dtsi/ipq5018-qcn6122.dtsi" \
+    'target/linux/qualcommax/dts/ipq5018-qcn6122.dtsi' create
 
-# BDF 六份（board-fallback 只补不覆盖，这里按已验证版强制统一）
+# BDF 六份（R193：create 级；R194 延续「上游删不删改不改都读本仓」原则）
 # 🔴 源用 nwrt/board/<机型>/bdf/（6 份齐全），不是 baselines/*/upstream/bdf/
 #    （后者只有 vs010 / rax3000q 共 4 份，早期照它写会在 CI 里因缺 mr3000d-ci 停编）
+# 🔴 #38：mr3000d-ci 两份曾因上游删除占位文件被 OPTIONAL 跳过 → R92 读不到源停编；
+#    现用 create → 目录/文件都从本仓存档建回来，与「DTS/BDF 全用本仓存档覆盖上游」原则一致。
 for dev in cucc_vs010 cmcc_rax3000q cmcc_mr3000d-ci; do
   for ext in ipq5018 qcn6122; do
     b="$WS/nwrt/board/$dev/bdf/board-$dev.$ext"
@@ -86,7 +104,7 @@ for dev in cucc_vs010 cmcc_rax3000q cmcc_mr3000d-ci; do
       echo "::warning::R104 本仓缺 BDF $b，跳过（不阻断编译）"
       echo "SKIP BDF/$dev.$ext (local absent)" >> "$REPORT"; SKIP=$((SKIP+1)); continue
     fi
-    pin "$b" "package/firmware/ipq-wifi/files/board-$dev.$ext" optional
+    pin "$b" "package/firmware/ipq-wifi/files/board-$dev.$ext" create
   done
 done
 
