@@ -102,7 +102,7 @@ mkdir -p "$FILES/etc/rc.d"
 ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
 [ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
 
-# ---- 3. 27 项装机映射逐项断言（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
+# ---- 3. 28 项装机映射逐项断言（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
 MISS=0
 for p in \
   www/luci-static/ztjm/css/cascade.css \
@@ -119,6 +119,7 @@ for p in \
   usr/lib/rpcd/acl.d/ztjm.json usr/lib/ztjm/ztjm-role.js usr/share/luci/menu.d/ztjm-role.json \
   usr/share/luci/menu.d/ztjm-zh-cn.json etc/ztjm/i18n/zh-cn.json \
   etc/config/ztjm etc/init.d/ztjm-role etc/rc.d/S96ztjm-role \
+  etc/hotplug.d/iface/99-ztjm-lan-fallback \
   etc/uci-defaults/30_luci-theme-ap-wds-ztjm etc/uci-defaults/30_ztjm-rpcd etc/uci-defaults/30_ztjm-role \
   etc/uci-defaults/31_ztjm-plugin-policy etc/uci-defaults/32_ztjm-version-adapt \
   etc/uci-defaults/33_ztjm-ui-entry \
@@ -141,7 +142,7 @@ grep -qF "var API = '/cgi-bin/ztjm-data'" "$FILES/www/luci-static/ztjm/js/ztjm.j
 grep -qF 'data-icon=' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || { say "❌ 侧栏图标缺失"; MISS=$((MISS+1)); }
 # R326 出厂配置口径硬断言（装进固件的单包必须是新口径，不是旧 vendor 皮）
 grep -qF "option ssid_5g 'WDS_AP'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 出厂配置未生效（WDS_AP）"; MISS=$((MISS+1)); }
-grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 NTP 服务端未生效"; MISS=$((MISS+1)); }
+grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326/R335 NTP 服务端未生效（现行 .254）"; MISS=$((MISS+1)); }
 grep -qF "option htmode_5g 'HE160'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 5G 160M 未生效"; MISS=$((MISS+1)); }
 grep -qF "option ntp_mode 'client'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 NTP 客户端模式未生效"; MISS=$((MISS+1)); }
 # R329 交叉核验新增：装进固件的单包必须支持"出厂写死 + 后续可改可存"（R328），
@@ -158,5 +159,30 @@ mkdir -p "$FILES/etc"
   echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
   echo "ZTJM_INSTALL_NOTE=单包解包进 files; 不删模式页; 模式由 /etc/vs010/role 与 30_ztjm-role 继承"; } \
   >> "$FILES/etc/ztjm-release"
-say "✅ 单包装机完成: 27 项映射齐 + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存断言过 + 版本戳已写（profile=${PROFILE:-unset}）"
+# R332：装到别人系统/固件都能生效的引擎硬断言（缺一拒编，防装旧包无防护）
+grep -q 'refresh()' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R332 防护重下发引擎缺失"; MISS=$((MISS+1)); }
+grep -q 'phy80211' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R332 无线口真值探测缺失（phy0-ap0 等）"; MISS=$((MISS+1)); }
+grep -q 'ztjm-role enable' "$FILES/etc/uci-defaults/30_ztjm-role" 2>/dev/null || { say "❌ R332 独立安装开机收敛链兜底缺失"; MISS=$((MISS+1)); }
+grep -q 'ztjm-role refresh' "$FILES/etc/init.d/ztjm-role" 2>/dev/null || { say "❌ R332 无线晚起防护重下发缺失"; MISS=$((MISS+1)); }
+# R335：NTP 服务端 .254 勘误 / AP+MAC 主机名 / 有 DHCP 自动获得无 DHCP 回退 .241 硬断言
+grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 NTP 服务端未回正 .254"; MISS=$((MISS+1)); }
+grep -qF "option lan_proto 'dhcp_fallback'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R333 LAN DHCP 回退口径缺失"; MISS=$((MISS+1)); }
+grep -q 'AP-\$mid' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R333 AP+MAC 主机名缺失"; MISS=$((MISS+1)); }
+grep -q 'lan_fallback_check()' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R333 无 DHCP 回退逻辑缺失"; MISS=$((MISS+1)); }
+grep -q 'ztjm-role refresh' "$FILES/etc/hotplug.d/iface/99-ztjm-lan-fallback" 2>/dev/null || { say "❌ R333 hotplug 快速响应缺失"; MISS=$((MISS+1)); }
+# R334：WDS_Z/WDS_C 主机名、界面按钮分层、160MHz 表述自动匹配硬断言
+grep -q 'WDS_Z-\$mid' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R334 WDS_Z 主主机名缺失"; MISS=$((MISS+1)); }
+grep -q 'WDS_C-\$mid' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R334 WDS_C 客主机名缺失"; MISS=$((MISS+1)); }
+grep -q 'htmode_alias()' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R334 htmode 自动匹配引擎缺失"; MISS=$((MISS+1)); }
+grep -q '^htmode|5.4|' "$FILES/etc/ztjm/version-adapt-matrix.conf" 2>/dev/null || { say "❌ R334 5.4 HT160 矩阵行缺失"; MISS=$((MISS+1)); }
+grep -rql 'WDS 主客切换（不切 AP）' "$FILES/www/luci-static/ztjm" 2>/dev/null || { say "❌ R334 WDS 界面主客按钮分层缺失"; MISS=$((MISS+1)); }
+grep -q 'var ALLOWED = { admin' "$FILES/www/luci-static/ztjm/js/ztjm-role.js" 2>/dev/null || { say "❌ R334 JS 作用域守卫缺失"; MISS=$((MISS+1)); }
+# R335：关闭与防护口径自检报告 + DSA @device IPv6 关闭硬断言
+grep -q 'shutdown_audit()' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R335 关闭项自检报告缺失"; MISS=$((MISS+1)); }
+grep -q 'shutdown_audit' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R335 refresh 未重建关闭项报告"; MISS=$((MISS+1)); }
+grep -qF 'network.$d.ipv6=0' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R335 DSA 桥设备段 IPv6 未关"; MISS=$((MISS+1)); }
+grep -qF "option firewall '0'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 防火墙出厂开关未关"; MISS=$((MISS+1)); }
+grep -qF "option ipv6 '0'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 IPv6 出厂开关未关"; MISS=$((MISS+1)); }
+grep -qF "option dhcpd '0'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 DHCP 服务端出厂开关未关"; MISS=$((MISS+1)); }
+say "✅ 单包装机完成: 28 项映射齐 + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + 版本戳已写（profile=${PROFILE:-unset}）"
 exit 0
