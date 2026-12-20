@@ -69,7 +69,7 @@ else:
 PY
 
 # ---- 2. 解包进 files/（ipk = ar 归档内 data.tar.gz；纯 python，不依赖 ar）----
-python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败"
+python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败/格式不支持: $(basename "$PKG")（前 16 字节 hex=$(head -c 16 "$PKG" | od -An -tx1 | tr -d ' \n')；file=$(file -b "$PKG")；期望 ipk=!<arch> ar / apk=gzip-tar）"
 import sys,tarfile,io,os
 pkg,files,fmt=sys.argv[1],sys.argv[2],sys.argv[3]
 d=open(pkg,'rb').read(); bodies=[]
