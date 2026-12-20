@@ -1,4 +1,0 @@
-#!/bin/sh
-# R172 · 参考 5.4 仓 R193：ztjm.js 的 API='/www/cgi-bin/ztjm-data' 叠加 uhttpd home=/www
-# → HTTP 实际找 /www/www/cgi-bin/ztjm-data；转发到真实取数 CGI，界面数字不再全 "--"
-exec /www/cgi-bin/ztjm-data "$@"
