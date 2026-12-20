@@ -15,7 +15,7 @@
 set -u
 WS="${GITHUB_WORKSPACE:-$(pwd)}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-STRICT="${ZTJM_PKG_STRICT:-${ZTJM_STRICT:-0}}"
+STRICT="${ZTJM_PKG_STRICT:-${ZTJM_STRICT:-1}}"   # R331：默认严格，忘传环境变量也不回退旧皮
 echo "[ztjm-fetch-6.18] 单包接入 ztjm-suite（tag=${ZTJM_PKG_TAG:-latest} strict=$STRICT）"
 ZTJM_STRICT="$STRICT" \
 ZTJM_FILES="${ZTJM_FILES:-$WS/openwrt/files}" \
