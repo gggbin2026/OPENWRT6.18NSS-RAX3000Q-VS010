@@ -1,0 +1,361 @@
+VS010-6.18 R185 → R186 变更 diff（文本类文件，unified）
+
+--- .github/workflows/build.yml ---
+--- R185/.github/workflows/build.yml
++++ R186/.github/workflows/build.yml
+@@ -217,4 +217,8 @@
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-dts.sh"
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
++          # R186 用户点名：开机静态绿，不闪；只有真实 WiFi 收发包才闪黄。
++          #   落地 3 个物件（init.d 一次性 + hotplug 事件驱动 + S98 链接），
++          #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
++          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
+ 
+       - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
+@@ -235,5 +239,5 @@
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
+ 
+-      - name: 底座真值回读（R184 · 主题包不得覆盖 5 项底座）
++      - name: 底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）
+         if: steps.gate.outputs.go == 'true'
+         run: |
+@@ -247,5 +251,8 @@
+           grep -Fq '172.10.10.241' files/etc/config/network || { echo "::error::默认 IP 丢失"; exit 1; }
+           grep -Fq 'disable_ipv6=1' files/etc/sysctl.conf || { echo "::error::关 IPv6 丢失"; exit 1; }
+-          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 齐（开机绿灯由板级 DTS 保证）"
++          for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
++            [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
++          done
++          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 / LED 策略 3 件齐（开机静态绿）"
+ 
+       - name: Download sources
+
+--- VS010-6.18-配置清单-R179.md ---
+--- R185/VS010-6.18-配置清单-R179.md
++++ R186/VS010-6.18-配置清单-R179.md
+@@ -267,3 +267,16 @@
+ | 排障 | 绿灯异常先查本仓 DTS 存档；漂移覆盖属正常保护（明细 `pinned-drift.txt`）；跟进上游手填 `source_ref` |
+ 
+-
++## 二十三、R186 LED 行为口径（开机静态绿 / 有真实 WiFi 数据才闪黄）
++
++| 项 | 现行真值 |
++|---|---|
++| 开机 | **绿灯常亮、不闪**：`led-wifi.initd` 一次性把绿灯 `trigger=none`+常亮、红灯 `none`+灭，压住 diag.sh 的 boot timer blink；DTS 绿灯存档仍是内核层源头（R185） |
++| 有数据时 | **仅真实 WiFi 收发包闪黄**：红灯挂内核 netdev trigger `tx=1 rx=1 link=0 interval=50` → 空闲 0,1 绿 / 有包 1,1 红黄；link/插线不闪 |
++| VAP 未起 | S98 不挂 trigger，保持静态绿；`/etc/hotplug.d/net/90-nwrt-led-wifi` 在无线 VAP(phy*-ap*/sta*/wlan*) 真正 add 时才绑定 → **绝不「一开机就来回闪」** |
++| 内核能力 | `wds-ap.fragment` 勾 `CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y`（内核模块符号，非用户态插件/常驻进程）；无 trigger 时 WARN + 静态绿，**不降级旧常驻守护** |
++| 零常驻 | initd `USE_PROCD=0` 跑完即退；hotplug 事件驱动；闪烁由内核回调；模板/注入脚本均无 timer/heartbeat/blink/sleep/后台 `&` |
++| 落地物 | 仅 3 件：`files/etc/init.d/nwrt-led-wifi`、`files/etc/hotplug.d/net/90-nwrt-led-wifi`、`files/etc/rc.d/S98nwrt-led-wifi`；模板在本仓 `nwrt/scripts/ci/`，不进 `nwrt/files**` |
++| 防回归 | `ci-gate 66/66`（⑮ 8 项）；底座真值回读 step 补查 LED 3 件；`inject-led-wifi.sh` 自带禁项硬断言 |
++| 验收 | 日志看 `[led] R186 PASS` / `[led] 无线 VAP 未起 → 静态绿` / `[readback] ... LED 策略 3 件齐`；刷机查 `/sys/class/leds/*/trigger` |
++
++
+
+--- VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt ---
+--- R185/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
++++ R186/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+@@ -3,9 +3,9 @@
+ 设备: 联通 VS010 / 移动 RAX3000Q / 移动 MR3000D-CI ｜ 内核: k6.18.64 ｜ 版本: R125
+ ====================================================================================================
+-登记文件数 : 369 ｜ 生成时间 : 2026-12-20
++登记文件数 : 372 ｜ 生成时间 : 2026-12-20
+ 字段       : 字节数  sha256前16位  相对路径
+ 
+ ── 逐文件 ──
+-     20738  b63ffde7a410508f  .github/workflows/build.yml
++     21364  3d47a02a3410cee7  .github/workflows/build.yml
+       1119  128c1ec419604e7f  .r87_changed
+        217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
+@@ -13,9 +13,9 @@
+       3879  668de3711130a2a5  README.wds-ap.md
+       5195  a62d286726e60e8c  UPSTREAM-SYNC.md
+-     28861  833169ed60541f50  VS010-6.18-配置清单-R179.md
++     30432  f5c28cc1649183bd  VS010-6.18-配置清单-R179.md
+     134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
+       7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
+-     14525  6b3b818c2bdcabf5  ci-gate.sh
+-     20738  b63ffde7a410508f  nwrt/.github/workflows/build.yml
++     16479  fa60f159f1e55b0c  ci-gate.sh
++     21364  3d47a02a3410cee7  nwrt/.github/workflows/build.yml
+        157  682684b68ff7bbfa  nwrt/.gitignore
+      10665  3ea1da9a08828479  nwrt/README.home.md
+@@ -112,5 +112,5 @@
+       1696  1161daae38d891cf  nwrt/config/plugin-manifest.conf
+      14427  9a74e7f6531e3e4d  nwrt/config/small-assets.manifest
+-     12313  36bce42bc6888a9c  nwrt/config/wds-ap.fragment
++     12808  c4a894035ed87950  nwrt/config/wds-ap.fragment
+        187  9fcc5e393e495059  nwrt/config/ztjm.feed.snippet
+      11532  b70b83485d37af25  nwrt/docs/6.18NSS稳定性对齐.md
+@@ -122,5 +122,5 @@
+       5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
+       9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
+-    425612  ecc697a66577813c  nwrt/docs/修复日志-全量合并-R1-R179.md
++    431363  525dae50f9eb3591  nwrt/docs/修复日志-全量合并-R1-R179.md
+       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
+      16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
+@@ -281,12 +281,15 @@
+       6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
+       1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
+-     14525  6b3b818c2bdcabf5  nwrt/scripts/ci-gate.sh
++     16479  fa60f159f1e55b0c  nwrt/scripts/ci-gate.sh
+       7429  df0a36680e94c8eb  nwrt/scripts/ci/assemble-config.sh
+       2304  010f1550139bbc1b  nwrt/scripts/ci/inject-bdf.sh
+       3952  d0ef713dc9b975e3  nwrt/scripts/ci/inject-dts.sh
++      1796  974e97a6f368f849  nwrt/scripts/ci/inject-led-wifi.sh
+       7772  2bc74f5c73e0fc18  nwrt/scripts/ci/inject-pinned-upstream.sh
+      37748  a1282fd5c952ec49  nwrt/scripts/ci/inject-rootfs.sh
+      16804  ce1de079321237bd  nwrt/scripts/ci/inject-ui-profile.py
+       2898  16173a2f076b17db  nwrt/scripts/ci/keep-five.sh
++      1699  1347a626a0975437  nwrt/scripts/ci/led-wifi.hotplug
++      3662  00801a858bb55569  nwrt/scripts/ci/led-wifi.initd
+       1227  2294fd9e63d945e2  nwrt/scripts/ci/make-vendor-dl-manifest.sh
+       4474  648de47995d05463  nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh
+@@ -377,3 +380,3 @@
+      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
+ 
+-原始总大小: 97,440,145 B / 95156.4 KiB / 92.93 MiB
++原始总大小: 97,460,279 B / 95176.1 KiB / 92.95 MiB
+
+--- ci-gate.sh ---
+--- R185/ci-gate.sh
++++ R186/ci-gate.sh
+@@ -44,5 +44,5 @@
+ SCR=['nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/ztjm-preflight.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh',
+      'nwrt/scripts/ci/stage-vendor-dl.sh','nwrt/scripts/ci/inject-bdf.sh','nwrt/scripts/ci/inject-dts.sh',
+-     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
++     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
+      'nwrt/scripts/ci-gate.sh','nwrt/scripts/clean-logs.sh','nwrt/scripts/consolidate-logs.py','nwrt/scripts/check-principles.py']
+ ck('③ 关键脚本全在',all(ex(x) for x in SCR),[x for x in SCR if not ex(x)])
+@@ -59,5 +59,5 @@
+ ck('④ 14 个固定文件逐项在',all(ex(x) for x in FIXED),[x for x in FIXED if not ex(x)])
+ _main=rd(FIXED[8]); _cur=rd(FIXED[3])
+-ck('④ 主日志 R185 章节 + 清单二十二节','## R184' in _main and '## R185' in _main and '二十一、' in _cur and '二十二、' in _cur)
++ck('④ 主日志 R186 章节 + 清单二十三节','## R185' in _main and '## R186' in _main and '二十二、' in _cur and '二十三、' in _cur)
+ ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R182' in rd('README.md'))
+ # ⑤ 默认 IP / 关 IPv6（最小底座）
+@@ -130,8 +130,8 @@
+ ck('⑪ artifact 名按机型（无 profile）','VS010-6.18-R183-${{ matrix.device }}' in str(_up.get('with',{}).get('name','')) if _up else False)
+ ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
+-_rb=step('底座真值回读（R184 · 主题包不得覆盖 5 项底座）')
+-ck('⑪ 底座真值回读 step 在（5 项全检 + 不写文件）',
++_rb=step('底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）')
++ck('⑪ 底座真值回读 step 在（含 LED 3 件 + 不写文件）',
+    bool(_rb) and all(k in str(_rb.get('run','')) for k in ("clock_hourcycle 'h23'","172.10.10.254","option enabled '1'",'disable_ipv6=1','172.10.10.241'))
+-   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ')))
++   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ')) and 'files/etc/init.d/nwrt-led-wifi' in str(_rb.get('run','')))
+ ck('⑪ 编译 step 只一次主 make',sum(str(x.get('run','')).count('make -j') for x in BS)<=3)
+ # ⑫ 只留5
+@@ -182,4 +182,26 @@
+    all((R/'nwrt/board'/d/'bdf'/('board-%s.%s'%(d,e))).is_file()
+        for d in ('cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci') for e in ('ipq5018','qcn6122')))
++# ⑮ R186 · 开机静态绿 / 仅真实 WiFi 数据闪黄 / 零常驻
++_i=rd('nwrt/scripts/ci/led-wifi.initd'); _h=rd('nwrt/scripts/ci/led-wifi.hotplug'); _j=rd('nwrt/scripts/ci/inject-led-wifi.sh')
++_frag=rd('nwrt/config/wds-ap.fragment'); _bd_run=str((_bd or {}).get('run',''))
++ck('⑮ LED 两份模板 + 注入脚本齐',all(ex(x) for x in
++   ['nwrt/scripts/ci/led-wifi.initd','nwrt/scripts/ci/led-wifi.hotplug','nwrt/scripts/ci/inject-led-wifi.sh']))
++ck('⑮ 板级注入 step 调用 inject-led-wifi.sh','inject-led-wifi.sh' in _bd_run)
++ck('⑮ 一次性 USE_PROCD=0 + 绿灯静态 none/on',
++   'USE_PROCD=0' in _i and 'echo none > "$G/trigger"' in _i and 'max_b "$G"' in _i and '> "$G/brightness"' in _i
++   and 'USE_PROCD' not in _h)
++_code='\n'.join(l for l in (_i+'\n'+_h).splitlines() if not l.lstrip().startswith('#'))
++ck('⑮ 开机不闪：代码行无 timer/heartbeat/blink/sleep/后台守护',
++   all(k not in _code for k in ('heartbeat','timer','blink','sleep ','nwrt-led-traffic','>/dev/null 2>&1 &'))
++   and '不拉守护' in _i)
++ck('⑮ 仅真实 WiFi 数据闪：netdev tx=1 rx=1 link=0 + 只认无线 VAP',
++   all(k in _i for k in ('echo netdev > "$R/trigger"','echo 1 > "$R/tx"','echo 1 > "$R/rx"','echo 0 > "$R/link"',"phy*-ap*|phy*-sta*|wlan*|wifi*"))
++   and all(k in _h for k in ('echo 0 > "$R/link"','echo 1 > "$R/tx"','echo 1 > "$R/rx"')) and 'ACTION' in _h and '= add' in _h)
++ck('⑮ VAP 未起不挂 trigger（开机静态绿，等 hotplug）',
++   'VAP 未起 → 静态绿' in _i and '无线 VAP 真正出现' in _h and 'grep -qw netdev' in _h)
++ck('⑮ 内核 netdev trigger 已勾（CONFIG_KERNEL_，非用户态插件）',
++   'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
++ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
++   'S98nwrt-led-wifi' in _j and '禁止项' in _j and 'USE_PROCD=0' in _j)
+ print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
+ sys.exit(1 if F else 0)
+
+--- nwrt/.github/workflows/build.yml ---
+--- R185/nwrt/.github/workflows/build.yml
++++ R186/nwrt/.github/workflows/build.yml
+@@ -217,4 +217,8 @@
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-dts.sh"
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
++          # R186 用户点名：开机静态绿，不闪；只有真实 WiFi 收发包才闪黄。
++          #   落地 3 个物件（init.d 一次性 + hotplug 事件驱动 + S98 链接），
++          #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
++          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
+ 
+       - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
+@@ -235,5 +239,5 @@
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
+ 
+-      - name: 底座真值回读（R184 · 主题包不得覆盖 5 项底座）
++      - name: 底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）
+         if: steps.gate.outputs.go == 'true'
+         run: |
+@@ -247,5 +251,8 @@
+           grep -Fq '172.10.10.241' files/etc/config/network || { echo "::error::默认 IP 丢失"; exit 1; }
+           grep -Fq 'disable_ipv6=1' files/etc/sysctl.conf || { echo "::error::关 IPv6 丢失"; exit 1; }
+-          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 齐（开机绿灯由板级 DTS 保证）"
++          for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
++            [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
++          done
++          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 / LED 策略 3 件齐（开机静态绿）"
+ 
+       - name: Download sources
+
+--- nwrt/config/wds-ap.fragment ---
+--- R185/nwrt/config/wds-ap.fragment
++++ R186/nwrt/config/wds-ap.fragment
+@@ -86,4 +86,10 @@
+ #     没有就降级 nwrt-led-traffic 守护并打 WARN，build.yml 产物回读如实记录。
+ CONFIG_PACKAGE_kmod-leds-gpio=y
++# R186 · 用户「有实际 WiFi 数据才闪黄、开机不闪」：
++#   把闪烁交给【内核 netdev LED trigger】(tx/rx=1, link=0)，不拉任何常驻守护。
++#   上游 target config-6.18 没开 CONFIG_LEDS_TRIGGER_NETDEV，故在 .config 用
++#   CONFIG_KERNEL_ 前缀显式打开；这是内核模块符号，不是 luci-app/用户态插件，
++#   不占运行内存、不 fork、不常驻，符合「插件少 / 资源低 / 不卡顿」口径。
++CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y
+ CONFIG_PACKAGE_hostapd-common=y
+ CONFIG_PACKAGE_ubus=y
+
+--- nwrt/docs/修复日志-全量合并-R1-R179.md ---
+--- R185/nwrt/docs/修复日志-全量合并-R1-R179.md
++++ R186/nwrt/docs/修复日志-全量合并-R1-R179.md
+@@ -4986,2 +4986,78 @@
+ 本轮是「来源原则」复核与注入链加固，未改任何板级实体文件；真 `make`、实机绿灯与 7×24 长稳仍需 runner / 实机确认。
+ 
++---
++
++## R186 LED 行为修正：开机静态绿，只有真实 WiFi 数据才闪黄
++
++> 用户本轮原话：「无线那里就是有数据才闪烁。这才闪烁那个黄灯。开机就是绿灯，
++> 等有实际的 WiFi 数据连接以后才闪烁。不要一开机就来回闪烁啊」。
++> 在 R185 干净精简口径上只补「LED 行为」这一件，不引回 114 个 files 层文件。
++
++### 一、旧实现为什么会「一开机就来回闪」
++
++逐行核 `nwrt/files/etc/init.d/nwrt-led-color`（R104 旧档，R183 起已不注入固件）与
++`nwrt/files/usr/sbin/nwrt-led-traffic`：
++
++- 默认 `LED_TRAFFIC_MODE=alternate` → S98 **开机就拉起常驻守护**
++  `sh nwrt-led-traffic >/dev/null 2>&1 &`，守护按 `BUSY_S=0.2 / IDLE_S=1` 周期扫描；
++- 旧版判定源把 `br-lan`/`eth1`/`lan*` 也聚合进去，开机 S98 无线 VAP 还没起，
++  桥上 ARP/STP/网线包就让守护判「有数据」→ **没连无线也闪黄灯**（R144 已把判定源收窄到无线 VAP）；
++- 官方 `diag.sh` 的 `set_state boot` 对 `led-boot` 做 timer blink，`led-boot` 已指绿灯 → 开机阶段闪绿。
++
++三者叠加就是「一开机就来回闪烁」。用户要的是反过来：**开机静态绿；真实 WiFi 收发包才闪黄**。
++
++### 二、R186 实现（零常驻、事件驱动、内核触发）
++
++只新增 3 个本仓模板 + 1 个注入脚本，编译期落 3 个物件：
++
++| 文件 | 作用 |
++|---|---|
++| `nwrt/scripts/ci/led-wifi.initd` | 一次性 init.d（`USE_PROCD=0`，`START=98`，跑完即退）：绿灯 `trigger=none` + 常亮、红灯 `trigger=none` + 灭 → **开机静态绿**，压住 diag.sh 的 boot blink |
++| `nwrt/scripts/ci/led-wifi.hotplug` | `/etc/hotplug.d/net/90-nwrt-led-wifi`：仅 `ACTION=add` 且接口名匹配 `phy*-ap*/phy*-sta*/wlan*/wifi*` 时触发，把红灯 netdev trigger 指到该 VAP；不 fork 不 sleep |
++| `nwrt/scripts/ci/inject-led-wifi.sh` | 编译期拷两份模板进 `openwrt/files/` + 建 `S98nwrt-led-wifi` rc.d 链接 + 硬护栏（禁 timer/heartbeat/blink/sleep/后台守护、必须 USE_PROCD=0 与 link=0） |
++
++闪烁交给**内核 netdev LED trigger**：`tx=1 rx=1 link=0 interval=50` → 空闲 `0,1` 绿、
++有包 `1,1` 红黄（视觉黄），**link/插线事件不闪**。`device_name` 只认已存在的无线 VAP；
++S98 射频未起就**不挂 trigger**，保持静态绿，等 hotplug 在 VAP 真正出现时再绑。
++内核无 netdev trigger 时明确 WARN 并**保持静态绿，不降级常驻守护**（宁可不闪也不开机闪）。
++
++配套在 `nwrt/config/wds-ap.fragment` 勾 `CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y`：
++上游 `target config-6.18` 没开 `CONFIG_LEDS_TRIGGER_NETDEV`，故用 OpenWrt `.config` 的
++`CONFIG_KERNEL_` 前缀打开。**这是内核模块符号，不是 luci-app/用户态插件**，不占运行内存、
++不 fork、不常驻，符合「插件少 / 资源低 / 不卡顿」。
++
++### 三、改动集
++
++只动：两份 `build.yml`（板级注入 step 调 `inject-led-wifi.sh`；底座真值回读 step 补查 LED 3 件）、
++`nwrt/config/wds-ap.fragment`、两份 `ci-gate.sh`、主日志、配置清单、两份清单，
++新增 3 个模板脚本（都在 `nwrt/scripts/ci/`，不进 `nwrt/files**`）。
++**DTS 三份绿灯存档、6 份 BDF、25 份已验证快照、3 个 U-Boot、备份、主题落地链全部逐字节未动。**
++
++门禁 58 → **66 项**（新增 ⑮ 8 项：模板/脚本齐、板级 step 调用、USE_PROCD=0+绿灯静态、
++代码行无周期闪/守护、netdev tx/rx/link 与只认无线 VAP、VAP 未起不挂、内核 trigger 已勾、
++注入脚本 S98 与禁项硬断言）；⑪ 回读断言加 LED 3 件。
++
++### 四、实证
++| 检查 | 结果 |
++|---|---|
++| `ci-gate`（两份） | **66/66 PASS** |
++| `check-principles` / `consolidate-logs --check` / `clean-logs` dry-run | 6/6 / 干净 / 0 碎片 |
++| 3 个新 sh `sh -n` / 18 run 块 `bash -n` / YAML / 两份 workflow 一致 | 0 失败 |
++| `inject-led-wifi.sh` 实跑（模拟编译树） | 3 物件落地、S98 链接、禁项护栏通过；实跑中抓到并修掉「禁项扫描误把注释里历史守护名判违规」导致注入 exit 1 的真 bug，改为只扫代码行 |
++| LED initd 实跑（模拟 sysfs，rc.common 语义追加 start） | 无 VAP：绿 brightness=255 / trigger=none、红灯不挂 trigger、打印「VAP 未起 → 静态绿」；有 VAP：绑定 netdev、tx=1 rx=1 link=0、device_name=phy0-ap0 |
++| hotplug 实跑（模拟 VAP出现 / 非无线接口两种） | `ACTION=add INTERFACE=phy0-ap0` 绑 netdev 且 dev=phy0-ap0；`eth1` 直接退出不改动 |
++| 主题落地链 + 底座回读（R184/R185 桩） | 不受影响，回读含 LED 3 件 PASS |
++| 端到端覆盖 | R185 基线 + R186 补丁 → 与目标树 `diff -qr` 零差异 |
++
++### 五、下次编译 / 修复参考
++- 开机若还闪：先看 `[led] R186 PASS` 与 `[led] 无线 VAP 未起 → 静态绿`；查 `/sys/class/leds/*/trigger`
++  绿灯应为 `none`、红灯 `none`(无 VAP) 或 `netdev`(有 VAP)、`link` 应为 0。
++- 有 WiFi 数据但不闪：查红灯 `device_name` 是否是真实 VAP、`tx/rx` 是否 1、内核是否编了
++  `ledtrig-netdev`；无 trigger 时脚本只会 WARN 并保持静态绿，不会偷偷拉守护。
++- 想关掉流量闪：把 initd 的 `bind_netdev` 调用去掉即可（静态绿是独立函数，不受影响）。
++- DTS 绿灯存档仍是开机绿的**内核层源头**（R185 原则不变），本轮脚本只管「不闪 / 有数据才闪」。
++
++### 六、边界（如实）
++真 `make`、实机灯色、VAP 起来后 netdev trigger 是否按预期闪黄、7×24 长稳仍需 runner / 实机确认；
++本轮是编译链与运行期 LED 策略的静态自洽加固，未改任何板级实体文件。
++
+
+--- nwrt/scripts/ci-gate.sh ---
+--- R185/nwrt/scripts/ci-gate.sh
++++ R186/nwrt/scripts/ci-gate.sh
+@@ -44,5 +44,5 @@
+ SCR=['nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/ztjm-preflight.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh',
+      'nwrt/scripts/ci/stage-vendor-dl.sh','nwrt/scripts/ci/inject-bdf.sh','nwrt/scripts/ci/inject-dts.sh',
+-     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
++     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
+      'nwrt/scripts/ci-gate.sh','nwrt/scripts/clean-logs.sh','nwrt/scripts/consolidate-logs.py','nwrt/scripts/check-principles.py']
+ ck('③ 关键脚本全在',all(ex(x) for x in SCR),[x for x in SCR if not ex(x)])
+@@ -59,5 +59,5 @@
+ ck('④ 14 个固定文件逐项在',all(ex(x) for x in FIXED),[x for x in FIXED if not ex(x)])
+ _main=rd(FIXED[8]); _cur=rd(FIXED[3])
+-ck('④ 主日志 R185 章节 + 清单二十二节','## R184' in _main and '## R185' in _main and '二十一、' in _cur and '二十二、' in _cur)
++ck('④ 主日志 R186 章节 + 清单二十三节','## R185' in _main and '## R186' in _main and '二十二、' in _cur and '二十三、' in _cur)
+ ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R182' in rd('README.md'))
+ # ⑤ 默认 IP / 关 IPv6（最小底座）
+@@ -130,8 +130,8 @@
+ ck('⑪ artifact 名按机型（无 profile）','VS010-6.18-R183-${{ matrix.device }}' in str(_up.get('with',{}).get('name','')) if _up else False)
+ ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
+-_rb=step('底座真值回读（R184 · 主题包不得覆盖 5 项底座）')
+-ck('⑪ 底座真值回读 step 在（5 项全检 + 不写文件）',
++_rb=step('底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）')
++ck('⑪ 底座真值回读 step 在（含 LED 3 件 + 不写文件）',
+    bool(_rb) and all(k in str(_rb.get('run','')) for k in ("clock_hourcycle 'h23'","172.10.10.254","option enabled '1'",'disable_ipv6=1','172.10.10.241'))
+-   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ')))
++   and all(k not in str(_rb.get('run','')) for k in ('> files','>> files','cp ','tee ')) and 'files/etc/init.d/nwrt-led-wifi' in str(_rb.get('run','')))
+ ck('⑪ 编译 step 只一次主 make',sum(str(x.get('run','')).count('make -j') for x in BS)<=3)
+ # ⑫ 只留5
+@@ -182,4 +182,26 @@
+    all((R/'nwrt/board'/d/'bdf'/('board-%s.%s'%(d,e))).is_file()
+        for d in ('cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci') for e in ('ipq5018','qcn6122')))
++# ⑮ R186 · 开机静态绿 / 仅真实 WiFi 数据闪黄 / 零常驻
++_i=rd('nwrt/scripts/ci/led-wifi.initd'); _h=rd('nwrt/scripts/ci/led-wifi.hotplug'); _j=rd('nwrt/scripts/ci/inject-led-wifi.sh')
++_frag=rd('nwrt/config/wds-ap.fragment'); _bd_run=str((_bd or {}).get('run',''))
++ck('⑮ LED 两份模板 + 注入脚本齐',all(ex(x) for x in
++   ['nwrt/scripts/ci/led-wifi.initd','nwrt/scripts/ci/led-wifi.hotplug','nwrt/scripts/ci/inject-led-wifi.sh']))
++ck('⑮ 板级注入 step 调用 inject-led-wifi.sh','inject-led-wifi.sh' in _bd_run)
++ck('⑮ 一次性 USE_PROCD=0 + 绿灯静态 none/on',
++   'USE_PROCD=0' in _i and 'echo none > "$G/trigger"' in _i and 'max_b "$G"' in _i and '> "$G/brightness"' in _i
++   and 'USE_PROCD' not in _h)
++_code='\n'.join(l for l in (_i+'\n'+_h).splitlines() if not l.lstrip().startswith('#'))
++ck('⑮ 开机不闪：代码行无 timer/heartbeat/blink/sleep/后台守护',
++   all(k not in _code for k in ('heartbeat','timer','blink','sleep ','nwrt-led-traffic','>/dev/null 2>&1 &'))
++   and '不拉守护' in _i)
++ck('⑮ 仅真实 WiFi 数据闪：netdev tx=1 rx=1 link=0 + 只认无线 VAP',
++   all(k in _i for k in ('echo netdev > "$R/trigger"','echo 1 > "$R/tx"','echo 1 > "$R/rx"','echo 0 > "$R/link"',"phy*-ap*|phy*-sta*|wlan*|wifi*"))
++   and all(k in _h for k in ('echo 0 > "$R/link"','echo 1 > "$R/tx"','echo 1 > "$R/rx"')) and 'ACTION' in _h and '= add' in _h)
++ck('⑮ VAP 未起不挂 trigger（开机静态绿，等 hotplug）',
++   'VAP 未起 → 静态绿' in _i and '无线 VAP 真正出现' in _h and 'grep -qw netdev' in _h)
++ck('⑮ 内核 netdev trigger 已勾（CONFIG_KERNEL_，非用户态插件）',
++   'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
++ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
++   'S98nwrt-led-wifi' in _j and '禁止项' in _j and 'USE_PROCD=0' in _j)
+ print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
+ sys.exit(1 if F else 0)
+

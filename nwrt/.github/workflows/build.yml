@@ -1,7 +1,10 @@
-# VS010-6.18 · R175 —— 3 机型 × 2 模式 = 6 套编译，每套自动出 UBOOT 刷机包 + SYS 升级包 = 12 份固件
-# device(vs010/rax3000q/mr3000d-ci) × profile(wds/ap)
+# VS010-6.18 · R183 —— 干净精简尝试：3 机型各 1 套，每套自动出 UBOOT 刷机包 + SYS 升级包 = 6 份固件
+# ★ 用户本轮口径：插件少 / 关 IPv6 / 资源占用低 / 有线无线正常 / 长稳不卡机；
+#   固件侧只放「默认 IP 172.10.10.241 + 关 IPv6 网络层」最小底座；
+#   主题、界面、切换、配置、实时数据全部只由主题仓最新安装包 ztjm-suite 提供。
+# device(vs010/rax3000q/mr3000d-ci)，无 wds/ap 模式维度
 # ★ 参考 5.4 仓 r29.31/r29.64：一次 make 天然同时出 factory 与 sysupgrade；
-#   不把 image 拆成矩阵维度（12 个 job = 12 次重复 make，慢一倍还丢产物）。
+#   不把 image 拆成矩阵维度，也不再按 WDS/AP 模式拆（模式由主题包解决）。
 # 修复：①主题脚本路径（工作目录统一 openwrt/）②Feeds exit 0 + pipefail ③OWD 未绑定
 name: Build WDS / AP 分固件（本仓定制 · 6.18NSS）
 
@@ -14,14 +17,8 @@ on:
         default: 'both'
         type: choice
         options: [both, vs010, rax3000q, mr3000d-ci]
-      profile:
-        description: '用途模式'
-        required: true
-        default: 'both'
-        type: choice
-        options: [both, wds, ap]
       source_ref:
-        description: '上游 commit（留空=跟进最新）'
+        description: '上游 commit（留空=本仓已验证 PIN 1ccf836，不跟进滚动分支）'
         required: false
         default: ''
       strict_theme:
@@ -76,19 +73,18 @@ jobs:
 
   build:
     needs: meta
-    name: ${{ matrix.device }} · ${{ matrix.profile }}（UBOOT+SYS 一套两包）
+    name: ${{ matrix.device }}（UBOOT+SYS 一套两包）
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 2
-      # ★ R175 参考 5.4 仓 r29.64：静态写死 3×2 = 6 套，不再 fromJSON 动态矩阵
-      #   （#35 是 fromJSON 空输入导致 job 一个没起来；R172 已修，这里再去掉多余的 image 维度）。
+      # ★ R183 参考 5.4 仓 r29.64：静态写死 3 机型 = 3 套，无动态矩阵求值
+      #   （#35 是动态矩阵空输入导致 job 一个没起来；R172 已修；R183 再去掉 profile 维度）。
       #   每套一次 make 同时产出 factory(=UBOOT 刷机) 与 sysupgrade(=系统升级)，
       #   由「定位产物并改名」一次收两类；表单筛选交给 Gate 的 go + 各步 if，与 5.4 仓一致。
       matrix:
         device: [vs010, rax3000q, mr3000d-ci]
-        profile: [wds, ap]
     defaults:
       run:
         shell: bash
@@ -99,14 +95,12 @@ jobs:
         working-directory: ${{ github.workspace }}
         env:
           DEV_IN: ${{ inputs.device }}
-          PRO_IN: ${{ inputs.profile }}
         run: |
           set -eu
           GO=true
           [ "$DEV_IN" = both ] || [ "$DEV_IN" = '${{ matrix.device }}' ] || GO=false
-          [ "$PRO_IN" = both ] || [ "$PRO_IN" = '${{ matrix.profile }}' ] || GO=false
           printf 'go=%s\n' "$GO" >> "$GITHUB_OUTPUT"
-          echo "[gate] ${{ matrix.device }}/${{ matrix.profile }} → $GO（一套出 UBOOT+SYS）"
+          echo "[gate] ${{ matrix.device }} → $GO（一套出 UBOOT+SYS）"
       - name: Checkout 本仓定制层（nwrt/）
         if: steps.gate.outputs.go == 'true'
         uses: actions/checkout@v4
@@ -125,27 +119,43 @@ jobs:
             ln -sfn "$(pwd)/nwrt-src" nwrt
           fi
           echo "[layout] nwrt -> $(readlink -f nwrt)"
-          if [ -f nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh ]; then
-            echo "[layout] 主题同步脚本 OK"
-          else
-            echo "::warning::nwrt-sync-ztjm-theme.sh 缺失，主题将回退 ubnt"
-          fi
+          # R183：主题只来自主题仓安装包；只核验落地链路两脚本在
+          for f in nwrt/scripts/ci/ztjm-preflight.sh nwrt/scripts/ci/ztjm-fetch-apk.sh; do
+            [ -f "$f" ] || { echo "::error::缺 $f（主题安装包落地链断）"; exit 1; }
+          done
+          echo "[layout] 主题安装包落地链 OK（不注入任何界面/配置）"
 
       - name: Checkout 上游源码树
         if: steps.gate.outputs.go == 'true'
         uses: actions/checkout@v4
         with:
           repository: FlyFish-go/H3C-Magic-NSS
-          ref: h3c-magic
+          # R185 用户原则：DTS/BDF/关键文件全用本仓已验证存档，不去上游碰运气。
+          #   留空 = 锁 baseline.env 的 PIN_FLYFISH_6_18_NSS（本仓核验过的 commit）；
+          #   手填 source_ref 才临时跟进别的 commit（排障用）。
+          ref: ${{ inputs.source_ref || '1ccf836b4a649ea1170a9b492a5170d3b3cd4561' }}
           path: openwrt
           fetch-depth: 1
 
       - name: 环境信息
         if: steps.gate.outputs.go == 'true'
         run: |
-          echo "matrix: ${{ matrix.device }} / ${{ matrix.profile }} (UBOOT+SYS 一套两包)"
+          echo "matrix: ${{ matrix.device }} (UBOOT+SYS 一套两包)"
           echo "strict_theme: ${{ inputs.strict_theme }}"
           df -h . | tail -2
+
+      - name: 本仓已验证快照强制写回（Feeds 之前 · 25 份 + 6 份 BDF）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          # R185 原则：上游 checkout 只是「源码树底板」，feeds.conf.default / 三片段 .config /
+          #   config-6.18 / ipq-wifi Makefile / dtsi / 6 份 BDF 等一律以本仓
+          #   nwrt/board/baselines/.../upstream/ 与 nwrt/board/<机型>/bdf/ 的已验证版为准。
+          #   必须在 Feeds 之前（feeds.conf.default）与 Assemble .config 之前（三片段）；
+          #   🔴 R183/R184 曾把它放在 Feeds 之后且加错误吞掉后缀 → 失败被吞、上游漂移直接用上游的。
+          #   现在 CRITICAL 缺件/红线冲突直接停编，绝不静默放过。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-pinned-upstream.sh" "$GITHUB_WORKSPACE"
 
       - name: Feeds（上游 feeds，失败仅警告）
         if: steps.gate.outputs.go == 'true'
@@ -153,6 +163,63 @@ jobs:
         run: |
           ./scripts/feeds update -a 2>&1 | tail -30 || echo "::warning::feeds update 报错，继续"
           ./scripts/feeds install -a 2>&1 | tail -20 || echo "::warning::feeds install 报错，继续"
+
+      - name: 最小系统底座（IP + 关 IPv6 + NTP 客户端/24h · 开机绿灯由板级 DTS）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -e
+          mkdir -p files/etc/config
+          printf '%s\n' \
+            "config interface 'loopback'" \
+            "  option device 'lo'" \
+            "  option proto 'static'" \
+            "  option ipaddr '127.0.0.1'" \
+            "  option netmask '255.0.0.0'" \
+            "" \
+            "config interface 'lan'" \
+            "  option device 'br-lan'" \
+            "  option proto 'static'" \
+            "  option ipaddr '172.10.10.241'" \
+            "  option netmask '255.255.252.0'" > files/etc/config/network
+          printf '%s\n' 'net.ipv6.conf.all.disable_ipv6=1' 'net.ipv6.conf.default.disable_ipv6=1' > files/etc/sysctl.conf
+          # R184 用户点名 4 项：NTP 客户端模式 / 24 小时格式 / NTP 服务端 172.10.10.254 /
+          #   开机绿灯。绿灯由板级 inject-dts.sh 把 led-boot+led-running 指绿灯 + default-state on
+          #   从内核层保证（零脚本零常驻），故底座只补一份纯 UCI 的 /etc/config/system：
+          #   clock_hourcycle=h23 = LuCI「24-Hour Clock」；sysntpd 读 timeserver 段即客户端模式，
+          #   enable_server=0 = 不开服务端。不注入任何主题/界面/切换/开机脚本。
+          printf '%s\n' \
+            "config system 'main'" \
+            "  option hostname 'WDS-Z'" \
+            "  option timezone 'CST-8'" \
+            "  option zonename 'Asia/Shanghai'" \
+            "  option clock_hourcycle 'h23'" \
+            "  option clock_timestyle '1'" \
+            "  option log_size '64'" \
+            "  option urandom_seed '0'" \
+            "" \
+            "config timeserver 'ntp'" \
+            "  option enabled '1'" \
+            "  option enable_server '0'" \
+            "  list server '172.10.10.254'" > files/etc/config/system
+          echo "[base] IP 172.10.10.241/22 + 关 IPv6 + NTP 客户端/24h/172.10.10.254；开机绿灯走板级 DTS，不注入其它配置"
+
+      - name: 板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+          NWRT_DEVICE: ${{ matrix.device }}
+        run: |
+          # DTS：inject-dts.sh 从【本仓 nwrt/board/<机型>/dts/】强制 cp 覆盖编译树 DTS，
+          #   三份存档本就是绿灯版（led-boot/led-running 指绿 + default-state on），
+          #   并跑 6 条硬断言 → 上游 DTS 就算变红也会被咱的盖掉，不存在「等上游给绿灯」。
+          # BDF：上一步快照已把【本仓 nwrt/board/<机型>/bdf/】6 份强制写回编译树
+          #   package/firmware/ipq-wifi/files/，这里再注入通用 rootfs（含魔数校验）。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-dts.sh"
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
+          # R186 用户点名：开机静态绿，不闪；只有真实 WiFi 收发包才闪黄。
+          #   落地 3 个物件（init.d 一次性 + hotplug 事件驱动 + S98 链接），
+          #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
 
       - name: 编译前核验主题仓最新包（R177 · 版本变了也拉得到）
         if: steps.gate.outputs.go == 'true'
@@ -164,72 +231,29 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-preflight.sh" 2>&1 | tail -60
 
-      - name: 合并 rootfs（配置/界面/实时数据/板级）
-        if: steps.gate.outputs.go == 'true'
-        env:
-          GITHUB_WORKSPACE: ${{ github.workspace }}
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
-          NWRT_DEVICE: ${{ matrix.device }}
-          NWRT_PROFILE: ${{ matrix.profile }}
-          NWRT_BUILD_STAMP: ${{ github.run_id }}
-        run: |
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-rootfs.sh"
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-dts.sh"
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-pinned-upstream.sh" || true
-
-      - name: 拉取主题仓界面（按内核 · R169）
-        if: steps.gate.outputs.go == 'true'
-        run: |
-          STRICT=""
-          if [ "${{ inputs.strict_theme }}" = "true" ]; then STRICT="--strict"; fi
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh" \
-            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" $STRICT 2>&1 | tail -40
-
       - name: 拉取主题仓安装包并落地（R170 · apk 解包）
         if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NWRT_PROFILE: ${{ matrix.profile }}
         run: |
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh" 2>&1 | tail -60
 
-      - name: 主题仓三路兜底补齐（R172 · 参考 5.4 运行方式）
-        if: steps.gate.outputs.go == 'true'
-        env:
-          NWRT_PROFILE: ${{ matrix.profile }}
-        run: |
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fill-vendor.sh"
-
-      - name: 生成 ZTJM 根入口（R170）
-        if: steps.gate.outputs.go == 'true'
-        env:
-          NWRT_PROFILE: ${{ matrix.profile }}
-        run: |
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-entry.sh"
-
-      - name: 核验主题/界面/实时数据/配置（R170 · R171 补 profile）
-        if: steps.gate.outputs.go == 'true'
-        env:
-          NWRT_PROFILE: ${{ matrix.profile }}
-        run: |
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/verify-runtime-contract.sh"
-
-      - name: 固件内容回读（编译前 · src）
+      - name: 底座真值回读（R184/R186 · 主题包不得覆盖底座与 LED 策略）
         if: steps.gate.outputs.go == 'true'
         run: |
-          chkg(){ f="files/$1"; n="$2"; [ -f "$f" ] || { echo "::error::缺 $f"; exit 1; }; [ -z "$n" ] || grep -Fq "$n" "$f" || { echo "::error::$f 缺 $n"; exit 1; }; }
-          chkg etc/config/network '172.10.10.241'
-          chkg etc/config/system 'Asia/Shanghai'
-          chkg etc/config/luci '/luci-static/ztjm'
-          chkg etc/init.d/luci-fix 'luci.@core[0].lang'
-          chkg www/cgi-bin/ztjm-data ''
-          chkg www/www/cgi-bin/ztjm-data ''
-          chkg etc/uci-defaults/30_ztjm-rpcd ''
-          chkg www/luci-static/ubnt/cascade.css ''
-          chkg www/ztjm.html ''
-          chkg www/ztjm/${{ matrix.profile }}.htm ''
-          python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/verify-rootfs.py" files "${{ matrix.profile }}" src
+          set -e
+          S=files/etc/config/system
+          chk(){ grep -Fq "$2" "$S" || { echo "::error::$1 缺 $2（主题包是否覆盖了 /etc/config/system？）"; exit 1; }; }
+          chk "NTP 客户端" "option enabled '1'"
+          chk "NTP 服务端模式关（只做客户端）" "option enable_server '0'"
+          chk "NTP 服务端 IP" "list server '172.10.10.254'"
+          chk "24 小时格式" "option clock_hourcycle 'h23'"
+          grep -Fq '172.10.10.241' files/etc/config/network || { echo "::error::默认 IP 丢失"; exit 1; }
+          grep -Fq 'disable_ipv6=1' files/etc/sysctl.conf || { echo "::error::关 IPv6 丢失"; exit 1; }
+          for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
+            [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
+          done
+          echo "[readback] PASS：IP / 关 IPv6 / NTP 客户端 / 24h / 172.10.10.254 / LED 策略 3 件齐（开机静态绿）"
 
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
@@ -257,7 +281,7 @@ jobs:
             exit 1
           fi
           bash "$ASSEM" \
-            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
+            --device "${{ matrix.device }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
           echo "--- .config 关键核验 ---"
           grep -E '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_' .config | head || true
           grep -n 'luci-theme' .config | head -10 || true
@@ -304,9 +328,8 @@ jobs:
         run: |
           set -e
           DEV="${{ matrix.device }}"
-          PRO="${{ matrix.profile }}"
           ROOT="$(cd .. && pwd)"
-          TAG="VS010-6.18-R175-${DEV}-${PRO}"
+          TAG="VS010-6.18-R183-${DEV}"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -339,14 +362,14 @@ jobs:
             echo "· [note] 源码树无原生 sysupgrade，复制 factory 镜像另命名（内容逐字节相同，仅用途/刷入命令不同）"
             j=1
           fi
-          echo "[art] ✅ 本套 $DEV/$PRO 共 $((i + j)) 份：UBOOT 刷机包 $i + SYS 升级包 $j"
+          echo "[art] ✅ 本套 $DEV 共 $((i + j)) 份：UBOOT 刷机包 $i + SYS 升级包 $j"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: 上传本套（factory+sysupgrade 2 份）
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: VS010-6.18-R175-${{ matrix.device }}-${{ matrix.profile }}
+          name: VS010-6.18-R183-${{ matrix.device }}
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -355,7 +378,7 @@ jobs:
         if: failure() && steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: compile-log-${{ matrix.device }}-${{ matrix.profile }}-${{ github.run_id }}
+          name: compile-log-${{ matrix.device }}-${{ github.run_id }}
           path: |
             /tmp/vs010-6.18-build.log
             /tmp/nwrt-download.log
@@ -367,7 +390,7 @@ jobs:
           if-no-files-found: ignore
 
   summary:
-    name: 6 套 / 12 份汇总
+    name: 3 套 / 6 份汇总
     needs: build
     if: always()
     runs-on: ubuntu-latest
@@ -375,12 +398,12 @@ jobs:
       - name: 写汇总
         run: |
           {
-            echo "## VS010-6.18 · 3 × 2 = 6 套编译 / 每套自动出 2 份 = 12 份固件"
+            echo "## VS010-6.18 · 3 机型 = 3 套编译 / 每套自动出 UBOOT + SYS = 6 份固件"
             echo ""
             echo "| 维度 | 取值 |"
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
-            echo "| 模式 | wds / ap |"
+            echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包解决） |"
             echo "| 每套产物 | factory(=UBOOT 首次刷) + sysupgrade(=系统升级)，一次 make 同时出，参考 5.4 r29.31 |"
             echo ""
             echo "构建结果：\`${{ needs.build.result }}\`"

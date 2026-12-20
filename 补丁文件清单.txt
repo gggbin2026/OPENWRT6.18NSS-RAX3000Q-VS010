@@ -1,0 +1,22 @@
+VS010-6.18 R186 累积补丁文件清单（逐文件字节数 + SHA256）
+生成时间: 2026-12-20
+范围: R185 → R186（只传这一个）
+新增 3 / 修改 9 / 删除 0
+
+── 新增 ──
+  +      1796  974e97a6f368f849113c53aa93779f538f8a760dac0f2dd0a678384a3a96da57  nwrt/scripts/ci/inject-led-wifi.sh
+  +      1699  1347a626a09754378377f12f67ca9d9eb08a47b9cae632e5074e03543ad98016  nwrt/scripts/ci/led-wifi.hotplug
+  +      3662  00801a858bb55569ae45edf5ecb1a6a68978e3ad7c1c24472a4896a9790f7583  nwrt/scripts/ci/led-wifi.initd
+
+── 修改 ──
+  ~     21364  3d47a02a3410cee72b2d59aab554873d76dd781e05f3999a376b3559551ad702  .github/workflows/build.yml
+  ~     40423  ebe602be07b02314fe212335669f9921b0012d49658095bfbdd924b0d2465991  CHECKSUMS.sha256
+  ~     30432  f5c28cc1649183bd99453210079bde807eeb4518103e43180da6e80f2c092329  VS010-6.18-配置清单-R179.md
+  ~     27476  b81d7e63da19cf679a8e7bea9cde6fe0268f11bc4b91b7f2bf6e69100e7c6932  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+  ~     16479  fa60f159f1e55b0c951df8159a2806cebe9cfad438a12c4421e4b0ecb26ad33d  ci-gate.sh
+  ~     21364  3d47a02a3410cee72b2d59aab554873d76dd781e05f3999a376b3559551ad702  nwrt/.github/workflows/build.yml
+  ~     12808  c4a894035ed8795043981da0138936ea9775ce3ed67752097abc8adadf2acfd5  nwrt/config/wds-ap.fragment
+  ~    431363  525dae50f9eb3591f63b50260b3e289d5beae89c9add8d3d91d0827f840a6250  nwrt/docs/修复日志-全量合并-R1-R179.md
+  ~     16479  fa60f159f1e55b0c951df8159a2806cebe9cfad438a12c4421e4b0ecb26ad33d  nwrt/scripts/ci-gate.sh
+
+总计 12 个变更文件 / 625345 字节
