@@ -22,5 +22,5 @@ ZTJM_FILES="${ZTJM_FILES:-$WS/openwrt/files}" \
 ZTJM_DEST="${ZTJM_DEST:-$WS/openwrt/ztjm-latest}" \
 ZTJM_FIRMWARE_PROFILE="${MODE:-${ZTJM_FIRMWARE_PROFILE:-wds}}" \
 sh "$HERE/ztjm-install-suite.sh" || exit 1
-echo "[ztjm-fetch-6.18] ✅ 单包落地；.ut 三页 / css+js 双份 / www/ztjm 静态页 / 全部配置齐"
+echo "[ztjm-fetch-6.18] ✅ 单包落地；.htm 独立界面三页 / css+js 双份 / 全部配置齐（R347 对齐合包真值）"
 exit 0

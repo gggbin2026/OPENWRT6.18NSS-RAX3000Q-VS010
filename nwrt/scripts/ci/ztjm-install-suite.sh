@@ -182,14 +182,15 @@ mkdir -p "$FILES/etc/rc.d"
 ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
 [ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
 
-# ---- 3. 34 项装机映射逐项断言（R339 +1：34_ztjm-entry-guard 主题包全责根入口）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
+# ---- 3. 34 项装机映射逐项断言（R347 对齐合包真值：.htm 独立界面，非 .ut）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
+# R347：合包对 5.4/6.18 铺同一套独立界面 .htm（R311 起不走 LuCI ucode 模板体系），
+# 旧口径断言 .ut 三页 + www/ztjm 静态页是 R190 引擎隔离期遗留，装真包必然 12 项判红。
 MISS=0
 for p in \
   www/luci-static/ztjm/css/cascade.css \
   www/luci-static/ztjm/js/ztjm.js \
   www/luci-static/ztjm/js/ztjm-role.js \
-  www/luci-static/ztjm/ap.ut www/luci-static/ztjm/wds.ut www/luci-static/ztjm/admin.ut \
-  www/ztjm/ap.htm www/ztjm/wds.htm www/ztjm/admin.htm \
+  www/luci-static/ztjm/ap.htm www/luci-static/ztjm/wds.htm www/luci-static/ztjm/admin.htm \
   www/luci-static/ztjm/login.htm \
   www/cgi-bin/ztjm-data www/cgi-bin/ztjm-role www/cgi-bin/ztjm-entry \
   www/index.html www/ztjm.html usr/lib/ztjm/ztjm-entry-index.html \
@@ -214,13 +215,12 @@ for p in \
   fi
 done
 # 防白屏/防旧皮硬断言
-[ "$(find "$FILES/www/luci-static/ztjm" -maxdepth 1 -name '*.ut' 2>/dev/null | wc -l)" -ge 3 ] || { say "❌ 6.18 缺 .ut 三页"; MISS=$((MISS+1)); }
-for p in ap.htm wds.htm admin.htm; do
-  [ -e "$FILES/www/luci-static/ztjm/$p" ] && { say "❌ 6.18 根级混入业务 .htm：$p（防白屏）"; MISS=$((MISS+1)); }
-done
+# R347：独立界面 .htm 是现行唯一形态（.ut 三页只在 resources-6.18 快照里、不进包）。
+# 两个内核都不许混入 .ut；.htm 三页由上面 34 项映射逐项断言，不再反向判"混入"。
+[ "$(find "$FILES/www/luci-static/ztjm" -maxdepth 1 -name '*.ut' 2>/dev/null | wc -l)" -eq 0 ] || { say "❌ 6.18 混入 .ut（会白屏）"; MISS=$((MISS+1)); }
 grep -qF -- '--uf-bg:#20242b' "$FILES/www/luci-static/ztjm/css/cascade.css" 2>/dev/null || { say "❌ 不是 R324 UBNT 灰主题"; MISS=$((MISS+1)); }
 grep -qF "var API = '/cgi-bin/ztjm-data'" "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || { say "❌ 不是 R324 双路径取数"; MISS=$((MISS+1)); }
-grep -qF 'data-icon=' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || { say "❌ 侧栏图标缺失"; MISS=$((MISS+1)); }
+grep -qF 'data-icon=' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ 侧栏图标缺失"; MISS=$((MISS+1)); }
 # R326 出厂配置口径硬断言（装进固件的单包必须是新口径，不是旧 vendor 皮）
 grep -qF "option ssid_5g 'WDS_AP'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 出厂配置未生效（WDS_AP）"; MISS=$((MISS+1)); }
 grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326/R335 NTP 服务端未生效（现行 .254）"; MISS=$((MISS+1)); }
@@ -231,13 +231,13 @@ grep -qF "option ntp_mode 'client'" "$FILES/etc/config/ztjm" 2>/dev/null || { sa
 grep -qF 'cfgget) cfgget' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置读取入口缺失"; MISS=$((MISS+1)); }
 grep -qF 'cfgsave) cfgsave' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置保存入口缺失"; MISS=$((MISS+1)); }
 grep -qF 'if [ -f "$USERCFG" ]; then' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 boot 双分支缺失（用户改过会被回滚）"; MISS=$((MISS+1)); }
-grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || { say "❌ R328 右上角未保存红徽缺失"; MISS=$((MISS+1)); }
+grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ R328 右上角未保存红徽缺失"; MISS=$((MISS+1)); }
 [ "$MISS" -eq 0 ] || die "装配树缺 $MISS 项/断言不符（防白屏/防空壳/防断开机链）"
 
 # ---- 4. 版本戳（只追加，不删页、不写 uci、不碰 wireless/mode）----
 mkdir -p "$FILES/etc"
 { echo "ZTJM_PKG_FMT=$FMT"; echo "ZTJM_SINGLE_PACKAGE=ztjm-suite";
-  echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_PKG_MANAGER=apk"; echo "ZTJM_EXPECTED_MAGIC=apk-gzip-tar"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
+  echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_PKG_MANAGER=apk"; echo "ZTJM_EXPECTED_MAGIC=apk-adb-v3(ADBd)"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
   echo "ZTJM_INSTALL_NOTE=单包解包进 files; 不删模式页; 模式由 /etc/vs010/role 与 30_ztjm-role 继承"; } \
   >> "$FILES/etc/ztjm-release"
 # R332：装到别人系统/固件都能生效的引擎硬断言（缺一拒编，防装旧包无防护）
@@ -274,12 +274,12 @@ grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-entry-index.html" 2>/dev/null || 
 grep -q 'ztjm-entry' "$FILES/etc/uci-defaults/33_ztjm-ui-entry" 2>/dev/null || { say "❌ R338 33 脚本缺入口页自愈"; MISS=$((MISS+1)); }
 grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R338 普通安装收敛脚本缺入口页自愈"; MISS=$((MISS+1)); }
 # 后台 ↔ 模式页互访：后台必须同时有 AP/WDS 入口；两模式页都必须有后台入口
-grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null && grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || { say "❌ R338 后台未同时放行 AP/WDS 两界面"; MISS=$((MISS+1)); }
-grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/ap.ut" 2>/dev/null || { say "❌ R338 AP 界面缺系统后台入口"; MISS=$((MISS+1)); }
-grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/wds.ut" 2>/dev/null || { say "❌ R338 WDS 界面缺系统后台入口"; MISS=$((MISS+1)); }
+grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null && grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ R338 后台未同时放行 AP/WDS 两界面"; MISS=$((MISS+1)); }
+grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null || { say "❌ R338 AP 界面缺系统后台入口"; MISS=$((MISS+1)); }
+grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null || { say "❌ R338 WDS 界面缺系统后台入口"; MISS=$((MISS+1)); }
 # AP 与 WDS 两界面之间零按钮：AP 页不出现 wds.htm、WDS 页不出现 ap.htm
-grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/ap.ut" 2>/dev/null && { say "❌ R338 AP 界面混入 WDS 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
-grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/wds.ut" 2>/dev/null && { say "❌ R338 WDS 界面混入 AP 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
+grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null && { say "❌ R338 AP 界面混入 WDS 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
+grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null && { say "❌ R338 WDS 界面混入 AP 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
 # R339：主题包全责 / 性能 / 去重硬断言（缺一拒编）
 grep -q '34_ztjm-entry-guard' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R339 缺 34 根入口唯一写者文件"; MISS=$((MISS+1)); }
 grep -qF 'uhttpd.main.index_page' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R339 34 脚本未单写 uhttpd 根入口（固件仓零配置）"; MISS=$((MISS+1)); }
@@ -287,5 +287,5 @@ grep -qF '34_ztjm-entry-guard' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/nul
 grep -qF '34_ztjm-entry-guard' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R339 收敛链未含 34（重复/缺项检查）"; MISS=$((MISS+1)); }
 grep -qF 'function beat()' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || { say "❌ R339 单一主心跳缺失（两个 1s 定时器未合并）"; MISS=$((MISS+1)); }
 [ "$(grep -c 'setInterval' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null)" -le 2 ] || { say "❌ R339 JS 常驻定时器未收敛"; MISS=$((MISS+1)); }
-say "✅ 单包装机完成: 34 项映射齐（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=${PROFILE:-unset}）"
+say "✅ 单包装机完成: 34 项映射齐（R347 已对齐 .htm 独立界面真值）（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=${PROFILE:-unset}）"
 exit 0
