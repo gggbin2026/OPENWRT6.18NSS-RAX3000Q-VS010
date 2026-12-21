@@ -210,10 +210,16 @@ echo "[gen-config] 二层防护 OK：nft=$NFT_ANY + kmod-nft-bridge 均已进 .c
 #       C 编译开关缺失 = ::warning:: 打印真值，不停编（NSS 是否加速由运行期 nss.general 决定）
 NSS_OK=0; NSS_TOT=0; NSS_MISS=''
 if [ "$BASE" = "flyfish-6.18-nss" ]; then
+  # R199 / #42：删掉 CONFIG_PACKAGE_apk 这个幽灵符号断言。
+  #   仓内 wds-ap.fragment 的 R60 注释早实证「defconfig 每次都把它规整掉，apk 由
+  #   上游 CONFIG_USE_APK 体系管理，写这一行只会制造无意义告警」；25.12 主树没有
+  #   CONFIG_PACKAGE_apk 这个包符号，defconfig 必删 → 6.6 A 级校验必然报
+  #   「defconfig 丢了 apk 幽灵符号」→ exit 1（#37 被吞 rc、#42 R181 后显式停编）。
+  #   真值改由下面 C 级只打印 CONFIG_USE_APK，不停编；其余 12 项 A 级红线一个不放宽。
   MUST="CONFIG_PACKAGE_nss-tools-dwmac=y CONFIG_PACKAGE_nss-firmware=y \
         CONFIG_PACKAGE_wpad-mesh-mbedtls=y CONFIG_PACKAGE_ttyd=y \
         CONFIG_PACKAGE_luci-app-ttyd=y CONFIG_PACKAGE_luci-theme-bootstrap=y \
-        CONFIG_PACKAGE_dropbear=y CONFIG_PACKAGE_uhttpd=y CONFIG_PACKAGE_apk=y \
+        CONFIG_PACKAGE_dropbear=y CONFIG_PACKAGE_uhttpd=y \
         CONFIG_PACKAGE_zram-swap=y CONFIG_PACKAGE_kmod-zram=y \
         CONFIG_PACKAGE_nftables-nojson=y CONFIG_PACKAGE_kmod-nft-bridge=y"
   BAD=0
@@ -233,6 +239,9 @@ if [ "$BASE" = "flyfish-6.18-nss" ]; then
     else echo "[gen-config] ::warning::$want 未在 defconfig 后出现（上游 Kconfig 可能改名），请对照日志核查"; fi
   done
   # C：无线 offload 编译开关（config-$(...) 形式，缺失只打印，不停编）
+  # R199：apk 包管理器真值只打印（CONFIG_USE_APK 由上游体系决定，不是 CONFIG_PACKAGE_apk）
+  if grep -qxF 'CONFIG_USE_APK=y' "$OUT"; then echo "[gen-config] apk 包体系 OK：CONFIG_USE_APK=y"
+  else echo "[gen-config] ::warning::CONFIG_USE_APK 未在 defconfig 后出现（上游 Kconfig 规整），不停编"; fi
   for want in CONFIG_PACKAGE_MAC80211_NSS_SUPPORT=y CONFIG_ATH11K_NSS_SUPPORT=y \
               CONFIG_NSS_DRV_WIFIOFFLOAD_ENABLE=y CONFIG_NSS_DRV_VLAN_ENABLE=y \
               CONFIG_ATH11K_NSS_MESH_SUPPORT=y; do
@@ -256,6 +265,9 @@ if [ "$BASE" = "flyfish-6.18-nss" ]; then
   case "$D" in
     vs010) CUR=cucc_vs010; OTH=cmcc_rax3000q ;;
     rax3000q) CUR=cmcc_rax3000q; OTH=cucc_vs010 ;;
+    # R199 / #42：原来缺 mr3000d-ci 分支，CUR/OTH 为空 → 「当前机型 没进 .config」必挂
+    mr3000d-ci) CUR=cmcc_mr3000d-ci; OTH=cucc_vs010 ;;
+    *) echo "::error::未知机型 $D（单机型校验）"; exit 1 ;;
   esac
   grep -qxF "CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_${CUR}=y" "$OUT" \
     || { echo "::error::当前机型 $CUR 没进 .config"; exit 1; }
