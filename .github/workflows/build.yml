@@ -6,13 +6,13 @@
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
 # ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R197-<大小标识>.zip）。
-#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R346 主件
+#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R198-<大小标识>.zip）。
+#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
 #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
 #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
 #     shim v2 按官方 adb_decompress 口径先解压再读 8 字节 header + 块序列。
 #   R196 / #39：主题仓 v1.0.37 的 25.12 apk 是 apk-tools v3 ADB 容器（ADBd），
-#     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R346 版（认 ADBd + apk extract），
+#     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R347 版（认 ADBd + apk extract），
 #     并新增纯 Python 解包 shim 作为 ZTJM_APK_BIN（runner 无 apk-tools 3）。
 #   R195：两件接线补丁同步主题仓 6.18 R339 版；删净 5.4 接线套件误传与补丁包文档碎片（#39）。
 #   R194 用户定调：三机型 DTS / BDF / dtsi 全在 nwrt/board/ 与 shared/dtsi/，
@@ -217,18 +217,18 @@ jobs:
           #   闪由内核 netdev LED trigger 管，零常驻零 fork；不降级旧守护。
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
 
-      - name: ZTJM 单包接入（现行 R346 · 主题仓接线补丁）
+      - name: ZTJM 单包接入（现行 R347 · 主题仓接线补丁）
         if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ZTJM_STRICT: '1'
         run: |
-          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 ADB v3 容器解包 ──
+          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 + R198 / #41(主题仓 R347 口径) ──
           # ztjm-prefetch-api.py 用 GITHUB_TOKEN 走 API /releases/latest 拿 asset id，
           # 带 Accept: application/octet-stream 拉 apk 并比 .sha256；成功后主件走离线桩
           # ZTJM_LOCAL_PKG（跳过 CDN），失败则 unset 完全回退主题仓三路链（不比原来差）。
           # 🔴 R196：主题仓 v1.0.37 起 25.12 SDK 出的 .apk 是 apk-tools v3 ADB 容器（ADBd），
-          #   R339 主件只认 gzip-tar v2 → #39 实锤拒编；主件已同步主题仓 6.18 R346 版
+          #   R339 主件只认 gzip-tar v2 → #39 实锤拒编；主件已同步主题仓 6.18 R347 版
           #   （认 ADBd + 调 apk-tools 3 的 apk extract）。GitHub Ubuntu runner 无该工具，
           #   故 export ZTJM_APK_BIN 指向本仓纯 Python shim，按 apk-tools 官方 ADB
           #   val/块布局解包，落地与 apk extract 等价的文件树；不联网、不装包、不写 uci。
@@ -242,14 +242,18 @@ jobs:
             echo "::warning::[ztjm-pre] API 资产预下载不可用，回退主题仓 ztjm-latest-fetch 三路链"
             unset ZTJM_LOCAL_PKG
           fi
-          # 主题仓 R346 现行口径：build.yml 只此一行接入，全部主题/界面/配置/脚本
+          # R198 / #41 复盘：主题仓 R347 把 6.18 主件断言从 .ut 口径对齐合包真值
+          #   （.htm 独立界面三页 / 零 .ut / 不要 www/ztjm 静态页），包内容与解包链均未动。
+          #   固件仓两件接线补丁已由用户覆盖为 R347 版（主件 8da5e495… / 转发版 ce4ae536…）；
+          #   shim v2、chmod +x、显式双传 ZTJM_APK_BIN、ZTJM_STRICT=1 全部保持。
+          # 主题仓 R347 现行口径：build.yml 只此一行接入，全部主题/界面/配置/脚本
           #   由 ztjm-suite 单包（v1.0.37 起为 ADBd v3 容器）经
           #   ztjm-install-suite.sh（R336 包体格式校验 + shim 解包进 files/
           #   + 34 项映射 + R332~R339 全硬断言）落地，ZTJM_STRICT=1 缺一拒编。
           # 6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds，仅作版本戳；
           #   模式差异由运行期 applyMode 决定，编译期不删任何模式页。
           # 🔴 R197 / #40 实锤：shim 经 zip/网页上传落进 git 是 git mode 100644（无 x 位），
-          #   主件 R346 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
+          #   主件 R347 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
           #   显式 chmod +x（幂等）+ 调用转发版时再显式前缀传一次，双保险不依赖 git mode。
           SHIM="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
           chmod +x "$SHIM"
@@ -347,7 +351,7 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-6.18-R197"
+          TAG="${DEV}-6.18-R198"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -387,7 +391,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-6.18-R197
+          name: ${{ matrix.device }}-6.18-R198
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -422,7 +426,7 @@ jobs:
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-6.18-R197-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R197-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-6.18-R198-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R198-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""

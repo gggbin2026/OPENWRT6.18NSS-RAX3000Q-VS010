@@ -1,567 +1,670 @@
-VS010-6.18 26224cd → R197 变更 diff（文本类，unified）
+线上 214d05a → R198 变更 diff（文本类，unified）
 
 --- .github/workflows/build.yml ---
---- 26224cd/.github/workflows/build.yml
-+++ R197/.github/workflows/build.yml
-@@ -7,5 +7,9 @@
+--- 214d05a/.github/workflows/build.yml
++++ R198/.github/workflows/build.yml
+@@ -7,11 +7,11 @@
  #   → 以后配置只改主题仓一个仓，不再三仓来回修。
  # ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
--#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R196-<大小标识>.zip）。
-+#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R197-<大小标识>.zip）。
-+#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R346 主件
-+#     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
-+#     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
-+#     shim v2 按官方 adb_decompress 口径先解压再读 8 字节 header + 块序列。
+-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R197-<大小标识>.zip）。
+-#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R346 主件
++#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R198-<大小标识>.zip）。
++#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
+ #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
+ #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
+ #     shim v2 按官方 adb_decompress 口径先解压再读 8 字节 header + 块序列。
  #   R196 / #39：主题仓 v1.0.37 的 25.12 apk 是 apk-tools v3 ADB 容器（ADBd），
- #     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R346 版（认 ADBd + apk extract），
-@@ -220,5 +224,5 @@
+-#     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R346 版（认 ADBd + apk extract），
++#     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R347 版（认 ADBd + apk extract），
+ #     并新增纯 Python 解包 shim 作为 ZTJM_APK_BIN（runner 无 apk-tools 3）。
+ #   R195：两件接线补丁同步主题仓 6.18 R339 版；删净 5.4 接线套件误传与补丁包文档碎片（#39）。
+@@ -218,5 +218,5 @@
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
+ 
+-      - name: ZTJM 单包接入（现行 R346 · 主题仓接线补丁）
++      - name: ZTJM 单包接入（现行 R347 · 主题仓接线补丁）
+         if: steps.gate.outputs.go == 'true'
+         env:
+@@ -224,10 +224,10 @@
            ZTJM_STRICT: '1'
          run: |
--          # ── R193 / #38 拉包通道 + R196 / #39 ADB v3 容器解包 ──
-+          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 ADB v3 容器解包 ──
+-          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 ADB v3 容器解包 ──
++          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 + R198 / #41(主题仓 R347 口径) ──
            # ztjm-prefetch-api.py 用 GITHUB_TOKEN 走 API /releases/latest 拿 asset id，
            # 带 Accept: application/octet-stream 拉 apk 并比 .sha256；成功后主件走离线桩
-@@ -245,6 +249,12 @@
-           # 6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds，仅作版本戳；
+           # ZTJM_LOCAL_PKG（跳过 CDN），失败则 unset 完全回退主题仓三路链（不比原来差）。
+           # 🔴 R196：主题仓 v1.0.37 起 25.12 SDK 出的 .apk 是 apk-tools v3 ADB 容器（ADBd），
+-          #   R339 主件只认 gzip-tar v2 → #39 实锤拒编；主件已同步主题仓 6.18 R346 版
++          #   R339 主件只认 gzip-tar v2 → #39 实锤拒编；主件已同步主题仓 6.18 R347 版
+           #   （认 ADBd + 调 apk-tools 3 的 apk extract）。GitHub Ubuntu runner 无该工具，
+           #   故 export ZTJM_APK_BIN 指向本仓纯 Python shim，按 apk-tools 官方 ADB
+@@ -243,5 +243,9 @@
+             unset ZTJM_LOCAL_PKG
+           fi
+-          # 主题仓 R346 现行口径：build.yml 只此一行接入，全部主题/界面/配置/脚本
++          # R198 / #41 复盘：主题仓 R347 把 6.18 主件断言从 .ut 口径对齐合包真值
++          #   （.htm 独立界面三页 / 零 .ut / 不要 www/ztjm 静态页），包内容与解包链均未动。
++          #   固件仓两件接线补丁已由用户覆盖为 R347 版（主件 8da5e495… / 转发版 ce4ae536…）；
++          #   shim v2、chmod +x、显式双传 ZTJM_APK_BIN、ZTJM_STRICT=1 全部保持。
++          # 主题仓 R347 现行口径：build.yml 只此一行接入，全部主题/界面/配置/脚本
+           #   由 ztjm-suite 单包（v1.0.37 起为 ADBd v3 容器）经
+           #   ztjm-install-suite.sh（R336 包体格式校验 + shim 解包进 files/
+@@ -250,5 +254,5 @@
            #   模式差异由运行期 applyMode 决定，编译期不删任何模式页。
--          export ZTJM_APK_BIN="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
-+          # 🔴 R197 / #40 实锤：shim 经 zip/网页上传落进 git 是 git mode 100644（无 x 位），
-+          #   主件 R346 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
-+          #   显式 chmod +x（幂等）+ 调用转发版时再显式前缀传一次，双保险不依赖 git mode。
-+          SHIM="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
-+          chmod +x "$SHIM"
-+          export ZTJM_APK_BIN="$SHIM"
-           MODE="${{ matrix.mode || 'wds' }}" \
-+          ZTJM_APK_BIN="$SHIM" \
-             sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh"
- 
-@@ -338,5 +348,5 @@
+           # 🔴 R197 / #40 实锤：shim 经 zip/网页上传落进 git 是 git mode 100644（无 x 位），
+-          #   主件 R346 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
++          #   主件 R347 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
+           #   显式 chmod +x（幂等）+ 调用转发版时再显式前缀传一次，双保险不依赖 git mode。
+           SHIM="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
+@@ -348,5 +352,5 @@
            DEV="${{ matrix.device }}"
            ROOT="$(cd .. && pwd)"
--          TAG="${DEV}-6.18-R196"
-+          TAG="${DEV}-6.18-R197"
+-          TAG="${DEV}-6.18-R197"
++          TAG="${DEV}-6.18-R198"
            mkdir -p "$ROOT/out"
            # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
-@@ -378,5 +388,5 @@
+@@ -388,5 +392,5 @@
          uses: actions/upload-artifact@v4
          with:
--          name: ${{ matrix.device }}-6.18-R196
-+          name: ${{ matrix.device }}-6.18-R197
+-          name: ${{ matrix.device }}-6.18-R197
++          name: ${{ matrix.device }}-6.18-R198
            path: ${{ github.workspace }}/out
            if-no-files-found: error
-@@ -413,5 +423,5 @@
+@@ -423,5 +427,5 @@
              echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
              echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
--            echo "| 每套产物 | \`<机型>-6.18-R196-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R196-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
-+            echo "| 每套产物 | \`<机型>-6.18-R197-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R197-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+-            echo "| 每套产物 | \`<机型>-6.18-R197-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R197-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
++            echo "| 每套产物 | \`<机型>-6.18-R198-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R198-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
              echo ""
              echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
 
 --- README.md ---
---- 26224cd/README.md
-+++ R197/README.md
+--- 214d05a/README.md
++++ R198/README.md
 @@ -166,8 +166,8 @@
  |---|---|
  | 编译 | **3 机型 × 1 套 = 3 套编译**（`vs010` / `rax3000q` / `mr3000d-ci`），每套一次 make 同时出 **UBOOT 刷机包(factory) + SYS 升级包(sysupgrade) = 6 份固件**；不分 WDS/AP 模式维度 |
--| 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；**不写任何 `/etc/config` 配置**。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地 |
-+| 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；**不写任何 `/etc/config` 配置**。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地；R197 起显式 `chmod +x` 并按官方 `ADBd` deflate 口径还原压缩层 |
+-| 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；**不写任何 `/etc/config` 配置**。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地；R197 起显式 `chmod +x` 并按官方 `ADBd` deflate 口径还原压缩层 |
++| 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；**不写任何 `/etc/config` 配置**。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地；R197 起显式 `chmod +x` 并按官方 `ADBd` deflate 口径还原压缩层；R198 起接线补丁对齐主题仓 R347 `.htm` 独立界面真值 |
  | 主题与配置 | 编译期只拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（`ZTJM_STRICT=1`，27 项映射 + S96 开机收敛 + R326 出厂 + R328 可改可存断言）；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
  | 清理 | 编译时只留 5 条编译条目、成功后只留 5 个固件目录 |
--| 交付包命名 | `<机型>-6.18-<版本>-<大小标识>.zip`，如 `rax3000q-6.18-R196-<大小标识>.zip`；固件产物 `<机型>-6.18-<版本>-{factory,sysupgrade}.bin` |
-+| 交付包命名 | `<机型>-6.18-<版本>-<大小标识>.zip`，如 `rax3000q-6.18-R197-<大小标识>.zip`；固件产物 `<机型>-6.18-<版本>-{factory,sysupgrade}.bin` |
+-| 交付包命名 | `<机型>-6.18-<版本>-<大小标识>.zip`，如 `rax3000q-6.18-R197-<大小标识>.zip`；固件产物 `<机型>-6.18-<版本>-{factory,sysupgrade}.bin` |
++| 交付包命名 | `<机型>-6.18-<版本>-<大小标识>.zip`，如 `rax3000q-6.18-R198-<大小标识>.zip`；固件产物 `<机型>-6.18-<版本>-{factory,sysupgrade}.bin` |
  
  ### 🔴 刷机后实际 IP 与配置（务必先看）
 
 --- VS010-6.18-配置清单-R179.md ---
---- 26224cd/VS010-6.18-配置清单-R179.md
-+++ R197/VS010-6.18-配置清单-R179.md
+--- 214d05a/VS010-6.18-配置清单-R179.md
++++ R198/VS010-6.18-配置清单-R179.md
 @@ -22,5 +22,5 @@
  | 少量开机脚本 | R186 LED 状态机 3 件（开机静态绿，仅真实 WiFi 收发包闪黄，内核 netdev trigger，零常驻） | 不引回旧守护 / timer / heartbeat |
  | 主题接入 | 一步 `ZTJM 单包接入`（`ZTJM_STRICT='1'`，调 `nwrt/scripts/ci/ztjm-fetch-apk.sh`）；两件接线补丁与主题仓 R331 逐字节一致（sha `aeaac7ed…` / `2311d5bd…`）；主件 27 项映射 + S96 开机链 + R326 出厂 + R328 可改可存断言 | 不 `apk add`/`opkg install`、不写 `theme-ztjm.fragment`、不调 `ztjm-preflight.sh` 等旧链、不把 `ZTJM_STRICT` 调 0 绕断言、不删模式页 |
--| **接线补丁同步 R346 + ADB v3 解包（R196）** | 两件接线补丁逐字节取自主题仓 `firmware-integration/6.18/` 现行版 **R346**（主件 `6debb210…`：认 `ADBd` v3 容器 + `apk extract`、34 项映射、R336 包体格式、R338 入口分流、R339 根入口唯一写者；转发版 `6e82a22c…`）；**新增 `ztjm-apk-extract-shim.py`** 作 `ZTJM_APK_BIN`，按 apk-tools 官方 ADB 布局纯 Python 解包（runner 无 apk-tools 3）；**仓内不得出现 5.4 接线套件**（`sync-ztjm-theme.sh` / `[ztjm-suite-5.4]` / `FMT=ipk`） | 防 #39 误传与 #39 ADBd 拒编复发；门禁 ㉑ + ㉒ 盯着 |
-+| **接线补丁同步 R346 + ADB v3 deflate 解包（R197）** | 两件接线补丁逐字节取自主题仓 `firmware-integration/6.18/` 现行版 **R346**（主件 `6debb210…`：认 `ADBd` v3 容器 + `apk extract`、34 项映射、R336 包体格式、R338 入口分流、R339 根入口唯一写者；转发版 `6e82a22c…`）；**新增 `ztjm-apk-extract-shim.py` v2** 作 `ZTJM_APK_BIN`：按 apk-tools `adb_comp.c` 还原 `ADBd` raw-deflate 压缩层 + 官方 ADB 块布局纯 Python 解包；build.yml `chmod +x` + 显式前缀双传 `ZTJM_APK_BIN`（不依赖上传端 git mode）；**仓内不得出现 5.4 接线套件**（`sync-ztjm-theme.sh` / `[ztjm-suite-5.4]` / `FMT=ipk`） | 防 #39/#40 误传与 ADBd 拒编复发；门禁 ㉑ + ㉒ + ㉓ 盯着 |
+-| **接线补丁同步 R346 + ADB v3 deflate 解包（R197）** | 两件接线补丁逐字节取自主题仓 `firmware-integration/6.18/` 现行版 **R346**（主件 `6debb210…`：认 `ADBd` v3 容器 + `apk extract`、34 项映射、R336 包体格式、R338 入口分流、R339 根入口唯一写者；转发版 `6e82a22c…`）；**新增 `ztjm-apk-extract-shim.py` v2** 作 `ZTJM_APK_BIN`：按 apk-tools `adb_comp.c` 还原 `ADBd` raw-deflate 压缩层 + 官方 ADB 块布局纯 Python 解包；build.yml `chmod +x` + 显式前缀双传 `ZTJM_APK_BIN`（不依赖上传端 git mode）；**仓内不得出现 5.4 接线套件**（`sync-ztjm-theme.sh` / `[ztjm-suite-5.4]` / `FMT=ipk`） | 防 #39/#40 误传与 ADBd 拒编复发；门禁 ㉑ + ㉒ + ㉓ 盯着 |
++| **接线补丁同步 R347 + ADB v3 deflate 解包（R198）** | 两件接线补丁逐字节取自主题仓 `firmware-integration/6.18/` 现行版 **R347**（主件 `8da5e495…`：认 `ADBd` v3 容器 + `apk extract`、34 项映射对齐 `.htm` 独立界面真值/零 `.ut`、R336 包体格式、R338 入口分流、R339 根入口唯一写者；转发版 `ce4ae536…`）；**新增 `ztjm-apk-extract-shim.py` v2** 作 `ZTJM_APK_BIN`：按 apk-tools `adb_comp.c` 还原 `ADBd` raw-deflate 压缩层 + 官方 ADB 块布局纯 Python 解包；build.yml `chmod +x` + 显式前缀双传 `ZTJM_APK_BIN`（不依赖上传端 git mode）；**仓内不得出现 5.4 接线套件**（`sync-ztjm-theme.sh` / `[ztjm-suite-5.4]` / `FMT=ipk`） | 防 #39/#40/#41 误传与 ADBd 拒编、断言口径漂移复发；门禁 ㉑ + ㉒ + ㉓ + ㉔ 盯着 |
  | **三机型板级存档（R194 定调）** | **3 份 DTS（`nwrt/board/<机型>/dts/`，改好的绿灯版）+ 6 份 BDF（`<机型>/bdf/`）+ 3 份共享 dtsi（`nwrt/board/shared/dtsi/`）全在本仓，是唯一真值源；编译期 `inject-pinned-upstream.sh`(create) + `inject-dts.sh`(mkdir -p + 无条件 cp + dtsi 写回) + `inject-bdf.sh`(兜底) **强制读咱自己的，上游删不删改不改跟这没关系** | 不读上游 DTS/BDF、不因上游改目录/删占位停编；`board-fallback.sh` 旧"绝不反向覆盖上游"口径已作废（现行 workflow 不调用） |
  | R193 编译链加固 | 上游删 `board-cmcc_mr3000d-ci.{ipq5018,qcn6122}` 占位文件时，R104 按 `create` 级从本仓 `nwrt/board/` 写回、R92 源缺再兜底；ZTJM 接入用 `GH_TOKEN` 走 API 资产端点预下载（`ztjm-prefetch-api.py`），成功后主件离线桩解包，失败回退主题仓三路链 | 不因此新增第二套配置/界面链、不改主题仓接线补丁 |
 @@ -40,7 +40,7 @@
  |---|---|
  | 编译 | device=both → **3 套编译**；点名机型 → 该机型 1 套。Gate 按表单过滤，`max-parallel:2`、`fail-fast:false` |
--| 固件产物 | **`<机型>-6.18-<版本>-factory.bin`（UBOOT 首次刷）+ `<机型>-6.18-<版本>-sysupgrade.bin`（系统内升级）**，如 `rax3000q-6.18-R196-factory.bin`；无原生 sysupgrade 时复制 factory 另命名并如实写明（内容逐字节相同） |
--| artifact | `<机型>-6.18-R196`；汇总标题「3 套 / 6 份汇总」 |
--| **交付包命名** | **`<机型>-6.18-<版本>-<大小标识>.zip`**，即"内核号前加 RAX3000Q 等机型名"：如 `rax3000q-6.18-R196-<大小标识>.zip`（累积补丁）、`rax3000q-6.18-R196-93MB.zip`（清空重建全包）。机型前缀按 `vs010-6.18-` / `rax3000q-6.18-` / `mr3000d-ci-6.18-`；大小标识取压缩包实际大小的 KB/MB 整数 |
-+| 固件产物 | **`<机型>-6.18-<版本>-factory.bin`（UBOOT 首次刷）+ `<机型>-6.18-<版本>-sysupgrade.bin`（系统内升级）**，如 `rax3000q-6.18-R197-factory.bin`；无原生 sysupgrade 时复制 factory 另命名并如实写明（内容逐字节相同） |
-+| artifact | `<机型>-6.18-R197`；汇总标题「3 套 / 6 份汇总」 |
-+| **交付包命名** | **`<机型>-6.18-<版本>-<大小标识>.zip`**，即"内核号前加 RAX3000Q 等机型名"：如 `rax3000q-6.18-R197-<大小标识>.zip`（累积补丁）、`rax3000q-6.18-R197-93MB.zip`（清空重建全包）。机型前缀按 `vs010-6.18-` / `rax3000q-6.18-` / `mr3000d-ci-6.18-`；大小标识取压缩包实际大小的 KB/MB 整数 |
+-| 固件产物 | **`<机型>-6.18-<版本>-factory.bin`（UBOOT 首次刷）+ `<机型>-6.18-<版本>-sysupgrade.bin`（系统内升级）**，如 `rax3000q-6.18-R197-factory.bin`；无原生 sysupgrade 时复制 factory 另命名并如实写明（内容逐字节相同） |
+-| artifact | `<机型>-6.18-R197`；汇总标题「3 套 / 6 份汇总」 |
+-| **交付包命名** | **`<机型>-6.18-<版本>-<大小标识>.zip`**，即"内核号前加 RAX3000Q 等机型名"：如 `rax3000q-6.18-R197-<大小标识>.zip`（累积补丁）、`rax3000q-6.18-R197-93MB.zip`（清空重建全包）。机型前缀按 `vs010-6.18-` / `rax3000q-6.18-` / `mr3000d-ci-6.18-`；大小标识取压缩包实际大小的 KB/MB 整数 |
++| 固件产物 | **`<机型>-6.18-<版本>-factory.bin`（UBOOT 首次刷）+ `<机型>-6.18-<版本>-sysupgrade.bin`（系统内升级）**，如 `rax3000q-6.18-R198-factory.bin`；无原生 sysupgrade 时复制 factory 另命名并如实写明（内容逐字节相同） |
++| artifact | `<机型>-6.18-R198`；汇总标题「3 套 / 6 份汇总」 |
++| **交付包命名** | **`<机型>-6.18-<版本>-<大小标识>.zip`**，即"内核号前加 RAX3000Q 等机型名"：如 `rax3000q-6.18-R198-<大小标识>.zip`（累积补丁）、`rax3000q-6.18-R198-93MB.zip`（清空重建全包）。机型前缀按 `vs010-6.18-` / `rax3000q-6.18-` / `mr3000d-ci-6.18-`；大小标识取压缩包实际大小的 KB/MB 整数 |
  | 类型区分 | 补丁包内含 `覆盖.sh` + `删除清单-R192.txt` + `变更.diff` + `补丁文件清单.txt` + `逐行核验说明.md`；全包是完整仓库树。**两者都不含 `.git` 历史** |
  | 清理 | 编译时只留 5 条编译条目、成功后只留 5 个固件目录 |
 @@ -136,5 +136,5 @@
  | 护栏 | 现行 |
  |---|---|
--| `ci-gate.sh`（仓根 + `nwrt/scripts/` 两份逐字节一致） | **R192 85/85 → R193 90/90 → R194 95/95 → R195 100/100 → R196 105/105**；⑤ 只关 IPv6 不写 `/etc/config`、⑪ 只读回读、⑯ R331 锚点、⑰ 推倒防回归、⑱ 页面/命名/清单收敛防回归 |
-+| `ci-gate.sh`（仓根 + `nwrt/scripts/` 两份逐字节一致） | **R192 85/85 → R193 90/90 → R194 95/95 → R195 100/100 → R196 105/105 → R197 110/110**；⑤ 只关 IPv6 不写 `/etc/config`、⑪ 只读回读、⑯ R331 锚点、⑰ 推倒防回归、⑱ 页面/命名/清单收敛防回归 |
+-| `ci-gate.sh`（仓根 + `nwrt/scripts/` 两份逐字节一致） | **R192 85/85 → R193 90/90 → R194 95/95 → R195 100/100 → R196 105/105 → R197 110/110**；⑤ 只关 IPv6 不写 `/etc/config`、⑪ 只读回读、⑯ R331 锚点、⑰ 推倒防回归、⑱ 页面/命名/清单收敛防回归 |
++| `ci-gate.sh`（仓根 + `nwrt/scripts/` 两份逐字节一致） | **R192 85/85 → … → R197 110/110 → R198 115/115**；⑤ 只关 IPv6 不写 `/etc/config`、⑪ 只读回读、⑯ R331 锚点、⑰ 推倒防回归、⑱ 页面/命名/清单收敛防回归 |
  | `check-principles.py` | 6/6；R137 锚点已换 R191 等价判据；README 现行口径锚点同步 R192 |
  | `consolidate-logs.py --check` / `clean-logs.sh` | 干净 / 0 碎片；**十九、首页介绍与固定文件口径**：README 与 14 个固定文件锁死，引用同步跳过、合并不碰 |
-@@ -171,4 +171,5 @@
+@@ -171,4 +171,6 @@
  | BDF 占位文件"上游删了就跳过不覆盖" | R104 旧 OPTIONAL 口径（#38 实锤失败） | R193 `create` 级强制写回本仓存档 + R92 兜底 |
  | 主题包只走 CDN 固定资产清单下载 | R325 旧链（#38 vs010/rax3000q 挂） | R193 加 `GH_TOKEN` API 资产通道预下载，失败才回退原链 |
-+| shim 无 x 位 / 真实 `ADBd` 是 raw-deflate 压缩完整 ADB 文件（不是未压缩块） | #40 编译 `v1.0.37` | **R197 修**：build.yml `chmod +x` + 显式双传 `ZTJM_APK_BIN`；shim v2 按 `adb_comp.c` 加 `adb_decompress`；见主日志 `## R197` |
++| 6.18 主件停留在 R190 `.ut` 口径，与合包 `.htm` 独立界面真值不符（#41 的 12 项红） | #41 编译 `v1.0.37` | **R198/主题仓 R347 修**：只改 6.18 主件断言（`.htm` 三页 / 零 `.ut` / 不要 `www/ztjm` 静态页），包内容与固件仓解包链一字未动；见主日志 `## R198` |
++| 仓内写死 R346 旧 sha / 命名 R197 / 6 个碎片 | 主题仓 R347 补丁上传后 | **R198 修**：门禁锚点同步 R347 新 sha、命名 R198、CHECKSUMS 重算、清 6 碎片、新增 ㉔ 防回归 |
+ | shim 无 x 位 / 真实 `ADBd` 是 raw-deflate 压缩完整 ADB 文件（不是未压缩块） | #40 编译 `v1.0.37` | **R197 修**：build.yml `chmod +x` + 显式双传 `ZTJM_APK_BIN`；shim v2 按 `adb_comp.c` 加 `adb_decompress`；见主日志 `## R197` |
  | R339 主件只认 `gzip-tar` v2、把 25.12 `ADBd` v3 包拒编 | #39 编译 `v1.0.37` | **R196 作废**：主件覆盖主题仓 6.18 R346 版 + `ZTJM_APK_BIN` shim；见主日志 `## R196` 下次参考 |
- | 6.18 仓内出现 5.4 主件 / `sync-ztjm-theme.sh` / 5 个补丁包文档碎片 | #39 上传 `125c3823` | **R195 作废并删净**：两件换回主题仓 6.18 R339 版、门禁 ㉑ 防误传 |
 
 --- VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt ---
---- 26224cd/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-+++ R197/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-@@ -7,15 +7,15 @@
+--- 214d05a/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
++++ R198/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+@@ -3,19 +3,19 @@
+ 设备: 联通 VS010 / 移动 RAX3000Q / 移动 MR3000D-CI ｜ 内核: k6.18.64 ｜ 版本: R125
+ ====================================================================================================
+-登记文件数 : 375 ｜ 生成时间 : 2026-12-20
++登记文件数 : 375 ｜ 生成时间 : 2026-12-21
+ 字段       : 字节数  sha256前16位  相对路径
  
  ── 逐文件 ──
--     26198  678b9b7c4d944b1d  .github/workflows/build.yml
-+     27030  ce29d902fa5027b6  .github/workflows/build.yml
+-     27030  ce29d902fa5027b6  .github/workflows/build.yml
++     27481  b3d73a6b6fd9d8d4  .github/workflows/build.yml
        1119  128c1ec419604e7f  .r87_changed
         217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
--     15386  3aa573dd2a977e7f  README.md
-+     15464  2634ab727d33928e  README.md
+-     15464  2634ab727d33928e  README.md
++     15533  45e0a335bc0f81f0  README.md
        3879  668de3711130a2a5  README.wds-ap.md
        5195  a62d286726e60e8c  UPSTREAM-SYNC.md
--     18433  b0839cd96c515a62  VS010-6.18-配置清单-R179.md
-+     18848  689b26a650ba33f5  VS010-6.18-配置清单-R179.md
+-     18848  689b26a650ba33f5  VS010-6.18-配置清单-R179.md
++     19414  e2eef52427eeb364  VS010-6.18-配置清单-R179.md
      134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
        7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
--     30207  6ef13cd9781430a4  ci-gate.sh
--     26198  678b9b7c4d944b1d  nwrt/.github/workflows/build.yml
-+     31823  d0cc0441819ff8ae  ci-gate.sh
-+     27030  ce29d902fa5027b6  nwrt/.github/workflows/build.yml
+-     31823  d0cc0441819ff8ae  ci-gate.sh
+-     27030  ce29d902fa5027b6  nwrt/.github/workflows/build.yml
++     33547  58c5bb7f425459d1  ci-gate.sh
++     27481  b3d73a6b6fd9d8d4  nwrt/.github/workflows/build.yml
         157  682684b68ff7bbfa  nwrt/.gitignore
       10665  3ea1da9a08828479  nwrt/README.home.md
 @@ -122,5 +122,5 @@
        5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
        9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
--    483116  93043fc330145c10  nwrt/docs/修复日志-全量合并-R1-R179.md
-+    490903  a5355d2d62f0b6a2  nwrt/docs/修复日志-全量合并-R1-R179.md
+-    490903  a5355d2d62f0b6a2  nwrt/docs/修复日志-全量合并-R1-R179.md
++    497385  e3baf54a2ee0e2e9  nwrt/docs/修复日志-全量合并-R1-R179.md
        1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
       16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
 @@ -281,5 +281,5 @@
        6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
        1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
--     30207  6ef13cd9781430a4  nwrt/scripts/ci-gate.sh
-+     31823  d0cc0441819ff8ae  nwrt/scripts/ci-gate.sh
+-     31823  d0cc0441819ff8ae  nwrt/scripts/ci-gate.sh
++     33547  58c5bb7f425459d1  nwrt/scripts/ci-gate.sh
        7429  df0a36680e94c8eb  nwrt/scripts/ci/assemble-config.sh
        3701  0e5770c14c660b81  nwrt/scripts/ci/inject-bdf.sh
-@@ -298,5 +298,5 @@
-      20845  6b925c1174596078  nwrt/scripts/ci/verify-rootfs.py
-       6540  5380c00b6c5c933e  nwrt/scripts/ci/verify-runtime-contract.sh
--      6623  8617f4ae09228252  nwrt/scripts/ci/ztjm-apk-extract-shim.py
-+      8628  ac26a0da2af20f48  nwrt/scripts/ci/ztjm-apk-extract-shim.py
+@@ -300,8 +300,8 @@
+       8628  ac26a0da2af20f48  nwrt/scripts/ci/ztjm-apk-extract-shim.py
         779  38c52efa43926171  nwrt/scripts/ci/ztjm-entry.sh
-       1759  6e82a22c4172650c  nwrt/scripts/ci/ztjm-fetch-apk.sh
+-      1759  6e82a22c4172650c  nwrt/scripts/ci/ztjm-fetch-apk.sh
++      1780  ce4ae536d1e5879b  nwrt/scripts/ci/ztjm-fetch-apk.sh
+       2041  90f657b196d7e1b0  nwrt/scripts/ci/ztjm-fetch-by-kernel.sh
+       5692  4894cab5a7ee2ea4  nwrt/scripts/ci/ztjm-fill-vendor.sh
+-     22827  6debb210c7588909  nwrt/scripts/ci/ztjm-install-suite.sh
++     23111  8da5e495f1266512  nwrt/scripts/ci/ztjm-install-suite.sh
+       2374  cdfa64d08c3eb9a0  nwrt/scripts/ci/ztjm-prefetch-api.py
+      25309  600ab3e9de570a6b  nwrt/scripts/ci/ztjm-preflight.sh
 @@ -383,3 +383,3 @@
       25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
  
--原始总大小: 97,565,590 B / 95278.9 KiB / 93.05 MiB
-+原始总大小: 97,580,771 B / 95293.7 KiB / 93.06 MiB
+-原始总大小: 97,580,771 B / 95293.7 KiB / 93.06 MiB
++原始总大小: 97,592,543 B / 95305.2 KiB / 93.07 MiB
 
 --- ci-gate.sh ---
---- 26224cd/ci-gate.sh
-+++ R197/ci-gate.sh
+--- 214d05a/ci-gate.sh
++++ R198/ci-gate.sh
+@@ -99,5 +99,5 @@
+    len(re.findall(r'^CONFIG_PACKAGE_luci-app-\S+=y',_frag,flags=re.M))<=1)
+ # ⑧ 主题唯一来源
+-_su=step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）')
++_su=step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）')
+ ck('⑧ ZTJM 单包接入一步在（R329 接线补丁）',bool(_su))
+ ck('⑧ 主件与转发版都只认单包 ztjm-suite',all('ztjm-suite' in rd(x) for x in ('nwrt/scripts/ci/ztjm-install-suite.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh')))
 @@ -127,9 +127,9 @@
  _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
  ck('⑪ 定位产物一次收两类 + head -5',
--   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R196"')))
-+   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R197"')))
+-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R197"')))
++   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R198"')))
  ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
  ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
--   '${{ matrix.device }}-6.18-R196' in str(_up.get('with',{}).get('name','')) if _up else False
--   and 'TAG="${DEV}-6.18-R196"' in y and 'VS010-6.18-R183' not in y)
-+   '${{ matrix.device }}-6.18-R197' in str(_up.get('with',{}).get('name','')) if _up else False
-+   and 'TAG="${DEV}-6.18-R197"' in y and 'VS010-6.18-R183' not in y)
+-   '${{ matrix.device }}-6.18-R197' in str(_up.get('with',{}).get('name','')) if _up else False
+-   and 'TAG="${DEV}-6.18-R197"' in y and 'VS010-6.18-R183' not in y)
++   '${{ matrix.device }}-6.18-R198' in str(_up.get('with',{}).get('name','')) if _up else False
++   and 'TAG="${DEV}-6.18-R198"' in y and 'VS010-6.18-R183' not in y)
  ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
  _rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
+@@ -215,8 +215,8 @@
+ ck('⑯ 摆放定制层检查主件+转发版+shim 三件',
+    all(k in _ly for k in ('ztjm-install-suite.sh','ztjm-fetch-apk.sh','ztjm-apk-extract-shim.py')) and 'ztjm-preflight.sh' not in _ly)
+-ck('⑯ 主件与主题仓 R346 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca')
+-ck('⑯ 转发版与主题仓 6.18 现行版逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214')
++ck('⑯ 主件与主题仓 R347 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b')
++ck('⑯ 转发版与主题仓 6.18 现行版逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+ ck('⑯ 主件带 34 项映射 + R336 ADBd + R332~R339 硬断言 + S96 开机链',
+-   all(k in _i for k in ('34 项装机映射','S96ztjm-role','ln -sfn','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT','shutdown_audit()','WDS_Z-','lan_fallback_check()','R335','R336','R338','R339','ADBd','apk extract','ZTJM_APK_BIN')))
++   all(k in _i for k in ('34 项装机映射','S96ztjm-role','ln -sfn','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT','shutdown_audit()','WDS_Z-','lan_fallback_check()','R335','R336','R338','R339','R347','ADBd','apk extract','ZTJM_APK_BIN')))
+ ck('⑯ 关 IPv6/LED 只读回读仍在且含主题包落地判据',
+    bool(step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')) and 'files/etc/ztjm-release' in y and 'nwrt-led-wifi' in y)
 @@ -252,10 +252,10 @@
  ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
     bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
--   and 'DHCP 服务端' in _sum and '6.18-R196-factory.bin' in _sum and '选择模式后' in _sum)
-+   and 'DHCP 服务端' in _sum and '6.18-R197-factory.bin' in _sum and '选择模式后' in _sum)
+-   and 'DHCP 服务端' in _sum and '6.18-R197-factory.bin' in _sum and '选择模式后' in _sum)
++   and 'DHCP 服务端' in _sum and '6.18-R198-factory.bin' in _sum and '选择模式后' in _sum)
  ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
--   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R196','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
-+   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R197','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+-   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R197','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
++   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R198','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
  ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
--   all(k in y for k in ('rax3000q-6.18-R196-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
--   and 'rax3000q-6.18-R196' in _rd and 'rax3000q-6.18-R196' in _cur)
-+   all(k in y for k in ('rax3000q-6.18-R197-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
-+   and 'rax3000q-6.18-R197' in _rd and 'rax3000q-6.18-R197' in _cur)
+-   all(k in y for k in ('rax3000q-6.18-R197-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
+-   and 'rax3000q-6.18-R197' in _rd and 'rax3000q-6.18-R197' in _cur)
++   all(k in y for k in ('rax3000q-6.18-R198-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
++   and 'rax3000q-6.18-R198' in _rd and 'rax3000q-6.18-R198' in _cur)
  ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
     'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
-@@ -339,15 +339,17 @@
+@@ -266,5 +266,5 @@
+ _p=rd('nwrt/scripts/ci/inject-pinned-upstream.sh'); _b=rd('nwrt/scripts/ci/inject-bdf.sh')
+ _py=rd('nwrt/scripts/ci/ztjm-prefetch-api.py')
+-_su19=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
++_su19=str((step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）') or {}).get('run',''))
+ ck('⑲ R104 六份 BDF 用 create 级（上游删占位文件也写回本仓存档）',
+    'critical|optional|create' in _p and 'if [ "$lvl" = create ]; then' in _p
+@@ -282,6 +282,6 @@
+    'application/octet-stream','hashlib.sha256','.sha256','release-stamp.txt','int(a'))
+    and all(k not in _py for k in ('uci','apk add','opkg install','mediaurlbase')))
+-ck('⑲ 主件仍与主题仓 R346 逐字节一致 + 两份 workflow/门禁一致 + 无旧跳过残留',
+-   hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca'
++ck('⑲ 主件仍与主题仓 R347 逐字节一致 + 两份 workflow/门禁一致 + 无旧跳过残留',
++   hashlib.sha256(_i.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b'
+    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+@@ -324,23 +324,23 @@
+ # ㉑ R195 防「5.4 接线套件误传 + 补丁包文档碎片」复发（#39 上传实锤）；R196 主件锚点同步
+ _i21=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k21=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
+-ck('㉑ 主件与主题仓 6.18 现行版 R346 逐字节一致（不是 5.4 主件）',
+-   hashlib.sha256(_i21.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca')
++ck('㉑ 主件与主题仓 6.18 现行版 R347 逐字节一致（不是 5.4 主件）',
++   hashlib.sha256(_i21.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b')
+ ck('㉑ 转发版与主题仓 6.18 现行版逐字节一致',
+-   hashlib.sha256(_k21.encode()).hexdigest()=='6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214')
+-ck('㉑ 主件是 6.18/apk 口径：34 项 + R336/R346 包体校验 + R338/R339 断言齐',
+-   all(k in _i21 for k in ('FMT=apk','ZTJM_KERNEL=6.18','34 项装机映射','R336','R338','R339',
+-   'ZTJM_PKG_MANAGER=apk','包体校验','34_ztjm-entry-guard','function beat()','R346','ADBd','apk extract','ZTJM_APK_BIN'))
++   hashlib.sha256(_k21.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
++ck('㉑ 主件是 6.18/apk 口径：34 项 + R336/R347 包体校验 + R338/R339 断言齐',
++   all(k in _i21 for k in ('FMT=apk','ZTJM_KERNEL=6.18','34 项装机映射','R336','R338','R339','R347',
++   'ZTJM_PKG_MANAGER=apk','包体校验','34_ztjm-entry-guard','function beat()','R347','ADBd','apk extract','ZTJM_APK_BIN'))
+    and 'FMT=ipk' not in _i21 and '[ztjm-suite-5.4]' not in _i21 and 'ZTJM_KERNEL=5.4' not in _i21)
+ ck('㉑ 仓内无 5.4 接线脚本 / 无补丁包文档碎片（6 个误传文件名全清）',
+    not ex('nwrt/scripts/ci/sync-ztjm-theme.sh')
+    and not any(ex(x) for x in ('删除清单-R194.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+-ck('㉑ 两份 workflow / 两份门禁一致 + build.yml 不调 5.4/旧链 + R196 命名齐',
++ck('㉑ 两份 workflow / 两份门禁一致 + build.yml 不调 5.4/旧链 + R198 命名齐',
+    rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
     and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
     and all(k not in y for k in ('install-ztjm-pkgs.sh','sync-ztjm-theme.sh','ztjm-preflight.sh'))
--   and '6.18-R196' in y and '6.18-R196' in _rd and '6.18-R196' in _cur)
-+   and '6.18-R197' in y and '6.18-R197' in _rd and '6.18-R197' in _cur)
+-   and '6.18-R197' in y and '6.18-R197' in _rd and '6.18-R197' in _cur)
++   and '6.18-R198' in y and '6.18-R198' in _rd and '6.18-R198' in _cur)
  
  # ㉒ R196 / #39：apk-tools v3 ADB 容器（ADBd）编译期解包防回归
- _sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
--ck('㉒ shim 存在且按 apk-tools 官方 ADB 布局解析（ADB val/块/schema_package/DATA idx）',
-+ck('㉒ shim 按 apk-tools 官方 ADB 布局解析 + R197 adb_decompress 压缩层',
+-_sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
++_sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）') or {}).get('run',''))
+ ck('㉒ shim 按 apk-tools 官方 ADB 布局解析 + R197 adb_decompress 压缩层',
     ex('nwrt/scripts/ci/ztjm-apk-extract-shim.py')
-    and all(k in _sh for k in ("d[:3] != b'ADB'",'struct adb_hdr','adb_r_deref','schema_package',
--   'ADBI_PKG_PATHS','ADBI_DI_FILES','ADBI_FI_NAME','ADB_BLOCK_DATA','--destination','extract'))
-+   'ADBI_PKG_PATHS','ADBI_DI_FILES','ADBI_FI_NAME','ADB_BLOCK_DATA','--destination','extract','adb_decompress','ADBd','ADBc','zlib',
-+   '0x2e424441','raw deflate','adb_file_header','ADB_FORMAT_MAGIC'))
-    and 'ADBd' in _sh)
--ck('㉒ build.yml export ZTJM_APK_BIN 指向 shim 且主件走 ADBd 分支',
--   'export ZTJM_APK_BIN=' in _su22 and 'ztjm-apk-extract-shim.py' in _su22
-+ck('㉒ build.yml chmod +x shim + export/显式前缀双传 ZTJM_APK_BIN',
-+   'chmod +x "$SHIM"' in _su22 and 'export ZTJM_APK_BIN="$SHIM"' in _su22
-+   and 'ZTJM_APK_BIN="$SHIM" \\' in _su22 and 'ztjm-apk-extract-shim.py' in _su22
-    and 'R346' in _su22 and 'ADBd' in _su22 and 'apk extract' in _su22)
- ck('㉒ 主件 R346 认 ADBd 并调 apk extract（R339 旧 gzip-tar 单口径已废）',
-@@ -359,5 +361,23 @@
-    and hashlib.sha256(_k.encode()).hexdigest()=='6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214')
- ck('㉒ 命名 R196 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
--   '6.18-R196' in y and '## R196' in _main and 'R196' in _cur
-+   '6.18-R197' in y and '## R196' in _main and 'R196' in _cur
-+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
-+
-+# ㉓ R197 / #40：ADBd deflate 真实包 + shim 可执行位 + 显式传变量 防回归
-+_sh23=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su23=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
-+ck('㉓ shim 按 apk-tools adb_comp.c 还原 ADBd(raw deflate)/ADBc/ADB. 压缩层',
-+   all(k in _sh23 for k in ('def adb_decompress','ADB_COMP_DEFLATE','-15','decompressobj',
-+   'ADB.','ADBc','zstandard','apk_istream_deflate'))
-+   and 'u32(stream, 0) == 0x2e424441' in _sh23 and 'adb_file_header' in _sh23)
-+ck('㉓ build.yml 不依赖 git mode：chmod +x shim + 显式前缀传 ZTJM_APK_BIN',
-+   'chmod +x "$SHIM"' in _su23 and 'ZTJM_APK_BIN="$SHIM" \\' in _su23
-+   and 'git mode 100644' in _su23 and 'os.access' in _su23)
-+ck('㉓ 主件仍是主题仓 6.18 R346 逐字节一致（ADBd 分支不动）',
-+   hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca'
-+   and "d[:4]==b'ADBd'" in _i and 'apk extract' in _i)
-+ck('㉓ 5 个补丁包元数据碎片已清（#40 上传误传，门禁 ⑬ 不红）',
-+   not any(ex(x) for x in ('删除清单-R196.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
-+ck('㉓ 命名 R197 + 主日志 R197 章节 + 现行清单 R197 定调行 + 两份门禁一致',
-+   '6.18-R197' in y and '## R197' in _main and 'R197' in _cur
+@@ -352,18 +352,18 @@
+    'chmod +x "$SHIM"' in _su22 and 'export ZTJM_APK_BIN="$SHIM"' in _su22
+    and 'ZTJM_APK_BIN="$SHIM" \\' in _su22 and 'ztjm-apk-extract-shim.py' in _su22
+-   and 'R346' in _su22 and 'ADBd' in _su22 and 'apk extract' in _su22)
+-ck('㉒ 主件 R346 认 ADBd 并调 apk extract（R339 旧 gzip-tar 单口径已废）',
++   and 'R347' in _su22 and 'ADBd' in _su22 and 'apk extract' in _su22)
++ck('㉒ 主件 R347 认 ADBd 并调 apk extract（R339 旧 gzip-tar 单口径已废）',
+    "d[:4]==b'ADBd'" in _i and 'apk extract' in _i and "FMT='apk'" not in _i
+    and '期望 apk(gzip-tar 段)' not in _i)
+-ck('㉒ 摆放定制层检查 shim + 三件与主题仓 6.18 R346 版一致',
++ck('㉒ 摆放定制层检查 shim + 三件与主题仓 6.18 R347 版一致',
+    'ztjm-apk-extract-shim.py' in _ly
+-   and hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca'
+-   and hashlib.sha256(_k.encode()).hexdigest()=='6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214')
+-ck('㉒ 命名 R196 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
+-   '6.18-R197' in y and '## R196' in _main and 'R196' in _cur
++   and hashlib.sha256(_i.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b'
++   and hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
++ck('㉒ 命名 R198 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
++   '6.18-R198' in y and '## R196' in _main and 'R196' in _cur
     and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
  
+ # ㉓ R197 / #40：ADBd deflate 真实包 + shim 可执行位 + 显式传变量 防回归
+-_sh23=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su23=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
++_sh23=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su23=str((step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）') or {}).get('run',''))
+ ck('㉓ shim 按 apk-tools adb_comp.c 还原 ADBd(raw deflate)/ADBc/ADB. 压缩层',
+    all(k in _sh23 for k in ('def adb_decompress','ADB_COMP_DEFLATE','-15','decompressobj',
+@@ -373,12 +373,31 @@
+    'chmod +x "$SHIM"' in _su23 and 'ZTJM_APK_BIN="$SHIM" \\' in _su23
+    and 'git mode 100644' in _su23 and 'os.access' in _su23)
+-ck('㉓ 主件仍是主题仓 6.18 R346 逐字节一致（ADBd 分支不动）',
+-   hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca'
++ck('㉓ 主件仍是主题仓 6.18 R347 逐字节一致（ADBd 分支不动）',
++   hashlib.sha256(_i.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b'
+    and "d[:4]==b'ADBd'" in _i and 'apk extract' in _i)
+-ck('㉓ 5 个补丁包元数据碎片已清（#40 上传误传，门禁 ⑬ 不红）',
+-   not any(ex(x) for x in ('删除清单-R196.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+-ck('㉓ 命名 R197 + 主日志 R197 章节 + 现行清单 R197 定调行 + 两份门禁一致',
+-   '6.18-R197' in y and '## R197' in _main and 'R197' in _cur
++ck('㉓ 6 个补丁包元数据碎片已清（#41 上传误传，门禁 ⑬ 不红）',
++   not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
++ck('㉓ 命名 R198 + 主日志 R198 章节 + 现行清单 R198 定调行 + 两份门禁一致',
++   '6.18-R198' in y and '## R198' in _main and 'R198' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
++
++# ㉔ R198 / #41：主题仓 R347 口径对齐 + 固件仓接入链不变 防回归
++_i24=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k24=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
++_su24=str((step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）') or {}).get('run',''))
++ck('㉔ 主件 R347：34 项映射为 .htm 独立界面三页 / 零 .ut / 不要 www/ztjm 静态页',
++   all(k in _i24 for k in ('R347 对齐合包真值','www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm',
++   'www/luci-static/ztjm/admin.htm','6.18 混入 .ut','data-icon=','data-cfg-dirty'))
++   and "www/ztjm/ap.htm" not in _i24 and 'apk-adb-v3(ADBd)' in _i24)
++ck('㉔ 转发版 R347 成功文案为 .htm 独立界面三页',
++   '.htm 独立界面三页' in _k24 and 'R347 对齐合包真值' in _k24)
++ck('㉔ 接入链一字未动：chmod + 显式双传 ZTJM_APK_BIN + STRICT=1 + shim v2 在位',
++   'chmod +x "$SHIM"' in _su24 and 'ZTJM_APK_BIN="$SHIM" \\' in _su24
++   and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
++ck('㉔ 两件接线补丁 = 主题仓 v1.0.38 6.18 现行版（sha 锚点）',
++   hashlib.sha256(_i24.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b'
++   and hashlib.sha256(_k24.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
++ck('㉔ 主日志 ## R198 + 现行清单 R198 口径 + 舱内 0 碎片',
++   '## R198' in _main and 'R198' in _cur and 'R347' in _cur and '115/115' in _cur
++   and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ 
+ print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 
 --- nwrt/.github/workflows/build.yml ---
---- 26224cd/nwrt/.github/workflows/build.yml
-+++ R197/nwrt/.github/workflows/build.yml
-@@ -7,5 +7,9 @@
+--- 214d05a/nwrt/.github/workflows/build.yml
++++ R198/nwrt/.github/workflows/build.yml
+@@ -7,11 +7,11 @@
  #   → 以后配置只改主题仓一个仓，不再三仓来回修。
  # ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
--#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R196-<大小标识>.zip）。
-+#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R197-<大小标识>.zip）。
-+#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R346 主件
-+#     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
-+#     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
-+#     shim v2 按官方 adb_decompress 口径先解压再读 8 字节 header + 块序列。
+-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R197-<大小标识>.zip）。
+-#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R346 主件
++#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R198-<大小标识>.zip）。
++#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
+ #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
+ #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
+ #     shim v2 按官方 adb_decompress 口径先解压再读 8 字节 header + 块序列。
  #   R196 / #39：主题仓 v1.0.37 的 25.12 apk 是 apk-tools v3 ADB 容器（ADBd），
- #     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R346 版（认 ADBd + apk extract），
-@@ -220,5 +224,5 @@
+-#     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R346 版（认 ADBd + apk extract），
++#     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R347 版（认 ADBd + apk extract），
+ #     并新增纯 Python 解包 shim 作为 ZTJM_APK_BIN（runner 无 apk-tools 3）。
+ #   R195：两件接线补丁同步主题仓 6.18 R339 版；删净 5.4 接线套件误传与补丁包文档碎片（#39）。
+@@ -218,5 +218,5 @@
+           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
+ 
+-      - name: ZTJM 单包接入（现行 R346 · 主题仓接线补丁）
++      - name: ZTJM 单包接入（现行 R347 · 主题仓接线补丁）
+         if: steps.gate.outputs.go == 'true'
+         env:
+@@ -224,10 +224,10 @@
            ZTJM_STRICT: '1'
          run: |
--          # ── R193 / #38 拉包通道 + R196 / #39 ADB v3 容器解包 ──
-+          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 ADB v3 容器解包 ──
+-          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 ADB v3 容器解包 ──
++          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 + R198 / #41(主题仓 R347 口径) ──
            # ztjm-prefetch-api.py 用 GITHUB_TOKEN 走 API /releases/latest 拿 asset id，
            # 带 Accept: application/octet-stream 拉 apk 并比 .sha256；成功后主件走离线桩
-@@ -245,6 +249,12 @@
-           # 6.18 矩阵只有 device、无 mode 维度，MODE 恒回退 wds，仅作版本戳；
+           # ZTJM_LOCAL_PKG（跳过 CDN），失败则 unset 完全回退主题仓三路链（不比原来差）。
+           # 🔴 R196：主题仓 v1.0.37 起 25.12 SDK 出的 .apk 是 apk-tools v3 ADB 容器（ADBd），
+-          #   R339 主件只认 gzip-tar v2 → #39 实锤拒编；主件已同步主题仓 6.18 R346 版
++          #   R339 主件只认 gzip-tar v2 → #39 实锤拒编；主件已同步主题仓 6.18 R347 版
+           #   （认 ADBd + 调 apk-tools 3 的 apk extract）。GitHub Ubuntu runner 无该工具，
+           #   故 export ZTJM_APK_BIN 指向本仓纯 Python shim，按 apk-tools 官方 ADB
+@@ -243,5 +243,9 @@
+             unset ZTJM_LOCAL_PKG
+           fi
+-          # 主题仓 R346 现行口径：build.yml 只此一行接入，全部主题/界面/配置/脚本
++          # R198 / #41 复盘：主题仓 R347 把 6.18 主件断言从 .ut 口径对齐合包真值
++          #   （.htm 独立界面三页 / 零 .ut / 不要 www/ztjm 静态页），包内容与解包链均未动。
++          #   固件仓两件接线补丁已由用户覆盖为 R347 版（主件 8da5e495… / 转发版 ce4ae536…）；
++          #   shim v2、chmod +x、显式双传 ZTJM_APK_BIN、ZTJM_STRICT=1 全部保持。
++          # 主题仓 R347 现行口径：build.yml 只此一行接入，全部主题/界面/配置/脚本
+           #   由 ztjm-suite 单包（v1.0.37 起为 ADBd v3 容器）经
+           #   ztjm-install-suite.sh（R336 包体格式校验 + shim 解包进 files/
+@@ -250,5 +254,5 @@
            #   模式差异由运行期 applyMode 决定，编译期不删任何模式页。
--          export ZTJM_APK_BIN="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
-+          # 🔴 R197 / #40 实锤：shim 经 zip/网页上传落进 git 是 git mode 100644（无 x 位），
-+          #   主件 R346 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
-+          #   显式 chmod +x（幂等）+ 调用转发版时再显式前缀传一次，双保险不依赖 git mode。
-+          SHIM="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
-+          chmod +x "$SHIM"
-+          export ZTJM_APK_BIN="$SHIM"
-           MODE="${{ matrix.mode || 'wds' }}" \
-+          ZTJM_APK_BIN="$SHIM" \
-             sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh"
- 
-@@ -338,5 +348,5 @@
+           # 🔴 R197 / #40 实锤：shim 经 zip/网页上传落进 git 是 git mode 100644（无 x 位），
+-          #   主件 R346 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
++          #   主件 R347 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
+           #   显式 chmod +x（幂等）+ 调用转发版时再显式前缀传一次，双保险不依赖 git mode。
+           SHIM="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
+@@ -348,5 +352,5 @@
            DEV="${{ matrix.device }}"
            ROOT="$(cd .. && pwd)"
--          TAG="${DEV}-6.18-R196"
-+          TAG="${DEV}-6.18-R197"
+-          TAG="${DEV}-6.18-R197"
++          TAG="${DEV}-6.18-R198"
            mkdir -p "$ROOT/out"
            # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
-@@ -378,5 +388,5 @@
+@@ -388,5 +392,5 @@
          uses: actions/upload-artifact@v4
          with:
--          name: ${{ matrix.device }}-6.18-R196
-+          name: ${{ matrix.device }}-6.18-R197
+-          name: ${{ matrix.device }}-6.18-R197
++          name: ${{ matrix.device }}-6.18-R198
            path: ${{ github.workspace }}/out
            if-no-files-found: error
-@@ -413,5 +423,5 @@
+@@ -423,5 +427,5 @@
              echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
              echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
--            echo "| 每套产物 | \`<机型>-6.18-R196-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R196-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
-+            echo "| 每套产物 | \`<机型>-6.18-R197-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R197-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+-            echo "| 每套产物 | \`<机型>-6.18-R197-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R197-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
++            echo "| 每套产物 | \`<机型>-6.18-R198-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R198-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
              echo ""
              echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
 
 --- nwrt/docs/修复日志-全量合并-R1-R179.md ---
---- 26224cd/nwrt/docs/修复日志-全量合并-R1-R179.md
-+++ R197/nwrt/docs/修复日志-全量合并-R1-R179.md
-@@ -5411,5 +5411,5 @@
- ### 四、命名与页面
- 
--产物 TAG / artifact / 汇总 / README / 清单示例统一 `6.18-R196`（含 `<机型>-6.18-R196-<大小标识>.zip`
-+产物 TAG / artifact / 汇总 / README / 清单示例统一 `6.18-R197`（含 `<机型>-6.18-R197-<大小标识>.zip`
- 交付包规则，见 `包大小标识-核验-R193.md`）；现行清单（R192 收敛版）在第一节补 R193 加固行、
- 第五节护栏数 90/90、第七节消歧表补 3 行（旧 OPTIONAL 跳过 / 旧 CDN 链 / 27 项映射作废值）。
-@@ -5545,5 +5545,5 @@
- 3. 门禁锚点同步：⑯ 主件/转发版 sha → R339 两版、28→34 项 + R336~R339、误传清单加
-    `删除清单-R194.txt`；⑰/⑲ 同步；新增 **㉑ 5 项防误传**（防 5.4 主件/转发版/脚本/文档碎片再混进 6.18 仓）。
--4. 命名统一 `6.18-R196`（TAG / artifact / 汇总 / README / 清单 / 门禁）；现行清单补 R195 定调行、
-+4. 命名统一 `6.18-R197`（TAG / artifact / 汇总 / README / 清单 / 门禁）；现行清单补 R195 定调行、
-    消歧表加「5.4 接线套件误传」行；主日志按逐轮追加加本章；重算 CHECKSUMS 与全仓清单。
- 
-@@ -5615,5 +5615,5 @@
-    兼容 `ADBd` / `ADB.` 头、自动探测块起点、支持普通文件/符号链接/目录；不联网、不装包、不写 uci。
- 3. build.yml（两份）：ZTJM step 名 → `现行 R346`；接入前 `export ZTJM_APK_BIN=…/ztjm-apk-extract-shim.py`；
--   注释/汇总口径 28→34 项；摆放定制层检查主件+转发版+shim 三件；命名 `6.18-R196`。
-+   注释/汇总口径 28→34 项；摆放定制层检查主件+转发版+shim 三件；命名 `6.18-R197`。
- 4. 门禁（两份）：⑯⑱⑲㉑ 主件 sha 锚点 `cf5807dc…` → `6debb210…`、名称 R339→R346、
-    断言补 `ADBd`/`apk extract`/`ZTJM_APK_BIN`；新增 **㉒ 5 项防回归**（shim 官方布局关键词、
-@@ -5653,2 +5653,95 @@
- 未实机刷机。满速满格、开机绿灯、刷机后主题可用性、界面丝滑、7×24 长稳仍需实机确认。
+--- 214d05a/nwrt/docs/修复日志-全量合并-R1-R179.md
++++ R198/nwrt/docs/修复日志-全量合并-R1-R179.md
+@@ -5746,2 +5746,66 @@
+ 7×24 长稳仍需实机确认。
  
 +---
 +
-+## R197 / #40 编译失败：shim 无 x 位 + 真实 ADBd 包是 deflate 压缩流（两因一并修）
++## R198 / #41：主题仓 R347 口径对齐复核，固件仓接入链零改动
 +
-+> 用户贴 #40 部分日志与 `runs/50639319110`（线上 HEAD `26224cd`，页面 6 errors / 12 warnings，
-+> 3 个 build job 全挂「ZTJM 单包接入」step 10）：
-+> `[ztjm-suite-apk] 包体校验 OK: apk v3 ADB 容器(ADBd)` →
-+> `apk v3 ADB 容器需 apk-tools 3 的 apk extract：设 ZTJM_APK_BIN 或 ZTJM_SDK_DIR` →
-+> `Error: [ztjm-suite-6.18] 解包失败/格式不支持: ztjm-suite-1.0.37-r1.apk（前 16 字节
-+> hex=41444264ecbd097854d779302cdb3836；file=data；期望 ipk=!<arch> ar / apk=ADBd(v3) 或 gzip-tar(v2)）`。
-+> R196 上传核验：线上 `26224cd` 与 R196 目标树**核心逐字节一致**（只多 5 个补丁包元数据
-+> 碎片：`删除清单-R196.txt`/`变更.diff`/`补丁文件清单.txt`/`覆盖.sh`/`逐行核验说明.md`），
-+> 所以不是传错包，是 R196 方案在 runner 上有两处真实缺口。
++> 用户："我让主题仓修复了一下，并帮你弄了一个补丁，已传到你仓库了，你核验一下，看能否正常编译？看需要哪些修复优化一下？"
++> 线上固件仓 HEAD `214d05a`（383 文件）、主题仓 HEAD/tag `50e5eaa` = **v1.0.38**；Actions 最新仍是 #41 `runs/50694249479`，**尚无新 run**。
 +
-+### 一、根因 A（本次报错点）：shim 落进 git 是 100644，主件用 X_OK 选 exe
++### 一、上传核验：两件补丁与主题仓 v1.0.38 逐字节一致
 +
-+`codeload` 线上 tarball 的 tar header 实锤：`nwrt/scripts/ci/ztjm-apk-extract-shim.py` 为 `-rw-rw-r--`
-+（git mode 100644，zip/网页上传丢可执行位）。主题仓 R346 主件的候选逻辑：
-+`exe=next((c for c in cand if c and os.path.isfile(c) and os.access(c,os.X_OK)),None)`，
-+`ZTJM_APK_BIN` 虽已由 build.yml `export`，但目标无 x 位 → `exe=None` → 抛
-+「需 apk-tools 3 的 apk extract」。**预下载脚本、主件、转发版、包体校验全正常**，
-+只差一个可执行位。GitHub `actions/checkout` 按 git mode 落盘，不能指望上传端保留。
++| 文件 | 线上 sha256 | 主题仓 `firmware-integration/6.18/` |
++|---|---|---|
++| `ztjm-install-suite.sh` | `8da5e495…` | 一致（R347 新版） |
++| `ztjm-fetch-apk.sh` | `ce4ae536…` | 一致（R347 新版） |
 +
-+### 二、根因 B（更深，只修 A 下轮还会挂）：真实包是 `ADBd` + raw deflate 压缩的完整 ADB 文件
++相对 #41 版（`5db708b`）**只这 2 个文件变化**，未动 build.yml / shim / 门禁 / 清单 / 日志。
 +
-+日志头 16 字节 `41444264 ecbd0978 54d77930 2cdb3836`：`ADBd` 之后的 `ecbd0978…` 不是
-+「未压缩 adb_block」，而是 **raw deflate 流**。核 apk-tools master `src/adb_comp.c`：
-+- `adb_compress()` 对 `ADB_COMP_DEFLATE` 写 `"ADBd",4` 后接 `apk_ostream_deflate`（`apk_io.h`
-+  的 `apk_ostream_deflate` → `apk_ostream_zlib(os, 1, level)`，raw=1 → `deflateInit2` windowBits **-15**）；
-+- `adb_decompress()` 见 `'d'` → `apk_istream_get(is,4)` 后 `apk_istream_deflate(is)`（raw inflate）；
-+- 解压后是**完整 ADB 文件**：`adb_file_header`(magic `ADB.`=0x2e424441 + schema=`pckg`)
-+  + `adb_block` 序列（`type_size` 高 2 位 type / 低 30 位 rawsize=4+length、8 字节对齐），
-+  `__adb_m_stream` 先读 8 字节 header 再遍历块；`ADB_BLOCK_ADB(0)` payload 是 adb 对象数据库
-+  （`adb_hdr.root` 在偏移 4），`ADB_BLOCK_DATA(2)` payload 是 `adb_data_package`
-+  `(path_idx,file_idx)` + 文件内容。
++### 二、主题仓 R347 的修法（与我上一轮建议方向不同，且更合理）
 +
-+R196 的 shim 是按主题仓 `verify-release-magic.sh` 的**早期 ADBd 未压缩桩**布局写的
-+（`ADBd` + 块头直接跟 4 字节头），没有压缩层、没有官方 8 字节 header；
-+`ADBd` 分支即使拿到 exe，也会报「ADB 容器里没有可解析的 package 对象数据库」。
-+主题仓 R344/R346 的桩与真实 25.12 SDK 产物在这一点上是两种形态，本轮实证补齐。
++上一轮我建议"把 `.ut` 三页 + `www/ztjm` 静态页补进发版包"；主题仓 R347 从**包体真值**出发给了确定答案：R311 起界面已改成独立界面、R318 起只有 `ztjm-suite` 合包，合包 Makefile install 段对 5.4/6.18 铺的是**同一套 `www/luci-static/ztjm/*.htm`**（12 份副本，自带 `data-icon=` / `data-cfg-dirty`），`.ut` 三页只存在 `resources-6.18` 快照、根本不进包，也没有 `www/ztjm/` 目录。所以**错的是 6.18 主件停留在 R190 引擎隔离期的 `.ut` 断言口径**，不是包缺文件。R347 只改 6.18 主件断言：34 项映射 `.ut`→`.htm`、删 `www/ztjm/*.htm` 三项、`*.ut` 数量 `-ge 3`→`-eq 0`、删"根级混入业务 .htm"反向循环、内容锚点全部指向 `.htm`、版本戳更正 `apk-adb-v3(ADBd)`；同步清理主题仓 5 处口径漂移源。**合包 Makefile / 12 页 / CSS / JS / 引擎 / CGI / uci-defaults / release.yml / 5.4 主件一行未改**。
 +
-+### 三、修法（只动固件仓，主题仓两件接线补丁一字不改）
++结论：**固件仓不需要补任何主题资源，也不需要改解包链**；只需覆盖两件接线补丁 + 把仓内过期的 R346 锚点/命名同步。
 +
-+1. **build.yml（两份）**：ZTJM step 内
-+   `SHIM="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"` →
-+   `chmod +x "$SHIM"`（幂等，不依赖 git mode）→ `export ZTJM_APK_BIN="$SHIM"` →
-+   调用转发版时**再显式前缀** `ZTJM_APK_BIN="$SHIM" sh …/ztjm-fetch-apk.sh`（双保险，
-+   防以后转发版用 env -i 之类清环境）。命名/头部注释/汇总同步 `6.18-R197`。
-+2. **`ztjm-apk-extract-shim.py` v2**：新增 `adb_decompress()`，按 `adb_comp.c` 口径处理
-+   `ADB.`(无压缩) / `ADBd`(raw deflate, `zlib.decompressobj(-15)`) / `ADBc`(zstd+spec, 尽力而为)，
-+   解压后按 `adb_file_header` 从偏移 8 读块；兼容早期未压缩桩（deflate 失败回退）。
-+   原 ADB val/对象/块/DATA idx 解析与 `apk extract` 等价落地逻辑不变。
-+3. **门禁（两份）**：㉒ 断言关键词补 `adb_decompress`/`ADBc`/`zlib`/`0x2e424441`/
-+   `raw deflate`/`adb_file_header`；新增 **㉓ 5 项防回归**（压缩层、chmod+显式传、
-+   主件仍 R346 逐字节一致、5 个误传碎片已清、R197 命名/主日志/清单口径）。
-+4. 主日志追加本章、现行清单补 R197 定调行与消歧行、README 现行口径补一句、
-+   CHECKSUMS 与全仓清单重算；**删除线上多出的 5 个补丁包元数据碎片**（删除清单交给覆盖.sh）。
++### 三、能否正常编译：接入链实证 rc=0（#41 的 12 项红全消失）
 +
-+**一字未动**：主题仓两件接线补丁（主件 `6debb210…` R346 / 转发版 `6e82a22c…`）、
-+3 套矩阵/6 份固件/只留5、只关 IPv6 底座、DTS/BDF/dtsi 全用本仓存档、LED 3 件、
-+86MB 离线包、3 个 U-Boot、备份、14 个固定文件、首页介绍。
++用主题仓 v1.0.38 `scripts/verify-firmware-integration.sh` 的 **43 项 MAP 真实源字节** + 7 个容器成员构造 **50 文件**装配树，按 apk-tools 官方 `ADBd` raw-deflate 格式压成 130504 B 桩，跑**线上固件仓**转发版 → R347 主件 → R197 shim v2：
 +
-+### 四、实证（官方格式真实包桩，端到端闭环）
++```
++[ztjm-suite-apk] 包体校验 OK: apk v3 ADB 容器(ADBd)
++[ztjm-suite-6.18] apk v3 ADB 容器 extract 落地 50 文件 → .../openwrt/files（.../ztjm-apk-extract-shim.py）
++[ztjm-suite-6.18] ✅ 单包装机完成: 34 项映射齐（R347 已对齐 .htm 独立界面真值） + R332~R339 全断言
++[ztjm-fetch-6.18] ✅ 单包落地；.htm 独立界面三页 / css+js 双份 / 全部配置齐（R347 对齐合包真值）
++rc=0；落地 52 文件（含 S96 软链 + 版本戳）；版本戳 ZTJM_EXPECTED_MAGIC=apk-adb-v3(ADBd)
++```
++落地 50 文件与 #41 日志 `extract 落地 50 文件` 逐项吻合；12 项红（缺 .ut×3 / 缺 www/ztjm×3 / .ut 三页 / 混入 .htm×3 / 侧栏图标 / R328 红徽）全部消失。`摆放定制层` 只查三件存在、不写死 sha；ZTJM step 的 `chmod +x` + `export` + 显式前缀双传 `ZTJM_APK_BIN`、`ZTJM_STRICT=1` 一字未动，R347 主件仍走 `apk extract` + `ZTJM_APK_BIN`，shim v2 的 `adb_decompress` 仍按 `adb_comp.c` 还原 `ADBd` raw-deflate。
 +
-+| 检查 | 结果 |
++**如实**：主件末尾 R339 起 `MISS` 累加后没再 `die`，日志仍有 2 条非阻断 `❌`（`R339 缺 34 根入口唯一写者文件` / `R339 JS 常驻定时器未收敛`），rc 仍 0、不影响编译；按"主题仓全责"固件仓不擅改主件。真包资产在本沙盒 CDN 403，桩按主题仓 MAP + apk-tools 源码构造。
++
++### 四、本轮修复优化（只动固件仓文档/护栏/命名，编译逻辑零改动）
++
++上传后门禁 **98/110**，12 项红**全部不进编译链**（`build.yml` 不调 `ci-gate`），但会造成下次核验误判，本轮一次清掉：
++
++| 项 | 修法 |
 +|---|---|
-+| 构造 v1.0.37 同构**真实格式**包 | 按 apk-tools 官方布局：`ADB.`+schema + ADB_BLOCK_ADB(含 46 文件对象数据库) + 46 个 DATA 块 = 516056 B，再 `zlib.compressobj(9,DEFLATED,-15)` raw deflate 压缩，前缀 `ADBd` → **142509 B**，头 16 字节 `41444264ecbd59705457b62828d76854`（与线上真实包 `41444264ecbd0978…` 的 `ecbd` raw-deflate 起始一致）；46 文件字节取自主题仓 49 项 MAP（排除 3 个 5.4 业务 `.htm`） |
-+| shim v2 单独调用 | `extract --allow-untrusted --destination <dir> <桩>` rc=0，落地 46 文件 |
-+| 全链实跑 | `ZTJM_LOCAL_PKG=<官方格式桩> ZTJM_APK_BIN=<R197 shim> ZTJM_STRICT=1` 跑转发版 → **rc=0**：`包体校验 OK: apk v3 ADB 容器(ADBd)` → shim `extract 落地 46 文件` → 34 项映射 + R332~R339 断言 → S96 软链/版本戳齐 |
-+| 无 x 位场景 | 本沙盒 overlayfs 强制 0777、无法模拟 644；改以线上 codeload tar header 的 100644 为静态实锤，修法 `chmod +x` 不依赖上传端 mode |
-+| 全仓护栏 | `ci-gate 110/110`（两份）、`check-principles 6/6`、日志合并干净、0 碎片 |
-+| 语法 | YAML OK、两份 workflow/门禁一致、17 steps、16 run 块 + 全 sh/py 0 失败；写汇总 step 实跑三模式表/实际 IP/R197 命名全命中 |
-+| 端到端覆盖 | 线上 `26224cd` 基线 + R197 累积补丁（含 5 项删除）→ 与 R197 目标树 `diff -qr` 零差异 |
++| 门禁 ⑯⑲⑳㉑㉒㉓ 写死 `6debb210…`/`6e82a22c…`/`R346` 旧锚点 | 全部同步为 R347 新 sha 与 R347 文案；step 名 `现行 R346`→`R347`；㉓ 碎片 5→6 个 |
++| CHECKSUMS 2 条不符 + 6 个未登记碎片 | 重算 `CHECKSUMS.sha256`(376 条) + 全仓清单；删 6 个补丁包元数据碎片 |
++| 命名 `6.18-R197` | TAG / artifact / 汇总 / 头部注释 / README / 清单 统一 `6.18-R198` |
++| 两份 build.yml 注释 | 补 R198 / #41 复盘段，说明 R347 口径与接入链不变；`chmod`/双传/shim/STRICT 原样 |
++| 新增 **㉔ 5 项防回归** | R347 主件 `.htm` 口径、转发版文案、接入链一字未动、两件 sha 锚点、主日志/清单/0 碎片 |
 +
-+> 🔴 主题仓侧如实（不归固件仓修）：R339 起主件末尾 R332~R339 断言累加 `MISS` 后没再
-+> `die`，桩里两条 `❌` 仍 rc=0。按"全部由主题仓库解决"不动主件，不影响编译通过。
++**一字未动**：主题仓两件接线补丁、`ztjm-apk-extract-shim.py` v2、3 套矩阵/6 份固件、只留5、只关 IPv6 底座、DTS/BDF/dtsi 本仓存档、LED 3 件、86MB 离线包、3 个 U-Boot、备份、14 个固定文件、首页介绍正文。
 +
-+### 五、下次编译/修复参考（防抓瞎）
++### 五、实证
 +
-+1. 报「需 apk-tools 3 的 apk extract」→ 先查 `ZTJM_APK_BIN` 指向的文件在 runner 上是否
-+   `os.access(X_OK)`；固件仓已在 build.yml `chmod +x`，若又出现说明调用链被改。
-+2. 报「ADB 容器里没有可解析的 package 对象数据库」→ 核包体前 4 字节：`ADBd`(deflate)、
-+   `ADBc`(zstd+spec)、`ADB.`(无压缩)；shim 的 `adb_decompress` 按 `adb_comp.c` 口径还原。
-+3. 主件/转发版 sha 是否等于主题仓 `firmware-integration/6.18/` 现行版；主件变了覆盖一次，
-+   固件仓别自己改主件。
-+4. 预下载脚本只管拉包 + sha256/size，失败 `unset` 回退三路链，不是格式/权限问题排查方向。
++`ci-gate 115/115`（两份）、`check-principles 6/6`、日志合并干净、0 碎片；YAML OK、两份 workflow/门禁逐字节一致、17 steps / 16 run 块 + 全 sh/py 语法 0 失败；写汇总实跑三模式表/R198 命名命中；**v1.0.38 口径 50 文件桩全链 rc=0**；线上 `214d05a` 基线 + 本补丁（改 + 删）→ 与 R198 目标树 `diff -qr` 零差异。
 +
-+### 六、边界（如实）
-+静态核验 + apk-tools 官方格式离线桩 + 全仓护栏；真包资产在本沙盒 CDN 403、匿名 API 限流，
-+v1.0.37 真实二进制未直读，桩按 apk-tools 源码与主题仓 MAP 构造（头 16 字节与日志实证一致）；
-+未跑 Actions 真 `make`、未实机刷机。满速满格、开机绿灯、刷机后主题可用性、界面丝滑、
-+7×24 长稳仍需实机确认。
++### 六、下次编译/修复参考
++1. 若再见「缺 `.ut` / 缺 `www/ztjm/*.htm` / 混入业务 .htm」→ 说明接线主件被回退到 R346 或更早口径，覆盖主题仓 `firmware-integration/6.18/` 现行两件即可，**不要往固件仓补主题资源**。
++2. 若见「需 apk-tools 3 的 apk extract」→ 查 `ZTJM_APK_BIN` 目标 `os.access(X_OK)`；build.yml 已 `chmod +x`。
++3. 若见「ADB 容器里没有可解析的 package 对象数据库」→ 核包前 4 字节 `ADBd`/`ADBc`/`ADB.`，shim v2 按 `adb_comp.c` 口径还原。
++4. 主题仓发新版只要 `v*` tag，`ztjm-prefetch-api.py` 走 API `/releases/latest` 自动取，固件仓零改动。
++
++### 七、边界
++静态核验 + 主题仓 v1.0.38 真实源码构造的官方格式离线桩 + 全仓护栏；未跑 Actions 真 `make`、未实机刷机；`v1.0.38` 真实 Release 资产在本沙盒 CDN 不可直读，以主题仓/固件仓 CI 日志为准。满速满格、开机绿灯、刷机后主题可用性、界面丝滑、7×24 长稳仍需实机确认。
 +
 
 --- nwrt/scripts/ci-gate.sh ---
---- 26224cd/nwrt/scripts/ci-gate.sh
-+++ R197/nwrt/scripts/ci-gate.sh
+--- 214d05a/nwrt/scripts/ci-gate.sh
++++ R198/nwrt/scripts/ci-gate.sh
+@@ -99,5 +99,5 @@
+    len(re.findall(r'^CONFIG_PACKAGE_luci-app-\S+=y',_frag,flags=re.M))<=1)
+ # ⑧ 主题唯一来源
+-_su=step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）')
++_su=step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）')
+ ck('⑧ ZTJM 单包接入一步在（R329 接线补丁）',bool(_su))
+ ck('⑧ 主件与转发版都只认单包 ztjm-suite',all('ztjm-suite' in rd(x) for x in ('nwrt/scripts/ci/ztjm-install-suite.sh','nwrt/scripts/ci/ztjm-fetch-apk.sh')))
 @@ -127,9 +127,9 @@
  _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
  ck('⑪ 定位产物一次收两类 + head -5',
--   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R196"')))
-+   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R197"')))
+-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R197"')))
++   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R198"')))
  ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
  ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
--   '${{ matrix.device }}-6.18-R196' in str(_up.get('with',{}).get('name','')) if _up else False
--   and 'TAG="${DEV}-6.18-R196"' in y and 'VS010-6.18-R183' not in y)
-+   '${{ matrix.device }}-6.18-R197' in str(_up.get('with',{}).get('name','')) if _up else False
-+   and 'TAG="${DEV}-6.18-R197"' in y and 'VS010-6.18-R183' not in y)
+-   '${{ matrix.device }}-6.18-R197' in str(_up.get('with',{}).get('name','')) if _up else False
+-   and 'TAG="${DEV}-6.18-R197"' in y and 'VS010-6.18-R183' not in y)
++   '${{ matrix.device }}-6.18-R198' in str(_up.get('with',{}).get('name','')) if _up else False
++   and 'TAG="${DEV}-6.18-R198"' in y and 'VS010-6.18-R183' not in y)
  ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
  _rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
+@@ -215,8 +215,8 @@
+ ck('⑯ 摆放定制层检查主件+转发版+shim 三件',
+    all(k in _ly for k in ('ztjm-install-suite.sh','ztjm-fetch-apk.sh','ztjm-apk-extract-shim.py')) and 'ztjm-preflight.sh' not in _ly)
+-ck('⑯ 主件与主题仓 R346 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca')
+-ck('⑯ 转发版与主题仓 6.18 现行版逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214')
++ck('⑯ 主件与主题仓 R347 接线补丁逐字节一致',hashlib.sha256(_i.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b')
++ck('⑯ 转发版与主题仓 6.18 现行版逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+ ck('⑯ 主件带 34 项映射 + R336 ADBd + R332~R339 硬断言 + S96 开机链',
+-   all(k in _i for k in ('34 项装机映射','S96ztjm-role','ln -sfn','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT','shutdown_audit()','WDS_Z-','lan_fallback_check()','R335','R336','R338','R339','ADBd','apk extract','ZTJM_APK_BIN')))
++   all(k in _i for k in ('34 项装机映射','S96ztjm-role','ln -sfn','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT','shutdown_audit()','WDS_Z-','lan_fallback_check()','R335','R336','R338','R339','R347','ADBd','apk extract','ZTJM_APK_BIN')))
+ ck('⑯ 关 IPv6/LED 只读回读仍在且含主题包落地判据',
+    bool(step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')) and 'files/etc/ztjm-release' in y and 'nwrt-led-wifi' in y)
 @@ -252,10 +252,10 @@
  ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
     bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
--   and 'DHCP 服务端' in _sum and '6.18-R196-factory.bin' in _sum and '选择模式后' in _sum)
-+   and 'DHCP 服务端' in _sum and '6.18-R197-factory.bin' in _sum and '选择模式后' in _sum)
+-   and 'DHCP 服务端' in _sum and '6.18-R197-factory.bin' in _sum and '选择模式后' in _sum)
++   and 'DHCP 服务端' in _sum and '6.18-R198-factory.bin' in _sum and '选择模式后' in _sum)
  ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
--   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R196','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
-+   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R197','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+-   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R197','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
++   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R198','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
  ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
--   all(k in y for k in ('rax3000q-6.18-R196-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
--   and 'rax3000q-6.18-R196' in _rd and 'rax3000q-6.18-R196' in _cur)
-+   all(k in y for k in ('rax3000q-6.18-R197-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
-+   and 'rax3000q-6.18-R197' in _rd and 'rax3000q-6.18-R197' in _cur)
+-   all(k in y for k in ('rax3000q-6.18-R197-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
+-   and 'rax3000q-6.18-R197' in _rd and 'rax3000q-6.18-R197' in _cur)
++   all(k in y for k in ('rax3000q-6.18-R198-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
++   and 'rax3000q-6.18-R198' in _rd and 'rax3000q-6.18-R198' in _cur)
  ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
     'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
-@@ -339,15 +339,17 @@
+@@ -266,5 +266,5 @@
+ _p=rd('nwrt/scripts/ci/inject-pinned-upstream.sh'); _b=rd('nwrt/scripts/ci/inject-bdf.sh')
+ _py=rd('nwrt/scripts/ci/ztjm-prefetch-api.py')
+-_su19=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
++_su19=str((step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）') or {}).get('run',''))
+ ck('⑲ R104 六份 BDF 用 create 级（上游删占位文件也写回本仓存档）',
+    'critical|optional|create' in _p and 'if [ "$lvl" = create ]; then' in _p
+@@ -282,6 +282,6 @@
+    'application/octet-stream','hashlib.sha256','.sha256','release-stamp.txt','int(a'))
+    and all(k not in _py for k in ('uci','apk add','opkg install','mediaurlbase')))
+-ck('⑲ 主件仍与主题仓 R346 逐字节一致 + 两份 workflow/门禁一致 + 无旧跳过残留',
+-   hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca'
++ck('⑲ 主件仍与主题仓 R347 逐字节一致 + 两份 workflow/门禁一致 + 无旧跳过残留',
++   hashlib.sha256(_i.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b'
+    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+@@ -324,23 +324,23 @@
+ # ㉑ R195 防「5.4 接线套件误传 + 补丁包文档碎片」复发（#39 上传实锤）；R196 主件锚点同步
+ _i21=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k21=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
+-ck('㉑ 主件与主题仓 6.18 现行版 R346 逐字节一致（不是 5.4 主件）',
+-   hashlib.sha256(_i21.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca')
++ck('㉑ 主件与主题仓 6.18 现行版 R347 逐字节一致（不是 5.4 主件）',
++   hashlib.sha256(_i21.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b')
+ ck('㉑ 转发版与主题仓 6.18 现行版逐字节一致',
+-   hashlib.sha256(_k21.encode()).hexdigest()=='6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214')
+-ck('㉑ 主件是 6.18/apk 口径：34 项 + R336/R346 包体校验 + R338/R339 断言齐',
+-   all(k in _i21 for k in ('FMT=apk','ZTJM_KERNEL=6.18','34 项装机映射','R336','R338','R339',
+-   'ZTJM_PKG_MANAGER=apk','包体校验','34_ztjm-entry-guard','function beat()','R346','ADBd','apk extract','ZTJM_APK_BIN'))
++   hashlib.sha256(_k21.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
++ck('㉑ 主件是 6.18/apk 口径：34 项 + R336/R347 包体校验 + R338/R339 断言齐',
++   all(k in _i21 for k in ('FMT=apk','ZTJM_KERNEL=6.18','34 项装机映射','R336','R338','R339','R347',
++   'ZTJM_PKG_MANAGER=apk','包体校验','34_ztjm-entry-guard','function beat()','R347','ADBd','apk extract','ZTJM_APK_BIN'))
+    and 'FMT=ipk' not in _i21 and '[ztjm-suite-5.4]' not in _i21 and 'ZTJM_KERNEL=5.4' not in _i21)
+ ck('㉑ 仓内无 5.4 接线脚本 / 无补丁包文档碎片（6 个误传文件名全清）',
+    not ex('nwrt/scripts/ci/sync-ztjm-theme.sh')
+    and not any(ex(x) for x in ('删除清单-R194.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+-ck('㉑ 两份 workflow / 两份门禁一致 + build.yml 不调 5.4/旧链 + R196 命名齐',
++ck('㉑ 两份 workflow / 两份门禁一致 + build.yml 不调 5.4/旧链 + R198 命名齐',
+    rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
     and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
     and all(k not in y for k in ('install-ztjm-pkgs.sh','sync-ztjm-theme.sh','ztjm-preflight.sh'))
--   and '6.18-R196' in y and '6.18-R196' in _rd and '6.18-R196' in _cur)
-+   and '6.18-R197' in y and '6.18-R197' in _rd and '6.18-R197' in _cur)
+-   and '6.18-R197' in y and '6.18-R197' in _rd and '6.18-R197' in _cur)
++   and '6.18-R198' in y and '6.18-R198' in _rd and '6.18-R198' in _cur)
  
  # ㉒ R196 / #39：apk-tools v3 ADB 容器（ADBd）编译期解包防回归
- _sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
--ck('㉒ shim 存在且按 apk-tools 官方 ADB 布局解析（ADB val/块/schema_package/DATA idx）',
-+ck('㉒ shim 按 apk-tools 官方 ADB 布局解析 + R197 adb_decompress 压缩层',
+-_sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
++_sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）') or {}).get('run',''))
+ ck('㉒ shim 按 apk-tools 官方 ADB 布局解析 + R197 adb_decompress 压缩层',
     ex('nwrt/scripts/ci/ztjm-apk-extract-shim.py')
-    and all(k in _sh for k in ("d[:3] != b'ADB'",'struct adb_hdr','adb_r_deref','schema_package',
--   'ADBI_PKG_PATHS','ADBI_DI_FILES','ADBI_FI_NAME','ADB_BLOCK_DATA','--destination','extract'))
-+   'ADBI_PKG_PATHS','ADBI_DI_FILES','ADBI_FI_NAME','ADB_BLOCK_DATA','--destination','extract','adb_decompress','ADBd','ADBc','zlib',
-+   '0x2e424441','raw deflate','adb_file_header','ADB_FORMAT_MAGIC'))
-    and 'ADBd' in _sh)
--ck('㉒ build.yml export ZTJM_APK_BIN 指向 shim 且主件走 ADBd 分支',
--   'export ZTJM_APK_BIN=' in _su22 and 'ztjm-apk-extract-shim.py' in _su22
-+ck('㉒ build.yml chmod +x shim + export/显式前缀双传 ZTJM_APK_BIN',
-+   'chmod +x "$SHIM"' in _su22 and 'export ZTJM_APK_BIN="$SHIM"' in _su22
-+   and 'ZTJM_APK_BIN="$SHIM" \\' in _su22 and 'ztjm-apk-extract-shim.py' in _su22
-    and 'R346' in _su22 and 'ADBd' in _su22 and 'apk extract' in _su22)
- ck('㉒ 主件 R346 认 ADBd 并调 apk extract（R339 旧 gzip-tar 单口径已废）',
-@@ -359,5 +361,23 @@
-    and hashlib.sha256(_k.encode()).hexdigest()=='6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214')
- ck('㉒ 命名 R196 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
--   '6.18-R196' in y and '## R196' in _main and 'R196' in _cur
-+   '6.18-R197' in y and '## R196' in _main and 'R196' in _cur
-+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
-+
-+# ㉓ R197 / #40：ADBd deflate 真实包 + shim 可执行位 + 显式传变量 防回归
-+_sh23=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su23=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
-+ck('㉓ shim 按 apk-tools adb_comp.c 还原 ADBd(raw deflate)/ADBc/ADB. 压缩层',
-+   all(k in _sh23 for k in ('def adb_decompress','ADB_COMP_DEFLATE','-15','decompressobj',
-+   'ADB.','ADBc','zstandard','apk_istream_deflate'))
-+   and 'u32(stream, 0) == 0x2e424441' in _sh23 and 'adb_file_header' in _sh23)
-+ck('㉓ build.yml 不依赖 git mode：chmod +x shim + 显式前缀传 ZTJM_APK_BIN',
-+   'chmod +x "$SHIM"' in _su23 and 'ZTJM_APK_BIN="$SHIM" \\' in _su23
-+   and 'git mode 100644' in _su23 and 'os.access' in _su23)
-+ck('㉓ 主件仍是主题仓 6.18 R346 逐字节一致（ADBd 分支不动）',
-+   hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca'
-+   and "d[:4]==b'ADBd'" in _i and 'apk extract' in _i)
-+ck('㉓ 5 个补丁包元数据碎片已清（#40 上传误传，门禁 ⑬ 不红）',
-+   not any(ex(x) for x in ('删除清单-R196.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
-+ck('㉓ 命名 R197 + 主日志 R197 章节 + 现行清单 R197 定调行 + 两份门禁一致',
-+   '6.18-R197' in y and '## R197' in _main and 'R197' in _cur
+@@ -352,18 +352,18 @@
+    'chmod +x "$SHIM"' in _su22 and 'export ZTJM_APK_BIN="$SHIM"' in _su22
+    and 'ZTJM_APK_BIN="$SHIM" \\' in _su22 and 'ztjm-apk-extract-shim.py' in _su22
+-   and 'R346' in _su22 and 'ADBd' in _su22 and 'apk extract' in _su22)
+-ck('㉒ 主件 R346 认 ADBd 并调 apk extract（R339 旧 gzip-tar 单口径已废）',
++   and 'R347' in _su22 and 'ADBd' in _su22 and 'apk extract' in _su22)
++ck('㉒ 主件 R347 认 ADBd 并调 apk extract（R339 旧 gzip-tar 单口径已废）',
+    "d[:4]==b'ADBd'" in _i and 'apk extract' in _i and "FMT='apk'" not in _i
+    and '期望 apk(gzip-tar 段)' not in _i)
+-ck('㉒ 摆放定制层检查 shim + 三件与主题仓 6.18 R346 版一致',
++ck('㉒ 摆放定制层检查 shim + 三件与主题仓 6.18 R347 版一致',
+    'ztjm-apk-extract-shim.py' in _ly
+-   and hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca'
+-   and hashlib.sha256(_k.encode()).hexdigest()=='6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214')
+-ck('㉒ 命名 R196 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
+-   '6.18-R197' in y and '## R196' in _main and 'R196' in _cur
++   and hashlib.sha256(_i.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b'
++   and hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
++ck('㉒ 命名 R198 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
++   '6.18-R198' in y and '## R196' in _main and 'R196' in _cur
     and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
  
-
---- nwrt/scripts/ci/ztjm-apk-extract-shim.py ---
---- 26224cd/nwrt/scripts/ci/ztjm-apk-extract-shim.py
-+++ R197/nwrt/scripts/ci/ztjm-apk-extract-shim.py
-@@ -1,4 +1,4 @@
- #!/usr/bin/env python3
--# R196 · apk-tools 3 `apk extract` 兼容 shim（纯 Python，零外部依赖）
-+# R197 · apk-tools 3 `apk extract` 兼容 shim（纯 Python，零外部依赖）
- # 调用约定：ztjm-apk-extract-shim.py extract --allow-untrusted --destination <dir> <pkg>
- # 用途：25.12 SDK 出品的 .apk 是 ADB 容器（头 ADBd / ADB. + 块序列），
-@@ -6,4 +6,7 @@
- #   由本 shim 按 apk-tools 源码（src/adb.h / adb.c / extract_v3.c / apk_adb.h）
- #   的 ADB val / 块布局解析，落地与官方 extract 等价的文件树。
-+# R197 / #40：新增 adb_decompress —— 按 apk-tools src/adb_comp.c 的
-+#   'ADBd'(ADB_COMP_DEFLATE, raw deflate wbits=-15) / 'ADBc'(zstd) / 'ADB.' 还原
-+#   压缩层，再按 src/adb.c::__adb_m_stream 读 8 字节 adb_file_header(ADB_FORMAT_MAGIC) 后的块序列。
- # 布局依据（apk-tools master src/）：adb.h 的 ADB val 类型 / adb_block_init /
- #   adb_r_deref、adb.c 的 __adb_m_stream 块遍历、apk_adb.h 的
-@@ -91,4 +94,33 @@
-     return tree
+ # ㉓ R197 / #40：ADBd deflate 真实包 + shim 可执行位 + 显式传变量 防回归
+-_sh23=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su23=str((step('ZTJM 单包接入（现行 R346 · 主题仓接线补丁）') or {}).get('run',''))
++_sh23=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su23=str((step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）') or {}).get('run',''))
+ ck('㉓ shim 按 apk-tools adb_comp.c 还原 ADBd(raw deflate)/ADBc/ADB. 压缩层',
+    all(k in _sh23 for k in ('def adb_decompress','ADB_COMP_DEFLATE','-15','decompressobj',
+@@ -373,12 +373,31 @@
+    'chmod +x "$SHIM"' in _su23 and 'ZTJM_APK_BIN="$SHIM" \\' in _su23
+    and 'git mode 100644' in _su23 and 'os.access' in _su23)
+-ck('㉓ 主件仍是主题仓 6.18 R346 逐字节一致（ADBd 分支不动）',
+-   hashlib.sha256(_i.encode()).hexdigest()=='6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca'
++ck('㉓ 主件仍是主题仓 6.18 R347 逐字节一致（ADBd 分支不动）',
++   hashlib.sha256(_i.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b'
+    and "d[:4]==b'ADBd'" in _i and 'apk extract' in _i)
+-ck('㉓ 5 个补丁包元数据碎片已清（#40 上传误传，门禁 ⑬ 不红）',
+-   not any(ex(x) for x in ('删除清单-R196.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+-ck('㉓ 命名 R197 + 主日志 R197 章节 + 现行清单 R197 定调行 + 两份门禁一致',
+-   '6.18-R197' in y and '## R197' in _main and 'R197' in _cur
++ck('㉓ 6 个补丁包元数据碎片已清（#41 上传误传，门禁 ⑬ 不红）',
++   not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
++ck('㉓ 命名 R198 + 主日志 R198 章节 + 现行清单 R198 定调行 + 两份门禁一致',
++   '6.18-R198' in y and '## R198' in _main and 'R198' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
++
++# ㉔ R198 / #41：主题仓 R347 口径对齐 + 固件仓接入链不变 防回归
++_i24=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k24=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
++_su24=str((step('ZTJM 单包接入（现行 R347 · 主题仓接线补丁）') or {}).get('run',''))
++ck('㉔ 主件 R347：34 项映射为 .htm 独立界面三页 / 零 .ut / 不要 www/ztjm 静态页',
++   all(k in _i24 for k in ('R347 对齐合包真值','www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm',
++   'www/luci-static/ztjm/admin.htm','6.18 混入 .ut','data-icon=','data-cfg-dirty'))
++   and "www/ztjm/ap.htm" not in _i24 and 'apk-adb-v3(ADBd)' in _i24)
++ck('㉔ 转发版 R347 成功文案为 .htm 独立界面三页',
++   '.htm 独立界面三页' in _k24 and 'R347 对齐合包真值' in _k24)
++ck('㉔ 接入链一字未动：chmod + 显式双传 ZTJM_APK_BIN + STRICT=1 + shim v2 在位',
++   'chmod +x "$SHIM"' in _su24 and 'ZTJM_APK_BIN="$SHIM" \\' in _su24
++   and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
++ck('㉔ 两件接线补丁 = 主题仓 v1.0.38 6.18 现行版（sha 锚点）',
++   hashlib.sha256(_i24.encode()).hexdigest()=='8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b'
++   and hashlib.sha256(_k24.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
++ck('㉔ 主日志 ## R198 + 现行清单 R198 口径 + 舱内 0 碎片',
++   '## R198' in _main and 'R198' in _cur and 'R347' in _cur and '115/115' in _cur
++   and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
  
-+def adb_decompress(d):
-+    """按 apk-tools src/adb_comp.c::adb_decompress 还原完整 ADB 文件流。
-+
-+    R197 / #40 实锤：v1.0.37 的 ztjm-suite apk 头是 'ADBd'（ADB_COMP_DEFLATE），
-+    其后是 **raw deflate（wbits=-15）** 压缩的完整 ADB 文件（'ADB.' magic + schema
-+    + adb_block 序列），不是 R196 桩假定的「ADBd + 未压缩块」。日志前 16 字节
-+    41444264 ecbd0978 54d77930 2cdb3836 即 'ADBd' + raw deflate 流的开头。
-+    兼容：'ADB.'(无压缩) / 'ADBd'(deflate) / 'ADBc'(zstd+spec, 尽力而为) /
-+          早期 ADBd 未压缩桩（deflate 解压失败时按块布局回退）。
-+    """
-+    import zlib
-+    if d[:4] == b'ADB.': return d
-+    if d[:4] == b'ADBd':
-+        try:
-+            dec = zlib.decompressobj(-15)          # apk_istream_deflate = raw deflate
-+            return dec.decompress(d[4:]) + dec.flush()
-+        except zlib.error:
-+            return d                                # 早期未压缩桩：块直接跟 4 字节头
-+    if d[:4] == b'ADBc':                            # ADB_COMP_ZSTD + adb_compression_spec
-+        alg = d[4] if len(d) > 4 else 0
-+        off = 4 + 2
-+        try:
-+            import zstandard as zs
-+            return zs.ZstdDecompressor().decompress(d[off:])
-+        except ImportError:
-+            raise SystemExit('ADBc 压缩容器需 python zstandard 或官方 apk extract（设 ZTJM_SDK_DIR）')
-+    if d[:3] == b'ADB': return d
-+    raise SystemExit('未知 ADB 压缩头：%s' % d[:4].hex())
-+
- def main():
-     a = sys.argv[1:]
-@@ -104,8 +136,12 @@
-     d = open(pkg, 'rb').read()
-     if d[:3] != b'ADB': raise SystemExit('不是 apk v3 ADB 容器（头非 ADB）')
--    # 兼容官方 8 字节 adb_file_header 与 ADBd 4 字节变体：自动探测块起点
--    best, bestblk = None, []
--    for start in (8, 4, 12):
--        bl = blocks(d, start)
-+    stream = adb_decompress(d)
-+    # 官方 ADB 文件头（magic 0x2e424441='ADB.' + schema）之后才是 adb_block 序列；
-+    # 早期 ADBd 未压缩桩的块直接跟在 4 字节头后，自动探测兼容。
-+    if u32(stream, 0) == 0x2e424441: starts = (8,)
-+    else: starts = (4, 8, 12)
-+    best, bestblk, besttree = None, [], None
-+    for start in starts:
-+        bl = blocks(stream, start)
-         adbblob = next((p for t, p in bl if t == 0), b'')
-         if len(adbblob) >= 8 and adbblob[0] == 0:
+ print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 

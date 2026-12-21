@@ -281,11 +281,19 @@ grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null || { say 
 grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null && { say "❌ R338 AP 界面混入 WDS 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
 grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null && { say "❌ R338 WDS 界面混入 AP 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
 # R339：主题包全责 / 性能 / 去重硬断言（缺一拒编）
-grep -q '34_ztjm-entry-guard' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R339 缺 34 根入口唯一写者文件"; MISS=$((MISS+1)); }
+# R348/A：旧断言 grep 的是「文件内容里有没有自己的文件名」，34 脚本全文不提自己文件名，
+# 真包必然误报。改为「文件非空」+「含唯一写者真值 TARGET=index.html」双真值核对。
+[ -s "$FILES/etc/uci-defaults/34_ztjm-entry-guard" ] && grep -qF 'TARGET=index.html' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R348 34 根入口唯一写者文件缺失或不含 TARGET=index.html"; MISS=$((MISS+1)); }
 grep -qF 'uhttpd.main.index_page' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R339 34 脚本未单写 uhttpd 根入口（固件仓零配置）"; MISS=$((MISS+1)); }
 grep -qF '34_ztjm-entry-guard' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R339 普通安装收敛链缺 34 脚本"; MISS=$((MISS+1)); }
 grep -qF '34_ztjm-entry-guard' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R339 收敛链未含 34（重复/缺项检查）"; MISS=$((MISS+1)); }
 grep -qF 'function beat()' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || { say "❌ R339 单一主心跳缺失（两个 1s 定时器未合并）"; MISS=$((MISS+1)); }
-[ "$(grep -c 'setInterval' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null)" -le 2 ] || { say "❌ R339 JS 常驻定时器未收敛"; MISS=$((MISS+1)); }
-say "✅ 单包装机完成: 34 项映射齐（R347 已对齐 .htm 独立界面真值）（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=${PROFILE:-unset}）"
+# R348/B：旧断言数 'setInterval' 字符串（4 次 = 3 处注释 + 1 处代码），阈值 ≤2 必然误报。
+# 只数真实调用形态 'setInterval('（现行 1 处 = 唯一主心跳 beat），阈值 ≤1。
+[ "$(grep -c 'setInterval(' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null)" -le 1 ] || { say "❌ R348 JS 常驻定时器未收敛（setInterval( 调用 >1）"; MISS=$((MISS+1)); }
+# R348/C：R332~R339 后段硬断言原先只 say + MISS++，235 行的 die 在它们之前，
+# 291 行 exit 0 前不再查 MISS →「缺一拒编」形同虚设。A/B 修完后才补这道终裁，
+# 否则真包会立刻由 2 条假 ❌ 变成判红（12 项红换 2 项红）。
+[ "$MISS" -eq 0 ] || die "装配树后段硬断言缺 $MISS 项（R348：R332~R339 不再只打印不拦人）"
+say "✅ 单包装机完成: 34 项映射齐（R347 已对齐 .htm 独立界面真值 / R348 A·B·C 已修）（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=${PROFILE:-unset}）"
 exit 0
