@@ -291,9 +291,19 @@ else
   echo "[gen-config] NSS 加速 OK：$NSS_OK/$NSS_TOT 个包均已进 .config"
 fi
 
-# 7) 硬校验：luci-app-* 只能有 1 个（ttyd）
-N=$(grep -c '^CONFIG_PACKAGE_luci-app-' "$OUT" 2>/dev/null || true)
-[ "${N:-0}" -le 1 ] || { echo "::error::luci-app-* 出现 $N 个，插件精简被破坏"; exit 1; }
+# 7) 硬校验：luci-app-* 白名单（R201 / #44 · 参考 5.4 好仓 r29.26 口径）
+#   旧写法按「计数 ≤1」判，遇到 luci 元包依赖链 select 回 2 个 luci-app 就误停编，
+#   且打印不出是哪两个。改为白名单：唯一允许 luci-app-ttyd，其余逐项报名字并停编
+#   （不放宽，插件精简口径不变）。元包已在 seed 断链，此处只做最后一道兜底。
+APPS=$(grep '^CONFIG_PACKAGE_luci-app-' "$OUT" 2>/dev/null | sed 's/^CONFIG_PACKAGE_//; s/=.*//' || true)
+BAD=''
+for a in $APPS; do
+  [ "$a" = 'luci-app-ttyd' ] || BAD="$BAD $a"
+done
+[ -z "$BAD" ] || { echo "::error::luci-app 白名单外出现:$BAD（luci 元包依赖链被拉回？断元包见 5.4 r29.26）"; exit 1; }
+grep -qxF 'CONFIG_PACKAGE_luci-app-ttyd=y' "$OUT" || { echo "::error::唯一允许的 luci-app-ttyd 丢失（TTYD 后台会没入口）"; exit 1; }
+grep -qxF '# CONFIG_PACKAGE_luci is not set' "$OUT" || echo "[gen-config] ::warning::luci 元包未显式关闭（defconfig 可能拉回依赖链）"
+echo "[gen-config] luci-app 白名单 OK：$APPS（仅 ttyd，元包断链）"
 grep -q '^CONFIG_PACKAGE_dropbear=y' "$OUT" || { echo "::error::SSH 丢失"; exit 1; }
 grep -q '^CONFIG_PACKAGE_luci-theme-bootstrap=y' "$OUT" || { echo "::error::bootstrap 主题丢失"; exit 1; }
 grep -q '^# CONFIG_PACKAGE_luci-theme-argon is not set' "$OUT" || echo "[gen-config] 注意：argon 未被显式关闭（defconfig 已处理）"

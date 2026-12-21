@@ -1,0 +1,595 @@
+线上 b5df1f8 → R201 变更 diff（文本类，unified）
+
+--- .github/workflows/build.yml ---
+--- b5df1f8/.github/workflows/build.yml
++++ R201/.github/workflows/build.yml
+@@ -7,5 +7,5 @@
+ #   → 以后配置只改主题仓一个仓，不再三仓来回修。
+ # ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
+-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R200-<大小标识>.zip）。
++#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R201-<大小标识>.zip）。
+ #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
+ #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
+@@ -243,4 +243,10 @@
+             unset ZTJM_LOCAL_PKG
+           fi
++          # R201 / #44 复盘：R200 修好 seed 路径后，defconfig 全过、R49 分级校验 PASS，
++          #   最后挂在「luci-app-* 出现 3 个」。根因是 flyfish seed 的 CONFIG_PACKAGE_luci=y
++          #   元包依赖链（openwrt/luci: luci → +luci-light +luci-app-package-manager；
++          #   luci-light → +luci-app-firewall …）把 2 个 luci-app select 回 =y，加上 ttyd 共 3 个。
++          #   参考 5.4 好仓 r29.26 根治：不编 luci 元包，只编模块 + uhttpd-mod-ubus；
++          #   gen-config 第 7 段从「计数 ≤1」改白名单（唯一 ttyd）。主题包链一字未动。
+           # R200 / #43 复盘：#42 修完后 Assemble .config 又挂在
+           #   gen-config.sh: line 95: <仓根>/config/common.seed: No such file or directory。
+@@ -360,5 +366,5 @@
+           DEV="${{ matrix.device }}"
+           ROOT="$(cd .. && pwd)"
+-          TAG="${DEV}-6.18-R200"
++          TAG="${DEV}-6.18-R201"
+           mkdir -p "$ROOT/out"
+           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
+@@ -400,5 +406,5 @@
+         uses: actions/upload-artifact@v4
+         with:
+-          name: ${{ matrix.device }}-6.18-R200
++          name: ${{ matrix.device }}-6.18-R201
+           path: ${{ github.workspace }}/out
+           if-no-files-found: error
+@@ -435,5 +441,5 @@
+             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
+             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
+-            echo "| 每套产物 | \`<机型>-6.18-R200-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R200-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
++            echo "| 每套产物 | \`<机型>-6.18-R201-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R201-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+             echo ""
+             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
+
+--- README.md ---
+--- b5df1f8/README.md
++++ R201/README.md
+@@ -169,5 +169,5 @@
+ | 主题与配置 | 编译期只拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（`ZTJM_STRICT=1`，27 项映射 + S96 开机收敛 + R326 出厂 + R328 可改可存断言）；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
+ | 清理 | 编译时只留 5 条编译条目、成功后只留 5 个固件目录 |
+-| 交付包命名 | `<机型>-6.18-<版本>-<大小标识>.zip`，如 `rax3000q-6.18-R200-<大小标识>.zip`；固件产物 `<机型>-6.18-<版本>-{factory,sysupgrade}.bin` |
++| 交付包命名 | `<机型>-6.18-<版本>-<大小标识>.zip`，如 `rax3000q-6.18-R201-<大小标识>.zip`；固件产物 `<机型>-6.18-<版本>-{factory,sysupgrade}.bin` |
+ 
+ ### 🔴 刷机后实际 IP 与配置（务必先看）
+
+--- VS010-6.18-配置清单-R179.md ---
+--- b5df1f8/VS010-6.18-配置清单-R179.md
++++ R201/VS010-6.18-配置清单-R179.md
+@@ -40,7 +40,7 @@
+ |---|---|
+ | 编译 | device=both → **3 套编译**；点名机型 → 该机型 1 套。Gate 按表单过滤，`max-parallel:2`、`fail-fast:false` |
+-| 固件产物 | **`<机型>-6.18-<版本>-factory.bin`（UBOOT 首次刷）+ `<机型>-6.18-<版本>-sysupgrade.bin`（系统内升级）**，如 `rax3000q-6.18-R200-factory.bin`；无原生 sysupgrade 时复制 factory 另命名并如实写明（内容逐字节相同） |
+-| artifact | `<机型>-6.18-R200`；汇总标题「3 套 / 6 份汇总」 |
+-| **交付包命名** | **`<机型>-6.18-<版本>-<大小标识>.zip`**，即"内核号前加 RAX3000Q 等机型名"：如 `rax3000q-6.18-R200-<大小标识>.zip`（累积补丁）、`rax3000q-6.18-R200-93MB.zip`（清空重建全包）。机型前缀按 `vs010-6.18-` / `rax3000q-6.18-` / `mr3000d-ci-6.18-`；大小标识取压缩包实际大小的 KB/MB 整数 |
++| 固件产物 | **`<机型>-6.18-<版本>-factory.bin`（UBOOT 首次刷）+ `<机型>-6.18-<版本>-sysupgrade.bin`（系统内升级）**，如 `rax3000q-6.18-R201-factory.bin`；无原生 sysupgrade 时复制 factory 另命名并如实写明（内容逐字节相同） |
++| artifact | `<机型>-6.18-R201`；汇总标题「3 套 / 6 份汇总」 |
++| **交付包命名** | **`<机型>-6.18-<版本>-<大小标识>.zip`**，即"内核号前加 RAX3000Q 等机型名"：如 `rax3000q-6.18-R201-<大小标识>.zip`（累积补丁）、`rax3000q-6.18-R201-93MB.zip`（清空重建全包）。机型前缀按 `vs010-6.18-` / `rax3000q-6.18-` / `mr3000d-ci-6.18-`；大小标识取压缩包实际大小的 KB/MB 整数 |
+ | 类型区分 | 补丁包内含 `覆盖.sh` + `删除清单-R192.txt` + `变更.diff` + `补丁文件清单.txt` + `逐行核验说明.md`；全包是完整仓库树。**两者都不含 `.git` 历史** |
+ | 清理 | 编译时只留 5 条编译条目、成功后只留 5 个固件目录 |
+@@ -136,5 +136,5 @@
+ | 护栏 | 现行 |
+ |---|---|
+-| `ci-gate.sh`（仓根 + `nwrt/scripts/` 两份逐字节一致） | **R192 85/85 → … → R197 110/110 → R199 125/125**；⑤ 只关 IPv6 不写 `/etc/config`、⑪ 只读回读、⑯ R331 锚点、⑰ 推倒防回归、⑱ 页面/命名/清单收敛防回归 |
++| `ci-gate.sh`（仓根 + `nwrt/scripts/` 两份逐字节一致） | **R192 85/85 → … → R197 110/110 → R199 130/130**；⑤ 只关 IPv6 不写 `/etc/config`、⑪ 只读回读、⑯ R331 锚点、⑰ 推倒防回归、⑱ 页面/命名/清单收敛防回归 |
+ | `check-principles.py` | 6/6；R137 锚点已换 R191 等价判据；README 现行口径锚点同步 R192 |
+ | `consolidate-logs.py --check` / `clean-logs.sh` | 干净 / 0 碎片；**十九、首页介绍与固定文件口径**：README 与 14 个固定文件锁死，引用同步跳过、合并不碰 |
+@@ -171,4 +171,5 @@
+ | BDF 占位文件"上游删了就跳过不覆盖" | R104 旧 OPTIONAL 口径（#38 实锤失败） | R193 `create` 级强制写回本仓存档 + R92 兜底 |
+ | 主题包只走 CDN 固定资产清单下载 | R325 旧链（#38 vs010/rax3000q 挂） | R193 加 `GH_TOKEN` API 资产通道预下载，失败才回退原链 |
++| `flyfish-6.18-nss.seed` 的 `CONFIG_PACKAGE_luci=y` 元包依赖链 select 回 2 个 luci-app，第 7 段「计数 ≤1」停编（#44 的 12 errors） | #44 编译 `b5df1f8` | **R201 修**：参考 5.4 好仓 r29.26 断元包（`# CONFIG_PACKAGE_luci is not set` + `uhttpd-mod-ubus=y`），第 7 段改白名单（唯一 ttyd）；见主日志 `## R201` |
+ | `gen-config.sh` 的 `CFG`/`OV` 按 W 拼 `config/`（W 是仓根，seed 在 `nwrt/config/`）→ line 95 `No such file or directory` | #43 编译 `a4558d9` | **R200 修**：新增 `CFG_DIR` 按脚本自身目录定位两处 seed，W 只负责 `cd openwrt`；见主日志 `## R200` |
+ | 主题仓 R348 主件 + 8 个误传碎片 + 门禁锚点 R199 | #43 上传后 | **R200 修**：命名 R200、CHECKSUMS 重算、清 8 碎片、新增 ㉖ 防回归 |
+
+--- VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt ---
+--- b5df1f8/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
++++ R201/VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+@@ -7,15 +7,15 @@
+ 
+ ── 逐文件 ──
+-     28273  b65e8a56469b0970  .github/workflows/build.yml
++     28912  5837b593f4df5890  .github/workflows/build.yml
+       1119  128c1ec419604e7f  .r87_changed
+        217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
+-     15533  75422599c19df148  README.md
++     15533  6ec56285dc521ebd  README.md
+       3879  668de3711130a2a5  README.wds-ap.md
+       5195  a62d286726e60e8c  UPSTREAM-SYNC.md
+-     20393  d8b73256caa633d2  VS010-6.18-配置清单-R179.md
++     20752  181e02f1a2562c35  VS010-6.18-配置清单-R179.md
+     134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
+       7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
+-     36795  c2bb0af76e07a884  ci-gate.sh
+-     28273  b65e8a56469b0970  nwrt/.github/workflows/build.yml
++     38494  8d3120fab583f095  ci-gate.sh
++     28912  5837b593f4df5890  nwrt/.github/workflows/build.yml
+        157  682684b68ff7bbfa  nwrt/.gitignore
+      10665  3ea1da9a08828479  nwrt/README.home.md
+@@ -107,10 +107,10 @@
+       1275  af1ba0362277b09f  nwrt/board/shared/ipq50xx-三机型Device.mk.txt
+        907  a780d9df0272be4a  nwrt/config/build.yml.step.snippet.yml
+-      5211  be9abd91bd55c999  nwrt/config/common.seed
+-      4824  fd49bc2ba26c8df1  nwrt/config/flyfish-6.18-nss.seed
+-     18896  e9aef3a417c7c84e  nwrt/config/gen-config.sh
++      5488  acb236be3d1f5227  nwrt/config/common.seed
++      5731  f6285406380bf9c1  nwrt/config/flyfish-6.18-nss.seed
++     19793  c955a05891480c9a  nwrt/config/gen-config.sh
+       1696  1161daae38d891cf  nwrt/config/plugin-manifest.conf
+      14427  9a74e7f6531e3e4d  nwrt/config/small-assets.manifest
+-     12808  c4a894035ed87950  nwrt/config/wds-ap.fragment
++     13195  0e49f0c09e7cc365  nwrt/config/wds-ap.fragment
+        187  9fcc5e393e495059  nwrt/config/ztjm.feed.snippet
+      11532  b70b83485d37af25  nwrt/docs/6.18NSS稳定性对齐.md
+@@ -122,5 +122,5 @@
+       5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
+       9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
+-    509078  8136b1998eb8f5b9  nwrt/docs/修复日志-全量合并-R1-R179.md
++    515438  cf80b9d50dc1e26c  nwrt/docs/修复日志-全量合并-R1-R179.md
+       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
+      16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
+@@ -281,5 +281,5 @@
+       6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
+       1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
+-     36795  c2bb0af76e07a884  nwrt/scripts/ci-gate.sh
++     38494  8d3120fab583f095  nwrt/scripts/ci-gate.sh
+       7429  df0a36680e94c8eb  nwrt/scripts/ci/assemble-config.sh
+       3701  0e5770c14c660b81  nwrt/scripts/ci/inject-bdf.sh
+@@ -383,3 +383,3 @@
+      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
+ 
+-原始总大小: 97,615,934 B / 95328.1 KiB / 93.09 MiB
++原始总大小: 97,629,797 B / 95341.6 KiB / 93.11 MiB
+
+--- ci-gate.sh ---
+--- b5df1f8/ci-gate.sh
++++ R201/ci-gate.sh
+@@ -127,9 +127,9 @@
+ _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
+ ck('⑪ 定位产物一次收两类 + head -5',
+-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R200"')))
++   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R201"')))
+ ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
+ ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
+-   '${{ matrix.device }}-6.18-R200' in str(_up.get('with',{}).get('name','')) if _up else False
+-   and 'TAG="${DEV}-6.18-R200"' in y and 'VS010-6.18-R183' not in y)
++   '${{ matrix.device }}-6.18-R201' in str(_up.get('with',{}).get('name','')) if _up else False
++   and 'TAG="${DEV}-6.18-R201"' in y and 'VS010-6.18-R183' not in y)
+ ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
+ _rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
+@@ -252,10 +252,10 @@
+ ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
+    bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
+-   and 'DHCP 服务端' in _sum and '6.18-R200-factory.bin' in _sum and '选择模式后' in _sum)
++   and 'DHCP 服务端' in _sum and '6.18-R201-factory.bin' in _sum and '选择模式后' in _sum)
+ ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
+-   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R200','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
++   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R201','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+ ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
+-   all(k in y for k in ('rax3000q-6.18-R200-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
+-   and 'rax3000q-6.18-R200' in _rd and 'rax3000q-6.18-R200' in _cur)
++   all(k in y for k in ('rax3000q-6.18-R201-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
++   and 'rax3000q-6.18-R201' in _rd and 'rax3000q-6.18-R201' in _cur)
+ ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
+    'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
+@@ -339,5 +339,5 @@
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+    and all(k not in y for k in ('install-ztjm-pkgs.sh','sync-ztjm-theme.sh','ztjm-preflight.sh'))
+-   and '6.18-R200' in y and '6.18-R200' in _rd and '6.18-R200' in _cur)
++   and '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur)
+ 
+ # ㉒ R196 / #39：apk-tools v3 ADB 容器（ADBd）编译期解包防回归
+@@ -361,5 +361,5 @@
+    and hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+ ck('㉒ 命名 R198 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
+-   '6.18-R200' in y and '## R196' in _main and 'R196' in _cur
++   '6.18-R201' in y and '## R196' in _main and 'R196' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+ 
+@@ -379,5 +379,5 @@
+    not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ ck('㉓ 命名 R198 + 主日志 R198 章节 + 现行清单 R198 定调行 + 两份门禁一致',
+-   '6.18-R200' in y and '## R200' in _main and 'R200' in _cur
++   '6.18-R201' in y and '## R201' in _main and 'R201' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+ 
+@@ -397,6 +397,6 @@
+    hashlib.sha256(_i24.encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
+    and hashlib.sha256(_k24.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+-ck('㉔ 主日志 ## R200 + 现行清单 R200 口径 + 舱内 0 碎片',
+-   '## R200' in _main and 'R200' in _cur and 'R347' in _cur and '125/125' in _cur
++ck('㉔ 主日志 ## R201 + 现行清单 R201 口径 + 舱内 0 碎片',
++   '## R201' in _main and 'R201' in _cur and 'R347' in _cur and '130/130' in _cur
+    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ 
+@@ -410,11 +410,11 @@
+ ck('㉕ 主件 = 主题仓 v1.0.39 / R348 现行版（sha 锚点）',
+    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410')
+-ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+6.18-R200',
++ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+6.18-R201',
+    'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y and "ZTJM_STRICT: '1'" in y
+    and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py')
+-   and '6.18-R200' in y and '6.18-R200' in _rd and '6.18-R200' in _cur
++   and '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+-ck('㉕ 主日志 ## R200 + 现行清单 R200 口径 + 0 碎片',
+-   '## R200' in _main and 'R200' in _cur and '125/125' in _cur
++ck('㉕ 主日志 ## R201 + 现行清单 R201 口径 + 0 碎片',
++   '## R201' in _main and 'R201' in _cur and '130/130' in _cur
+    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ 
+@@ -429,11 +429,11 @@
+    'CONFIG_PACKAGE_apk=y' not in _gc26 and 'CONFIG_USE_APK=y' in _gc26
+    and 'mr3000d-ci) CUR=cmcc_mr3000d-ci; OTH=cucc_vs010 ;;' in _gc26)
+-ck('㉖ 主件仍 = 主题仓 v1.0.39 / R348 + 接入链一字未动',
++ck('㉖ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
+    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
+    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
+    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
+-ck('㉖ 命名 R200 + 两份 workflow/门禁一致 + 主日志 ## R200 + 现行清单 R200',
+-   '6.18-R200' in y and '6.18-R200' in _rd and '6.18-R200' in _cur
+-   and '## R200' in _main and '125/125' in _cur
++ck('㉖ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
++   '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
++   and '## R201' in _main and '130/130' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+@@ -441,4 +441,26 @@
+    not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ 
++# ㉗ R201 / #44：断 luci 元包依赖链（参考 5.4 好仓 r29.26）+ luci-app 白名单 防回归
++_s27=rd('nwrt/config/flyfish-6.18-nss.seed'); _c27=rd('nwrt/config/common.seed')
++_g27=rd('nwrt/config/gen-config.sh'); _f27=rd('nwrt/config/wds-ap.fragment')
++ck('㉗ seed 不编 luci 元包 + 显式补 uhttpd-mod-ubus（5.4 好仓同款）',
++   '# CONFIG_PACKAGE_luci is not set' in _s27 and 'CONFIG_PACKAGE_luci=y' not in _s27
++   and 'CONFIG_PACKAGE_uhttpd-mod-ubus=y' in _s27)
++ck('㉗ common.seed 补 luci-app-package-manager / luci-light 显式关 + fragment R201 勘误',
++   '# CONFIG_PACKAGE_luci-app-package-manager is not set' in _c27
++   and '# CONFIG_PACKAGE_luci-light is not set' in _c27 and 'R201 勘误' in _f27)
++ck('㉗ gen-config 第 7 段改白名单（旧计数 ≤1 已废）',
++   'luci-app 白名单 OK' in _g27 and 'BAD="$BAD $a"' in _g27
++   and 'luci-app-* 出现' not in _g27 and "grep -qxF '# CONFIG_PACKAGE_luci is not set'" in _g27)
++ck('㉗ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
++   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
++   and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
++   and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
++ck('㉗ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
++   '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
++   and '## R201' in _main and '130/130' in _cur
++   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
++   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
++
+ print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
+ sys.exit(1 if F else 0)
+
+--- nwrt/.github/workflows/build.yml ---
+--- b5df1f8/nwrt/.github/workflows/build.yml
++++ R201/nwrt/.github/workflows/build.yml
+@@ -7,5 +7,5 @@
+ #   → 以后配置只改主题仓一个仓，不再三仓来回修。
+ # ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
+-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R200-<大小标识>.zip）。
++#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R201-<大小标识>.zip）。
+ #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
+ #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
+@@ -243,4 +243,10 @@
+             unset ZTJM_LOCAL_PKG
+           fi
++          # R201 / #44 复盘：R200 修好 seed 路径后，defconfig 全过、R49 分级校验 PASS，
++          #   最后挂在「luci-app-* 出现 3 个」。根因是 flyfish seed 的 CONFIG_PACKAGE_luci=y
++          #   元包依赖链（openwrt/luci: luci → +luci-light +luci-app-package-manager；
++          #   luci-light → +luci-app-firewall …）把 2 个 luci-app select 回 =y，加上 ttyd 共 3 个。
++          #   参考 5.4 好仓 r29.26 根治：不编 luci 元包，只编模块 + uhttpd-mod-ubus；
++          #   gen-config 第 7 段从「计数 ≤1」改白名单（唯一 ttyd）。主题包链一字未动。
+           # R200 / #43 复盘：#42 修完后 Assemble .config 又挂在
+           #   gen-config.sh: line 95: <仓根>/config/common.seed: No such file or directory。
+@@ -360,5 +366,5 @@
+           DEV="${{ matrix.device }}"
+           ROOT="$(cd .. && pwd)"
+-          TAG="${DEV}-6.18-R200"
++          TAG="${DEV}-6.18-R201"
+           mkdir -p "$ROOT/out"
+           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
+@@ -400,5 +406,5 @@
+         uses: actions/upload-artifact@v4
+         with:
+-          name: ${{ matrix.device }}-6.18-R200
++          name: ${{ matrix.device }}-6.18-R201
+           path: ${{ github.workspace }}/out
+           if-no-files-found: error
+@@ -435,5 +441,5 @@
+             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
+             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
+-            echo "| 每套产物 | \`<机型>-6.18-R200-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R200-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
++            echo "| 每套产物 | \`<机型>-6.18-R201-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R201-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+             echo ""
+             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
+
+--- nwrt/config/common.seed ---
+--- b5df1f8/nwrt/config/common.seed
++++ R201/nwrt/config/common.seed
+@@ -97,4 +97,8 @@
+ # CONFIG_PACKAGE_rpcd-mod-rrdns is not set
+ # CONFIG_PACKAGE_luci-app-opkg is not set
++# R201：apk 体系下 luci-app-package-manager 的 PKG_PROVIDES:=luci-app-opkg，
++#   与 luci-light 都是 luci 元包依赖链成员，显式关闭防 defconfig 再 select 回来。
++# CONFIG_PACKAGE_luci-app-package-manager is not set
++# CONFIG_PACKAGE_luci-light is not set
+ 
+ # ── IPv6（R35 口径纠正）──
+
+--- nwrt/config/flyfish-6.18-nss.seed ---
+--- b5df1f8/nwrt/config/flyfish-6.18-nss.seed
++++ R201/nwrt/config/flyfish-6.18-nss.seed
+@@ -17,5 +17,12 @@
+ 
+ # ── ③ 底座：LuCI + TTYD + UBNT 底资源（bootstrap 是 @import 底，不是呈现主题） ──
+-CONFIG_PACKAGE_luci=y
++# R201 / #44：🔴 不编 luci 元包（5.4 好仓 r29.26 实证口径）。
++#   openwrt/luci master collections/luci/Makefile: LUCI_DEPENDS:=+luci-light +luci-app-package-manager
++#   luci-light 又 DEPENDS +luci-app-firewall +luci-proto-ppp +rpcd-mod-rrdns +uhttpd-mod-ubus …
++#   → defconfig 把 luci-app-firewall / luci-app-package-manager select 回 =y，加上本仓
++#   luci-app-ttyd 正好 3 个 → 第 7 段「luci-app-* 出现 3 个」停编（#44 的 12 errors）。
++#   根治按 5.4 仓：断元包依赖链，只编 luci-base / luci-mod-* / luci-compat / luci-app-ttyd 模块。
++#   线上 5.4 好仓 config/.config.vs010:4661 同为 `# CONFIG_PACKAGE_luci is not set`。
++# CONFIG_PACKAGE_luci is not set
+ CONFIG_PACKAGE_luci-base=y
+ CONFIG_PACKAGE_luci-theme-bootstrap=y
+@@ -25,4 +32,7 @@
+ CONFIG_PACKAGE_dropbear=y
+ CONFIG_PACKAGE_uhttpd=y
++# R201：元包关掉后 uhttpd-mod-ubus 不再被 luci-light select，显式补
++#   （5.4 好仓 config/.config.vs010:6220 同为 =y；LuCI 后台 ubus 通道必需）。
++CONFIG_PACKAGE_uhttpd-mod-ubus=y
+ CONFIG_PACKAGE_apk=y
+ # 唯一保留的上游附加包：256MB 防 OOM（README 实测）
+
+--- nwrt/config/gen-config.sh ---
+--- b5df1f8/nwrt/config/gen-config.sh
++++ R201/nwrt/config/gen-config.sh
+@@ -292,7 +292,17 @@
+ fi
+ 
+-# 7) 硬校验：luci-app-* 只能有 1 个（ttyd）
+-N=$(grep -c '^CONFIG_PACKAGE_luci-app-' "$OUT" 2>/dev/null || true)
+-[ "${N:-0}" -le 1 ] || { echo "::error::luci-app-* 出现 $N 个，插件精简被破坏"; exit 1; }
++# 7) 硬校验：luci-app-* 白名单（R201 / #44 · 参考 5.4 好仓 r29.26 口径）
++#   旧写法按「计数 ≤1」判，遇到 luci 元包依赖链 select 回 2 个 luci-app 就误停编，
++#   且打印不出是哪两个。改为白名单：唯一允许 luci-app-ttyd，其余逐项报名字并停编
++#   （不放宽，插件精简口径不变）。元包已在 seed 断链，此处只做最后一道兜底。
++APPS=$(grep '^CONFIG_PACKAGE_luci-app-' "$OUT" 2>/dev/null | sed 's/^CONFIG_PACKAGE_//; s/=.*//' || true)
++BAD=''
++for a in $APPS; do
++  [ "$a" = 'luci-app-ttyd' ] || BAD="$BAD $a"
++done
++[ -z "$BAD" ] || { echo "::error::luci-app 白名单外出现:$BAD（luci 元包依赖链被拉回？断元包见 5.4 r29.26）"; exit 1; }
++grep -qxF 'CONFIG_PACKAGE_luci-app-ttyd=y' "$OUT" || { echo "::error::唯一允许的 luci-app-ttyd 丢失（TTYD 后台会没入口）"; exit 1; }
++grep -qxF '# CONFIG_PACKAGE_luci is not set' "$OUT" || echo "[gen-config] ::warning::luci 元包未显式关闭（defconfig 可能拉回依赖链）"
++echo "[gen-config] luci-app 白名单 OK：$APPS（仅 ttyd，元包断链）"
+ grep -q '^CONFIG_PACKAGE_dropbear=y' "$OUT" || { echo "::error::SSH 丢失"; exit 1; }
+ grep -q '^CONFIG_PACKAGE_luci-theme-bootstrap=y' "$OUT" || { echo "::error::bootstrap 主题丢失"; exit 1; }
+
+--- nwrt/config/wds-ap.fragment ---
+--- b5df1f8/nwrt/config/wds-ap.fragment
++++ R201/nwrt/config/wds-ap.fragment
+@@ -32,4 +32,8 @@
+ # 上游 h3c.config 的 CONFIG_PACKAGE_luci=y 已经拉起 luci-base +
+ # luci-mod-* + 默认主题，不再重复显式写。
++# R201 勘误：本仓基底是上游 common.config（不拼 h3c.config），这句是历史口径；
++#   且 luci 元包在 25.12 会 select 回 luci-app-firewall / luci-app-package-manager，
++#   与「插件少」冲突（#44 真因）。现行口径：flyfish seed 关元包，只编模块 +
++#   uhttpd-mod-ubus；本片段不写 CONFIG_PACKAGE_luci，勿按上面注释补回来。
+ # 勘误（R55）：R54r2 说「luci-lib-base 在新版 LuCI 已移除」是查错目录——
+ #   它在 openwrt/luci 的 libs/luci-lib-base/（HTTP 200），modules/ 下才是 404。
+
+--- nwrt/docs/修复日志-全量合并-R1-R179.md ---
+--- b5df1f8/nwrt/docs/修复日志-全量合并-R1-R179.md
++++ R201/nwrt/docs/修复日志-全量合并-R1-R179.md
+@@ -5918,2 +5918,85 @@
+ 静态核验 + 结构化日志 + 改前/改后同形态装配桩；真实 `make defconfig` 在 runner 完整 feeds 树上的结果、真 `make`、实机刷机与长稳未实测。
+ 
++---
++
++## R201 / #44：断 luci 元包依赖链（参考 5.4 好仓 r29.26）+ luci-app 白名单
++
++> 用户贴 #44 日志：`[gen-config] R49 分级校验 PASS：12/12 …` 后
++> `Error: luci-app-* 出现 3 个，插件精简被破坏` → `[assemble] gen-config.sh 失败（真实 rc=1）`。
++> 线上固件仓 HEAD `b5df1f8`（377 文件）与 **R200 目标树逐字节一致、0 差异**（本轮没有误传碎片）；
++> 主题仓 HEAD/tag `0bb2110` = v1.0.40，但 6.18 两件接线补丁 sha 未变（`9f937a9f…` / `ce4ae536…`），固件仓已逐字节一致。
++
++### 一、上传核验
++R200 补丁完全正确：`CFG_DIR` 已按脚本自身目录定位、命名 `6.18-R200`、`125/125`、主日志 `## R200`、CHECKSUMS 376 条齐。**#44 不是上传失败、不是路径错位、不是主题包**——是 R200 修好后第一次让 `make defconfig` 真正跑完整树，暴露出下一层 `luci` 元包依赖链。
++
++### 二、根因（上游源码实证，与日志「3 个」精确对上）
++
++`openwrt/luci @ master`（= 25.12/6.18 用的 feed）实读：
++
++```
++collections/luci/Makefile         LUCI_DEPENDS:= +luci-light +luci-app-package-manager
++collections/luci-light/Makefile   LUCI_DEPENDS:= +IPV6:luci-proto-ipv6 +luci-app-firewall
++                                  +luci-mod-admin-full +luci-proto-ppp +luci-theme-bootstrap
++                                  +rpcd-mod-rrdns +uhttpd +uhttpd-mod-ubus
++applications/luci-app-package-manager/Makefile  PKG_PROVIDES:=luci-app-opkg
++```
++
++本仓 `flyfish-6.18-nss.seed:19` 写 `CONFIG_PACKAGE_luci=y`，defconfig 把
++`luci-app-firewall` / `luci-app-package-manager` **select 回 `=y`**，加上本仓明确要的
++`luci-app-ttyd`，正好 **3 个** `CONFIG_PACKAGE_luci-app-*=y`；`gen-config.sh` 第 7 段旧护栏
++`N=$(grep -c '^CONFIG_PACKAGE_luci-app-' "$OUT"); [ "$N" -le 1 ]` 于是停编。
++日志里「R49 分级校验 PASS」在前、「出现 3 个」在后，正是第 6.6 段过、第 7 段挂的顺序。
++
++### 三、参考 5.4 好仓（用户点名）
++`gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010` @ `6d247190`（"他那是好的"）：
++- `tools/check-no-protocols.py` 的 r29.26 注释实证同一条链：`luci` 元包的 `LUCI_DEPENDS` 含
++  `+luci-app-firewall +luci-app-opkg +luci-proto-ppp` 等；defconfig 会 select 回 `=y`，
++  即使 repair 关掉，ipk 的 Depends 仍指向它们 → `package/install satisfy_dependencies_for` Error 255。
++  **根治：不编 luci 元包，只编 luci-base / luci-mod-* / luci-lib-* / luci-app-ttyd 等模块。**
++- `config/.config.vs010:4661` 正是 `# CONFIG_PACKAGE_luci is not set`；
++  `:6220` 正是 `CONFIG_PACKAGE_uhttpd-mod-ubus=y`（LuCI 后台 ubus 通道）。
++- 5.4 用 `MUST_OFF` / `KEEP` 白名单，不靠"数 luci-app 个数"——本轮把 6.18 第 7 段也改成白名单口径。
++
++### 四、修法（只动固件仓 12 个文件，主题仓零改动）
++
++- `flyfish-6.18-nss.seed`：`CONFIG_PACKAGE_luci=y` → `# CONFIG_PACKAGE_luci is not set`（断链）；
++  显式补 `CONFIG_PACKAGE_uhttpd-mod-ubus=y`（元包关掉后不再被 select）。
++- `common.seed`：补 `# CONFIG_PACKAGE_luci-app-package-manager is not set` / `# CONFIG_PACKAGE_luci-light is not set`，
++  防 defconfig 再 select 回来。
++- `gen-config.sh` 第 7 段：旧「计数 ≤1」→ **白名单**：唯一允许 `luci-app-ttyd`，其余逐项报名字停编
++  （**不放宽**插件精简口径）；并加元包是否显式关闭的提示、打印实际白名单。
++- `wds-ap.fragment`：补 R201 勘误（原注释说「上游 h3c.config 的 `CONFIG_PACKAGE_luci=y` 已拉起…」是过时口径，
++  本仓基底是 common.config 不拼 h3c.config；不写回元包）。
++- 门禁两份：命名 `6.18-R201`、`130/130`、新增 **㉗ 5 项防回归**（断元包/ubus/白名单/主件 R348/命名与日志）；
++  两份 build.yml 命名 + R201 复盘注释；README / 现行清单同步；主日志追加本章节；CHECKSUMS(376) + 全仓清单重算。
++
++**一字未动**：主题仓两件接线补丁、转发版、shim v2、3 套矩阵/6 份固件、只留5、只关 IPv6 底座、
++DTS/BDF/dtsi 本仓存档、LED 3 件、86MB 离线包、3 个 U-Boot、14 个固定文件、首页介绍正文、
++12 项 A 级 MUST / NSS 12.2+LOW / 28 项剔除 / 单机型 / R181 .config 最小契约、编译 step 与 -j1 降级链。
++
++### 五、实证（改前/改后同形态桩）
++构造「仓根 + `nwrt/` + `openwrt/`（上游 PIN 树最小形态）」，`make defconfig` 桩按
++openwrt/luci 真实 `LUCI_DEPENDS` 模拟 select + last-fragment-wins 规整，跑 `assemble-config.sh --device rax3000q`：
++
++| | 改前（线上 `b5df1f8` = R200） | 改后（R201） |
++|---|---|---|
++| R49 分级校验 | PASS：12/12 + 12.2/LOW + 28 项必不在 + 单机型 | 同 PASS |
++| 第 7 段 | `::error::luci-app-* 出现 3 个，插件精简被破坏`，rc=1（**与用户日志逐字一致**） | `luci-app 白名单 OK：luci-app-ttyd（仅 ttyd，元包断链）` |
++| .config 三个 luci-app | `ttyd` / `luci-app-firewall` / `luci-app-package-manager` | 只剩 `ttyd` |
++| 元包 / ubus | `CONFIG_PACKAGE_luci=y` | `# CONFIG_PACKAGE_luci is not set` + `CONFIG_PACKAGE_uhttpd-mod-ubus=y` |
++| 全链 | 挂 | rc=0：`RESULT: OK … nss_pkgs=12/12` → `[assemble] R181 .config 契约 PASS` |
++
++其余：`ci-gate 130/130`（两份）、`check-principles 6/6`、日志合并干净、0 碎片；
++YAML OK、两份 workflow/门禁逐字节一致、16 run 块 + 47 sh + 28 py 语法 0 失败；
++v1.0.38 口径 50 文件 `ADBd` 桩跑 R201 接入链 rc=0；线上 `b5df1f8` 基线 + 本补丁 → 目标树 `diff -qr` 零差异。
++
++### 六、下次编译/修复参考
++1. `CONFIG_PACKAGE_luci=y` **不许写回**任何 seed/fragment（25.12 元包依赖链必定拉回 2 个 luci-app）。
++2. 第 7 段口径是**白名单**（唯一 ttyd），不是计数；新增允许的 luci-app 必须同步白名单与门禁 ㉗。
++3. Assemble 再红：artifact `compile-log-<机型>-<runid>` 里 `nwrt-gen-config.log` 第一处 `::error::` 即真因。
++4. 主题仓再发接线补丁：覆盖主件后同步门禁 6 处 sha 锚点 + 重算 CHECKSUMS。
++
++### 七、边界
++静态核验 + 上游 luci Makefile 源码 + 5.4 好仓实证 + 改前/改后装配桩；真实 `make defconfig` 在 runner
++完整 feeds 树上的结果、真 `make`、实机刷机与长稳未实测。
++
+
+--- nwrt/scripts/ci-gate.sh ---
+--- b5df1f8/nwrt/scripts/ci-gate.sh
++++ R201/nwrt/scripts/ci-gate.sh
+@@ -127,9 +127,9 @@
+ _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
+ ck('⑪ 定位产物一次收两类 + head -5',
+-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R200"')))
++   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R201"')))
+ ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
+ ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
+-   '${{ matrix.device }}-6.18-R200' in str(_up.get('with',{}).get('name','')) if _up else False
+-   and 'TAG="${DEV}-6.18-R200"' in y and 'VS010-6.18-R183' not in y)
++   '${{ matrix.device }}-6.18-R201' in str(_up.get('with',{}).get('name','')) if _up else False
++   and 'TAG="${DEV}-6.18-R201"' in y and 'VS010-6.18-R183' not in y)
+ ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
+ _rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
+@@ -252,10 +252,10 @@
+ ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
+    bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
+-   and 'DHCP 服务端' in _sum and '6.18-R200-factory.bin' in _sum and '选择模式后' in _sum)
++   and 'DHCP 服务端' in _sum and '6.18-R201-factory.bin' in _sum and '选择模式后' in _sum)
+ ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
+-   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R200','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
++   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R201','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+ ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
+-   all(k in y for k in ('rax3000q-6.18-R200-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
+-   and 'rax3000q-6.18-R200' in _rd and 'rax3000q-6.18-R200' in _cur)
++   all(k in y for k in ('rax3000q-6.18-R201-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
++   and 'rax3000q-6.18-R201' in _rd and 'rax3000q-6.18-R201' in _cur)
+ ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
+    'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
+@@ -339,5 +339,5 @@
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+    and all(k not in y for k in ('install-ztjm-pkgs.sh','sync-ztjm-theme.sh','ztjm-preflight.sh'))
+-   and '6.18-R200' in y and '6.18-R200' in _rd and '6.18-R200' in _cur)
++   and '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur)
+ 
+ # ㉒ R196 / #39：apk-tools v3 ADB 容器（ADBd）编译期解包防回归
+@@ -361,5 +361,5 @@
+    and hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+ ck('㉒ 命名 R198 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
+-   '6.18-R200' in y and '## R196' in _main and 'R196' in _cur
++   '6.18-R201' in y and '## R196' in _main and 'R196' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+ 
+@@ -379,5 +379,5 @@
+    not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ ck('㉓ 命名 R198 + 主日志 R198 章节 + 现行清单 R198 定调行 + 两份门禁一致',
+-   '6.18-R200' in y and '## R200' in _main and 'R200' in _cur
++   '6.18-R201' in y and '## R201' in _main and 'R201' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+ 
+@@ -397,6 +397,6 @@
+    hashlib.sha256(_i24.encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
+    and hashlib.sha256(_k24.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+-ck('㉔ 主日志 ## R200 + 现行清单 R200 口径 + 舱内 0 碎片',
+-   '## R200' in _main and 'R200' in _cur and 'R347' in _cur and '125/125' in _cur
++ck('㉔ 主日志 ## R201 + 现行清单 R201 口径 + 舱内 0 碎片',
++   '## R201' in _main and 'R201' in _cur and 'R347' in _cur and '130/130' in _cur
+    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ 
+@@ -410,11 +410,11 @@
+ ck('㉕ 主件 = 主题仓 v1.0.39 / R348 现行版（sha 锚点）',
+    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410')
+-ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+6.18-R200',
++ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+6.18-R201',
+    'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y and "ZTJM_STRICT: '1'" in y
+    and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py')
+-   and '6.18-R200' in y and '6.18-R200' in _rd and '6.18-R200' in _cur
++   and '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+-ck('㉕ 主日志 ## R200 + 现行清单 R200 口径 + 0 碎片',
+-   '## R200' in _main and 'R200' in _cur and '125/125' in _cur
++ck('㉕ 主日志 ## R201 + 现行清单 R201 口径 + 0 碎片',
++   '## R201' in _main and 'R201' in _cur and '130/130' in _cur
+    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ 
+@@ -429,11 +429,11 @@
+    'CONFIG_PACKAGE_apk=y' not in _gc26 and 'CONFIG_USE_APK=y' in _gc26
+    and 'mr3000d-ci) CUR=cmcc_mr3000d-ci; OTH=cucc_vs010 ;;' in _gc26)
+-ck('㉖ 主件仍 = 主题仓 v1.0.39 / R348 + 接入链一字未动',
++ck('㉖ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
+    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
+    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
+    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
+-ck('㉖ 命名 R200 + 两份 workflow/门禁一致 + 主日志 ## R200 + 现行清单 R200',
+-   '6.18-R200' in y and '6.18-R200' in _rd and '6.18-R200' in _cur
+-   and '## R200' in _main and '125/125' in _cur
++ck('㉖ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
++   '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
++   and '## R201' in _main and '130/130' in _cur
+    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+@@ -441,4 +441,26 @@
+    not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+ 
++# ㉗ R201 / #44：断 luci 元包依赖链（参考 5.4 好仓 r29.26）+ luci-app 白名单 防回归
++_s27=rd('nwrt/config/flyfish-6.18-nss.seed'); _c27=rd('nwrt/config/common.seed')
++_g27=rd('nwrt/config/gen-config.sh'); _f27=rd('nwrt/config/wds-ap.fragment')
++ck('㉗ seed 不编 luci 元包 + 显式补 uhttpd-mod-ubus（5.4 好仓同款）',
++   '# CONFIG_PACKAGE_luci is not set' in _s27 and 'CONFIG_PACKAGE_luci=y' not in _s27
++   and 'CONFIG_PACKAGE_uhttpd-mod-ubus=y' in _s27)
++ck('㉗ common.seed 补 luci-app-package-manager / luci-light 显式关 + fragment R201 勘误',
++   '# CONFIG_PACKAGE_luci-app-package-manager is not set' in _c27
++   and '# CONFIG_PACKAGE_luci-light is not set' in _c27 and 'R201 勘误' in _f27)
++ck('㉗ gen-config 第 7 段改白名单（旧计数 ≤1 已废）',
++   'luci-app 白名单 OK' in _g27 and 'BAD="$BAD $a"' in _g27
++   and 'luci-app-* 出现' not in _g27 and "grep -qxF '# CONFIG_PACKAGE_luci is not set'" in _g27)
++ck('㉗ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
++   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
++   and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
++   and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
++ck('㉗ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
++   '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
++   and '## R201' in _main and '130/130' in _cur
++   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
++   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
++
+ print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
+ sys.exit(1 if F else 0)
+

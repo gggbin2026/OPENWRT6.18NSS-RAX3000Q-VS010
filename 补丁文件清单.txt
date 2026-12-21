@@ -1,0 +1,26 @@
+rax3000q-6.18-R201 累积补丁文件清单（逐文件字节数 + SHA256）
+生成时间: 2026-12-21
+基线: 线上 b5df1f8（R200 已上传版，377 文件 / 0 碎片）
+新增 0 / 修改 13 / 删除 0
+
+── 修改 ──
+  ~     28912  5837b593f4df5890a362bd7ac544450c58a43034444cb71740be9f86e241dbe4  .github/workflows/build.yml
+  ~     40737  136526afc2b7cfbdf6b9e35450edc2bebe3eeb3d6a52a0ac308b42ca12c3c35d  CHECKSUMS.sha256
+  ~     15533  6ec56285dc521ebd0ac22718700a63c147340158028ecf5867829bb1c9a26791  README.md
+  ~     20752  181e02f1a2562c35c3b8ed29ad0194747adc11d1c9f3eb4d5e892dd7ee7a3fbf  VS010-6.18-配置清单-R179.md
+  ~     27682  f2709d7423953878f42ab36dec3bc78524811b3516bf069848bc373bdd3a3e3c  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+  ~     38494  8d3120fab583f0957ed3ec102ce1f2762e0aa36c8d10b77e3254b74fe8815178  ci-gate.sh
+  ~     28912  5837b593f4df5890a362bd7ac544450c58a43034444cb71740be9f86e241dbe4  nwrt/.github/workflows/build.yml
+  ~      5488  acb236be3d1f5227b78bea6162a8fe93b9508f210ad782f0fa76615361666257  nwrt/config/common.seed
+  ~      5731  f6285406380bf9c1e5956697d7ea5d7e5ae675ca3e00603297410f508d471d64  nwrt/config/flyfish-6.18-nss.seed
+  ~     19793  c955a05891480c9ae7bdc0292df30f868a1330e40783add25d9905993d1a6d9d  nwrt/config/gen-config.sh
+  ~     13195  0e49f0c09e7cc365ca95808e5252cc6d702bd4d78250084050a52a3da55382c4  nwrt/config/wds-ap.fragment
+  ~    515438  cf80b9d50dc1e26cff5cad49d55b495cea158db7bc0d1707f5e6c78ad976df79  nwrt/docs/修复日志-全量合并-R1-R179.md
+  ~     38494  8d3120fab583f0957ed3ec102ce1f2762e0aa36c8d10b77e3254b74fe8815178  nwrt/scripts/ci-gate.sh
+
+── 新增 ──
+
+── 删除 ──
+  （无：线上基线干净，无误传碎片）
+
+总计 13 个变更文件 / 799161 字节 / 0 删除项

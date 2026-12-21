@@ -16,7 +16,14 @@ CONFIG_TARGET_MULTI_PROFILE=y
 CONFIG_TARGET_PER_DEVICE_ROOTFS=y
 
 # ── ③ 底座：LuCI + TTYD + UBNT 底资源（bootstrap 是 @import 底，不是呈现主题） ──
-CONFIG_PACKAGE_luci=y
+# R201 / #44：🔴 不编 luci 元包（5.4 好仓 r29.26 实证口径）。
+#   openwrt/luci master collections/luci/Makefile: LUCI_DEPENDS:=+luci-light +luci-app-package-manager
+#   luci-light 又 DEPENDS +luci-app-firewall +luci-proto-ppp +rpcd-mod-rrdns +uhttpd-mod-ubus …
+#   → defconfig 把 luci-app-firewall / luci-app-package-manager select 回 =y，加上本仓
+#   luci-app-ttyd 正好 3 个 → 第 7 段「luci-app-* 出现 3 个」停编（#44 的 12 errors）。
+#   根治按 5.4 仓：断元包依赖链，只编 luci-base / luci-mod-* / luci-compat / luci-app-ttyd 模块。
+#   线上 5.4 好仓 config/.config.vs010:4661 同为 `# CONFIG_PACKAGE_luci is not set`。
+# CONFIG_PACKAGE_luci is not set
 CONFIG_PACKAGE_luci-base=y
 CONFIG_PACKAGE_luci-theme-bootstrap=y
 CONFIG_LUCI_LANG_zh_Hans=y
@@ -24,6 +31,9 @@ CONFIG_PACKAGE_ttyd=y
 CONFIG_PACKAGE_luci-app-ttyd=y
 CONFIG_PACKAGE_dropbear=y
 CONFIG_PACKAGE_uhttpd=y
+# R201：元包关掉后 uhttpd-mod-ubus 不再被 luci-light select，显式补
+#   （5.4 好仓 config/.config.vs010:6220 同为 =y；LuCI 后台 ubus 通道必需）。
+CONFIG_PACKAGE_uhttpd-mod-ubus=y
 CONFIG_PACKAGE_apk=y
 # 唯一保留的上游附加包：256MB 防 OOM（README 实测）
 CONFIG_PACKAGE_zram-swap=y

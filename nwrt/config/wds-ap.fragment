@@ -31,6 +31,10 @@
 # ── ① 底座 ──
 # 上游 h3c.config 的 CONFIG_PACKAGE_luci=y 已经拉起 luci-base +
 # luci-mod-* + 默认主题，不再重复显式写。
+# R201 勘误：本仓基底是上游 common.config（不拼 h3c.config），这句是历史口径；
+#   且 luci 元包在 25.12 会 select 回 luci-app-firewall / luci-app-package-manager，
+#   与「插件少」冲突（#44 真因）。现行口径：flyfish seed 关元包，只编模块 +
+#   uhttpd-mod-ubus；本片段不写 CONFIG_PACKAGE_luci，勿按上面注释补回来。
 # 勘误（R55）：R54r2 说「luci-lib-base 在新版 LuCI 已移除」是查错目录——
 #   它在 openwrt/luci 的 libs/luci-lib-base/（HTTP 200），modules/ 下才是 404。
 #   不显式写它是因为 luci-lua-runtime 会依赖拉起，写了反而多一条被

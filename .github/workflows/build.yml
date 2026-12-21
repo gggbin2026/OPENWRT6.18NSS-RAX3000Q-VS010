@@ -6,7 +6,7 @@
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
 # ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R200-<大小标识>.zip）。
+#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R201-<大小标识>.zip）。
 #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
 #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
 #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
@@ -242,6 +242,12 @@ jobs:
             echo "::warning::[ztjm-pre] API 资产预下载不可用，回退主题仓 ztjm-latest-fetch 三路链"
             unset ZTJM_LOCAL_PKG
           fi
+          # R201 / #44 复盘：R200 修好 seed 路径后，defconfig 全过、R49 分级校验 PASS，
+          #   最后挂在「luci-app-* 出现 3 个」。根因是 flyfish seed 的 CONFIG_PACKAGE_luci=y
+          #   元包依赖链（openwrt/luci: luci → +luci-light +luci-app-package-manager；
+          #   luci-light → +luci-app-firewall …）把 2 个 luci-app select 回 =y，加上 ttyd 共 3 个。
+          #   参考 5.4 好仓 r29.26 根治：不编 luci 元包，只编模块 + uhttpd-mod-ubus；
+          #   gen-config 第 7 段从「计数 ≤1」改白名单（唯一 ttyd）。主题包链一字未动。
           # R200 / #43 复盘：#42 修完后 Assemble .config 又挂在
           #   gen-config.sh: line 95: <仓根>/config/common.seed: No such file or directory。
           #   根因是 gen-config.sh 用 W 拼 config/ 路径，而 assemble-config.sh 传 W=仓根，
@@ -359,7 +365,7 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-6.18-R200"
+          TAG="${DEV}-6.18-R201"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -399,7 +405,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-6.18-R200
+          name: ${{ matrix.device }}-6.18-R201
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -434,7 +440,7 @@ jobs:
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-6.18-R200-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R200-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-6.18-R201-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R201-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""
