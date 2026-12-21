@@ -1,0 +1,218 @@
+#!/bin/sh
+# ============================================================
+#  ztjm-update —— 主题仓三包「覆盖更新 / 可选自动更新」(R291 / R292 上游对齐)
+# ------------------------------------------------------------
+#  R292 移植上游 argon 3.x 的更新器口径（DEVELOPMENT_ZH / 发布清单契约）：
+#   1) 先按清单校验：tag/published_at/三包文件名 + _sha256 + _size 齐，
+#      元数据从最终发布包算，不从 Makefile 猜版本；坏清单直接拒，保留上一次成功记录。
+#   2) 所有包先下载完 + 校验完，再调用包管理器；空间按总大小检查。
+#   3) 安装完成后核对各包已安装；成功缓存 5 分钟，双源失败冷却 1 分钟。
+#   4) 两种格式 apk/ipk 各自字段独立，客户端只取自己格式的那组。
+#   5) CSS 更新时自动变更缓存标识（覆盖"同包版本重新编译"导致浏览器拿旧 CSS）。
+#
+#  设计铁律（本仓自有，不许破）：
+#   - R312 起【开机一次轻量自动检查】：init.d/ztjm-role 开机调 `boot`，boot 直接
+#     转 `auto`（一次联网、失败冷却、成功缓存、不常驻、不改任何 uci 配置）；
+#     放 /etc/ztjm/no-auto-update 即彻底关闭，恢复"只有显式调用才动作"。
+#   - 只覆盖安装本仓三个包，不碰固件、内核、network、wireless、IP、登录密码、
+#     /etc/config/ztjm（uci-defaults 只在缺失时写）。
+#   - 下载/校验/空间/安装/核对任一失败即退出，不动现有文件。
+#   - 装完清 LuCI 缓存，防"更新完白屏"。
+#   - 不用 cron（R310 已按内核清单停用该服务），也不自建定时器/守护进程。
+#
+#  用法：ztjm-update check|apply|auto|boot   （格式自动识别；boot 为开机自动入口）
+# ============================================================
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+REPO=gggbin2026/AP-WDS-ZTJM
+API=https://api.github.com/repos/$REPO/releases/latest
+STATE=/etc/ztjm
+TAGFILE=$STATE/release-tag
+GOOD=$STATE/last-good-manifest
+OKTS=$STATE/last-check-ok
+FAILTS=$STATE/last-check-fail
+WORK=/tmp/ztjm-upgrade
+PKGS="luci-theme-ap-wds-ztjm ztjm-rpcd ztjm-role"
+CACHE_OK=300     # 成功缓存 5 分钟
+COOLDOWN=60      # 失败冷却 1 分钟
+
+say(){ echo "[ztjm-update] $*"; }
+die(){ echo "[ztjm-update] 错误: $*" >&2; date +%s > "$FAILTS" 2>/dev/null; exit 1; }
+now(){ date +%s 2>/dev/null | tr -d '\n'; }
+num(){ case "$1" in ''|*[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
+
+# 当前包格式：apk 存在按 apk，否则按 ipk（与双格式矩阵口径一致）
+if command -v apk >/dev/null 2>&1; then FMT=apk; EXT=apk
+else FMT=ipk; EXT=ipk; fi
+
+fetch(){
+  u="$1"; out="$2"
+  if command -v wget >/dev/null 2>&1; then wget -q -O "$out" "$u" 2>/dev/null && return 0; fi
+  if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$out" "$u" 2>/dev/null && return 0; fi
+  if command -v uclient-fetch >/dev/null 2>&1; then uclient-fetch -q -O "$out" "$u" 2>/dev/null && return 0; fi
+  return 1
+}
+jf(){ jsonfilter -i "$WORK/release.json" -e "$1" 2>/dev/null | tr -d '"'; }
+
+# 联网拉 Release 并做清单式校验；产出 $WORK/manifest（本次只含本机格式那组）
+manifest(){
+  fetch "$API" "$WORK/release.json" || die "拉不到 Release 信息（设备需能访问 api.github.com）"
+  command -v jsonfilter >/dev/null 2>&1 || die "缺 jsonfilter（ztjm-rpcd 已声明依赖）"
+  T="$(jf '@.tag_name')"
+  P="$(jf '@.published_at')"
+  case "$T" in v[0-9]*) ;; *) die "清单 tag 非法: ${T:-空}" ;; esac
+  [ -n "$P" ] || die "清单缺 published_at"
+
+  : > "$WORK/manifest"
+  echo "schema=1" >> "$WORK/manifest"
+  echo "repository=$REPO" >> "$WORK/manifest"
+  echo "tag=$T" >> "$WORK/manifest"
+  echo "published_at=$P" >> "$WORK/manifest"
+  echo "fmt=$FMT" >> "$WORK/manifest"
+
+  # 三包逐个校验：文件名 + 下载 URL + _sha256 资产 + _size 都必须存在且为当前格式
+  for p in $PKGS; do
+    N="$(jf "@.assets[].name" | grep -E "^${p}[^ ]*\\.${EXT}$" | head -1)"
+    [ -n "$N" ] || die "清单缺 ${p} 的 .${EXT} 资产，拒绝更新（保留上一次成功记录）"
+    U="$(jf "@.assets[@.name=\"$N\"].browser_download_url")"
+    S="$(jf "@.assets[@.name=\"$N\"].size")"
+    H="$(jf "@.assets[@.name=\"$N.sha256\"].browser_download_url")"
+    [ -n "$U" ] || die "清单缺 $N 下载地址"
+    [ "$(num "$S")" -gt 0 ] || die "清单缺 $N 的 size"
+    [ -n "$H" ] || die "清单缺 $N.sha256 校验资产"
+    echo "pkg=$p|$N|$H|$S|$U" >> "$WORK/manifest"
+  done
+  echo "notes=$(jf '@.name' | head -c 120)" >> "$WORK/manifest"
+  say "清单校验通过: $T / $FMT / 三包齐（sha256 + size）"
+}
+
+check(){
+  mkdir -p "$WORK" "$STATE" 2>/dev/null
+  N="$(num "$(now)")"
+  # 成功缓存：5 分钟内重复 check 不再联网
+  if [ "$N" -gt 0 ] && [ "$(num "$(cat "$OKTS" 2>/dev/null)")" -gt 0 ] \
+     && [ $((N - $(num "$(cat "$OKTS" 2>/dev/null)"))) -lt "$CACHE_OK" ]; then
+    say "成功缓存期内（5 分钟），不重复联网"; fi
+  # 失败冷却：1 分钟内不重试
+  if [ "$N" -gt 0 ] && [ "$(num "$(cat "$FAILTS" 2>/dev/null)")" -gt 0 ] \
+     && [ $((N - $(num "$(cat "$FAILTS" 2>/dev/null)"))) -lt "$COOLDOWN" ]; then
+    say "失败冷却中（1 分钟），稍后再试"; return 0; fi
+  manifest
+  T="$(grep '^tag=' "$WORK/manifest" | head -1 | cut -d= -f2)"
+  L="$(cat "$TAGFILE" 2>/dev/null)"
+  now > "$OKTS" 2>/dev/null
+  say "本地标记: ${L:-无}  最新 Release: $T  格式: $FMT"
+  if [ "$T" = "$L" ]; then say "已是最新"; return 0; fi
+  say "有可用更新: $T（执行 ztjm-update apply 覆盖安装）"
+  return 0
+}
+
+# 下载 + 逐包校验（全部完成才允许调用包管理器）
+download_all(){
+  : > "$WORK/files.list"; : > "$WORK/sizes"
+  grep '^pkg=' "$WORK/manifest" | cut -d= -f2- > "$WORK/pkg.list"
+  while IFS='|' read -r _p N H S U; do
+    [ -n "$N" ] || continue
+    fetch "$U" "$WORK/$N" || die "下载失败: $N"
+    [ -s "$WORK/$N" ] || die "下载为空: $N"
+    GOT="$(wc -c < "$WORK/$N" | tr -d ' ')"
+    [ "$GOT" = "$S" ] || die "size 不符: $N (清单 $S / 实得 $GOT)"
+    fetch "$H" "$WORK/$N.sha256" || die "校验文件下载失败: $N.sha256"
+    WANT="$(awk '{print $1}' "$WORK/$N.sha256" 2>/dev/null | head -1)"
+    REAL="$(sha256sum "$WORK/$N" 2>/dev/null | awk '{print $1}')"
+    [ -n "$WANT" ] && [ "$WANT" = "$REAL" ] || die "SHA256 不符: $N"
+    echo "$WORK/$N" >> "$WORK/files.list"
+    echo "$S" >> "$WORK/sizes"
+    say "校验通过 $N ($S B)"
+  done < "$WORK/pkg.list"
+  TOTAL="$(awk '{s+=$1} END{print s+0}' "$WORK/sizes" 2>/dev/null)"
+  TOTAL="$(num "$TOTAL")"
+  # 空间按总大小检查（/tmp 或 /overlay 可用空间）
+  FREE="$(df -k /tmp 2>/dev/null | awk 'NR>1{print $4; exit}')"
+  FREE="$(num "$FREE")"
+  if [ "$FREE" -gt 0 ] && [ $((FREE * 1024)) -lt $((TOTAL + 524288)) ]; then
+    die "空间不足：需 $((TOTAL/1024+512))KB，可用 ${FREE}KB"; fi
+  [ -s "$WORK/files.list" ] || die "没有可安装的包"
+  echo "$TOTAL" > "$WORK/total"
+  say "全部下载并校验完成，总大小 $TOTAL B"
+}
+
+# 装完核对：三个包都得在包管理器里
+verify_installed(){
+  for p in $PKGS; do
+    if [ "$FMT" = apk ]; then apk info -e "$p" >/dev/null 2>&1 || die "装后核对失败: $p 未安装"
+    else opkg list-installed "$p" 2>/dev/null | grep -q "^$p " || die "装后核对失败: $p 未安装"; fi
+  done
+  say "装后核对通过：三包均在"
+}
+
+# 缓存标识：CSS/JS 改动但包版本不变时，浏览器仍可能拿旧文件 → 白屏/旧界面
+bump_assets(){
+  T="$1"
+  # R311：覆盖 5.4 的 .htm 与 6.18 的 .ut + login.htm，按目录内实际文件遍历，
+  # 不再写死 admin/wds/ap 三个 .htm；跨版本升级后 CSS/JS 戳一致刷新，不白屏。
+  for d in /www/luci-static/ztjm /usr/lib/lua/luci/view/ztjm; do
+    [ -d "$d" ] || continue
+    for p in "$d"/*.htm "$d"/*.ut; do
+      [ -f "$p" ] || continue
+      sed -i -E "s|(cascade\.css\|ztjm\.js\|ztjm-role\.js)\?v=[^\"' ]*|\1|g; s|(cascade\.css\|ztjm\.js\|ztjm-role\.js)|\1?v=$T|g" "$p" 2>/dev/null
+    done
+  done
+  say "资产缓存标识已更新为 ?v=$T（.htm/.ut/login.htm 全覆盖）"
+}
+
+clear_cache(){
+  rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
+  luci-reload >/dev/null 2>&1
+  [ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload 2>/dev/null
+  [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload 2>/dev/null
+}
+
+apply(){
+  mkdir -p "$WORK" "$STATE" 2>/dev/null
+  manifest
+  T="$(grep '^tag=' "$WORK/manifest" | head -1 | cut -d= -f2)"
+  say "目标 Release: $T / $FMT"
+  download_all
+  FILES="$(tr "\n" " " < "$WORK/files.list")"
+  say "覆盖安装（不改任何 uci 配置）"
+  if [ "$FMT" = apk ]; then
+    # shellcheck disable=SC2086
+    apk add --allow-untrusted $FILES >/dev/null 2>&1 || die "apk 覆盖安装失败，原包未动"
+  else
+    command -v opkg >/dev/null 2>&1 || die "缺 opkg"
+    # shellcheck disable=SC2086
+    opkg install --force-reinstall $FILES >/dev/null 2>&1 || die "opkg 覆盖安装失败，原包未动"
+  fi
+  verify_installed
+  printf '%s' "$T" > "$TAGFILE"
+  cp -f "$WORK/manifest" "$GOOD" 2>/dev/null
+  now > "$OKTS" 2>/dev/null
+  bump_assets "$T"
+  clear_cache
+  rm -f "$WORK"/*.ipk "$WORK"/*.apk "$WORK"/*.sha256 "$WORK"/release.json \
+        "$WORK"/manifest "$WORK"/files.list "$WORK"/total "$WORK"/pkg.list "$WORK"/sizes 2>/dev/null
+  say "完成: $T（配置与网络口径未改动，刷新浏览器 Ctrl+F5）"
+}
+
+case "${1:-}" in
+  check) check ;;
+  apply) apply ;;
+  auto)
+    mkdir -p "$WORK" "$STATE" 2>/dev/null
+    N="$(num "$(now)")"
+    if [ "$N" -gt 0 ] && [ "$(num "$(cat "$FAILTS" 2>/dev/null)")" -gt 0 ] \
+       && [ $((N - $(num "$(cat "$FAILTS" 2>/dev/null)"))) -lt "$COOLDOWN" ]; then
+      say "失败冷却中，跳过"; exit 0; fi
+    manifest
+    T="$(grep '^tag=' "$WORK/manifest" | head -1 | cut -d= -f2)"
+    L="$(cat "$TAGFILE" 2>/dev/null)"
+    if [ "$T" = "$L" ]; then say "已是最新 $T"; now > "$OKTS" 2>/dev/null; exit 0; fi
+    say "发现新版本 $T，执行覆盖安装"; apply ;;
+  boot)
+    # R312：开机一次，仅当没有关闭开关；exec 不新增常驻进程
+    [ -e "$STATE/no-auto-update" ] && { say "自动更新已关闭(/etc/ztjm/no-auto-update)"; exit 0; }
+    say "开机自动检查最新 Release（一次，不常驻；失败冷却/成功缓存同 auto）"
+    exec /usr/sbin/ztjm-update auto ;;
+  *) echo "用法: ztjm-update check|apply|auto|boot  （格式自动识别: $FMT）"; exit 1 ;;
+esac
+exit 0

@@ -1,0 +1,18 @@
+#!/bin/sh /etc/rc.common
+# ztjm-role 开机收敛：按已存角色回灌配置（不切角色、不起回滚看门狗）
+# 角色只由用户点击/命令行改变，开机不擅自改角色
+START=96
+STOP=10
+USE_PROCD=0
+
+start() {
+	[ -x /usr/sbin/ztjm-role ] || return 0
+	/usr/sbin/ztjm-role boot
+	# R312 开机一次轻量自动更新：不常驻、不建 cron、只查/覆盖本仓三包；
+	# 放 /etc/ztjm/no-auto-update 即关闭（默认开），失败冷却与成功缓存由更新器自己管。
+	[ -e /etc/ztjm/no-auto-update ] || { [ -x /usr/sbin/ztjm-update ] && \
+		( /usr/sbin/ztjm-update boot >/dev/null 2>&1 & ); }
+}
+
+# 回滚看门狗需要的 sleep 是短时后台，不常驻进程，省内存（你固件常驻仅 vs010-tick 的口径）
+boot() { start; }
