@@ -1,1 +1,0 @@
-{ "kernel":"6.18", "release":"R190", "template":"ucode", "static":["cascade.css","nwrt-page.css","nwrt-page.js","nwrt-hw.css","nwrt-hw.js","icons.svg"], "cascade_selfcontained":true, "no_bootstrap_import":true, "lua_residue":"forbidden", "login_shared":"login.htm" }
