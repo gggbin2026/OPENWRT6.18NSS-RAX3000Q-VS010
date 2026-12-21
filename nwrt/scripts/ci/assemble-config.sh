@@ -118,8 +118,20 @@ fi
 CFG="$OPENWRT_DIR/.config"
 [ -s "$CFG" ] || die "R181 .config 为空/不存在（gen-config 或二次 defconfig 没产出）"
 grep -qxF 'CONFIG_TARGET_qualcommax_ipq50xx=y' "$CFG" || die "R181 .config 缺 qualcommax/ipq50xx 目标"
-ND=$(grep -cE '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_.*=y$' "$CFG" || true)
-[ "$ND" = "1" ] || die "R181 .config 机型数应为 1，实为 $ND（多机型会撑爆 256MB rootfs）"
+# R202 / #45：🔴 机型符号真值口径是 CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_<dev>
+#   （上游 h3c.config / gen-config 第 128 行 / 6.6 段单机型校验 / fragment 的
+#    CONFIG_TARGET_DEVICE_PACKAGES_* 全是这个前缀）。
+#   旧前缀 CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_<dev> 是【单 profile 的 choice 符号】，
+#   本仓 CONFIG_TARGET_MULTI_PROFILE=y 时 Kconfig 隐藏它 → defconfig 直接规整掉，
+#   拿它数机型必然 0（#45 三个 job 全挂在「机型数应为 1，实为 0」）。
+#   gen-config 第一次 defconfig 后 R49 PASS 靠的就是真值符号，不是这个幽灵 choice。
+ND=$(grep -cE '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_[^=]+=y$' "$CFG" || true)
+[ "$ND" = "1" ] || {
+  echo "::error::[assemble] R181 机型符号诊断（两种前缀实际行，最多 20 行）"
+  grep -E '^CONFIG_TARGET_(DEVICE_)?qualcommax_ipq50xx_DEVICE_' "$CFG" | tail -20 || true
+  echo "::error::[assemble] 真值前缀 =y 计数 $ND / MULTI_PROFILE：$(grep -E '^CONFIG_TARGET_MULTI_PROFILE' "$CFG" | tail -1 || true)"
+  die "R181 .config 机型数应为 1，实为 $ND（多机型会撑爆 256MB rootfs）"
+}
 grep -qxF 'CONFIG_NSS_FIRMWARE_VERSION_12_2=y' "$CFG" || die "R181 .config 缺 NSS 12.2"
 grep -qxF 'CONFIG_NSS_MEM_PROFILE_LOW=y' "$CFG" || die "R181 .config 缺 NSS LOW"
 log "R181 .config 契约 PASS：目标 OK / 单机型 / NSS 12.2 + LOW"

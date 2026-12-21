@@ -126,11 +126,11 @@ ck('⑩ 失败日志 artifact 在',any('compile log on failure' in str(x.get('na
 # ⑪ 产物 3 套 × 2 份
 _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
 ck('⑪ 定位产物一次收两类 + head -5',
-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R201"')))
+   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R202"')))
 ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
 ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
-   '${{ matrix.device }}-6.18-R201' in str(_up.get('with',{}).get('name','')) if _up else False
-   and 'TAG="${DEV}-6.18-R201"' in y and 'VS010-6.18-R183' not in y)
+   '${{ matrix.device }}-6.18-R202' in str(_up.get('with',{}).get('name','')) if _up else False
+   and 'TAG="${DEV}-6.18-R202"' in y and 'VS010-6.18-R183' not in y)
 ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
 _rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
 ck('⑪ 只读回读 step 在（LED 3 件 + 主题包落地 + 不写文件）',
@@ -251,12 +251,12 @@ ck('⑱ README 现行口径写清实际 IP 来自主题包 + 三模式表',
    and 'WDS 主' in _rd and 'WDS 客' in _rd and 'DHCP 服务端' in _rd and '选择模式后' in _rd)
 ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
    bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
-   and 'DHCP 服务端' in _sum and '6.18-R201-factory.bin' in _sum and '选择模式后' in _sum)
+   and 'DHCP 服务端' in _sum and '6.18-R202-factory.bin' in _sum and '选择模式后' in _sum)
 ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
-   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R201','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R202','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
 ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
-   all(k in y for k in ('rax3000q-6.18-R201-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
-   and 'rax3000q-6.18-R201' in _rd and 'rax3000q-6.18-R201' in _cur)
+   all(k in y for k in ('rax3000q-6.18-R202-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
+   and 'rax3000q-6.18-R202' in _rd and 'rax3000q-6.18-R202' in _cur)
 ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
    'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
    and '## 二十五、' not in _cur and '## 二十六、' not in _cur
@@ -338,7 +338,7 @@ ck('㉑ 两份 workflow / 两份门禁一致 + build.yml 不调 5.4/旧链 + R19
    rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and all(k not in y for k in ('install-ztjm-pkgs.sh','sync-ztjm-theme.sh','ztjm-preflight.sh'))
-   and '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur)
+   and '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur)
 
 # ㉒ R196 / #39：apk-tools v3 ADB 容器（ADBd）编译期解包防回归
 _sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R348 · 主题仓接线补丁）') or {}).get('run',''))
@@ -360,7 +360,7 @@ ck('㉒ 摆放定制层检查 shim + 三件与主题仓 6.18 R348 版一致',
    and hashlib.sha256(_i.encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('㉒ 命名 R198 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
-   '6.18-R201' in y and '## R196' in _main and 'R196' in _cur
+   '6.18-R202' in y and '## R196' in _main and 'R196' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 
 # ㉓ R197 / #40：ADBd deflate 真实包 + shim 可执行位 + 显式传变量 防回归
@@ -378,7 +378,7 @@ ck('㉓ 主件仍是主题仓 6.18 R348 逐字节一致（ADBd 分支不动）',
 ck('㉓ 8 个补丁包元数据碎片已清（#43 上传误传，门禁 ⑬ 不红）',
    not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 ck('㉓ 命名 R198 + 主日志 R198 章节 + 现行清单 R198 定调行 + 两份门禁一致',
-   '6.18-R201' in y and '## R201' in _main and 'R201' in _cur
+   '6.18-R202' in y and '## R202' in _main and 'R202' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 
 # ㉔ R198 / #41：主题仓 R347 口径对齐 + 固件仓接入链不变 防回归
@@ -397,7 +397,7 @@ ck('㉔ 两件接线补丁 = 主题仓 v1.0.39 6.18 现行版（sha 锚点）',
    hashlib.sha256(_i24.encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and hashlib.sha256(_k24.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('㉔ 主日志 ## R201 + 现行清单 R201 口径 + 舱内 0 碎片',
-   '## R201' in _main and 'R201' in _cur and 'R347' in _cur and '130/130' in _cur
+   '## R202' in _main and 'R202' in _cur and 'R347' in _cur and '135/135' in _cur
    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 
 # ㉕ R199 / #42：gen-config 幽灵符号 + 单机型分支 防回归
@@ -409,13 +409,13 @@ ck('㉕ 单机型校验 case 补齐 mr3000d-ci（CUR/OTH 不再为空）',
    'mr3000d-ci) CUR=cmcc_mr3000d-ci; OTH=cucc_vs010 ;;' in _gc)
 ck('㉕ 主件 = 主题仓 v1.0.39 / R348 现行版（sha 锚点）',
    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410')
-ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+6.18-R201',
+ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+6.18-R202',
    'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y and "ZTJM_STRICT: '1'" in y
    and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py')
-   and '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
+   and '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㉕ 主日志 ## R201 + 现行清单 R201 口径 + 0 碎片',
-   '## R201' in _main and 'R201' in _cur and '130/130' in _cur
+   '## R202' in _main and 'R202' in _cur and '135/135' in _cur
    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 
 # ㉖ R200 / #43：gen-config seed 路径与 W 形态解耦 防回归
@@ -433,8 +433,8 @@ ck('㉖ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉖ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
-   '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
-   and '## R201' in _main and '130/130' in _cur
+   '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur
+   and '## R202' in _main and '135/135' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 ck('㉖ 8 个补丁包元数据碎片已清（#43 上传误传，门禁 ⑬ 不红）',
@@ -457,10 +457,33 @@ ck('㉗ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉗ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
-   '6.18-R201' in y and '6.18-R201' in _rd and '6.18-R201' in _cur
-   and '## R201' in _main and '130/130' in _cur
+   '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur
+   and '## R202' in _main and '135/135' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+
+# ㉘ R202 / #45：机型符号真值口径（MULTI_PROFILE 下 CONFIG_TARGET_DEVICE_*）防回归
+_a28=rd('nwrt/scripts/ci/assemble-config.sh'); _g28=rd('nwrt/config/gen-config.sh')
+ck('㉘ R181 机型数按真值前缀 CONFIG_TARGET_DEVICE_ 计数（旧 choice 前缀已废）',
+   "grep -cE '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_[^=]+=y$'" in _a28
+   and 'R181 机型符号诊断' in _a28
+   and "grep -cE '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_" not in _a28)
+ck('㉘ gen-config 第 1 段不再写旧 choice 机型符号（与 overlay 段同真值前缀）',
+   "echo 'CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_" not in _g28
+   and "echo 'CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cucc_vs010=y'" in _g28
+   and 'mr3000d-ci) echo' in _g28)
+ck('㉘ 两份 build.yml 关键核验改真值前缀 + 接入链一字未动',
+   "grep -E '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_.*=y$' .config" in y
+   and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
+   and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
+ck('㉘ 主件仍 = 主题仓 R348 + 命名 R202 + 主日志/清单 R202 + 两份门禁一致',
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
+   and '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur
+   and '## R202' in _main and '135/135' in _cur
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+ck('㉘ 5 个补丁包元数据碎片已清（#45 上传误传，门禁 ⑬ 不红）',
+   not any(ex(x) for x in ('删除清单-R201.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)

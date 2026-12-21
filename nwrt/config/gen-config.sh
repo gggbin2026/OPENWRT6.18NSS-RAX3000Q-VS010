@@ -34,12 +34,15 @@ fi
   # R48：内存档由上游 DTS 的 qcom,ath11k-fw-memory-mode=<2> 运行期决定，不写旧符号
   echo 'CONFIG_TARGET_MULTI_PROFILE=y'
   case "$D" in
-    vs010)     echo 'CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cucc_vs010=y'
-               echo '# CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cmcc_rax3000q is not set' ;;
-    rax3000q)  echo 'CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cmcc_rax3000q=y'
-               echo '# CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cucc_vs010 is not set' ;;
-    mr3000d-ci) echo 'CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci=y'
-               echo '# CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_cucc_vs010 is not set' ;;
+    # R202：统一用 MULTI_PROFILE 真值前缀 CONFIG_TARGET_DEVICE_...（旧 choice 前缀
+    #   在 MULTI_PROFILE=y 下会被 defconfig 隐藏；见 assemble-config.sh R181 注释）。
+    #   overlay 段第 128 行会再写一次同款 =y，defconfig 规整成一行，不产生多机型。
+    vs010)     echo 'CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cucc_vs010=y'
+               echo '# CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cmcc_rax3000q is not set' ;;
+    rax3000q)  echo 'CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cmcc_rax3000q=y'
+               echo '# CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cucc_vs010 is not set' ;;
+    mr3000d-ci) echo 'CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci=y'
+               echo '# CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cucc_vs010 is not set' ;;
     *) echo "::error::未知机型 $D"; exit 1 ;;
   esac
 } >> "$OUT"

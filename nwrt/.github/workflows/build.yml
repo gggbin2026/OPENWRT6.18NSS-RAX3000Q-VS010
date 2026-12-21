@@ -6,7 +6,7 @@
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
 # ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R201-<大小标识>.zip）。
+#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R202-<大小标识>.zip）。
 #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
 #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
 #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
@@ -242,6 +242,12 @@ jobs:
             echo "::warning::[ztjm-pre] API 资产预下载不可用，回退主题仓 ztjm-latest-fetch 三路链"
             unset ZTJM_LOCAL_PKG
           fi
+          # R202 / #45 复盘：R201 后 gen-config 全过、二次 defconfig OK，最后挂在
+          #   「[assemble] R181 .config 机型数应为 1，实为 0」。根因是 R181 契约数机型用了
+          #   单-profile choice 前缀 CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_*，
+          #   而本仓 MULTI_PROFILE=y 的真值前缀是 CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_*
+          #   （上游 h3c.config / gen-config 第 128 行 / 6.6 段 / fragment 同款）；Kconfig 隐藏
+          #   旧 choice → defconfig 规整掉 → 数出 0。已统一真值口径并加诊断打印。
           # R201 / #44 复盘：R200 修好 seed 路径后，defconfig 全过、R49 分级校验 PASS，
           #   最后挂在「luci-app-* 出现 3 个」。根因是 flyfish seed 的 CONFIG_PACKAGE_luci=y
           #   元包依赖链（openwrt/luci: luci → +luci-light +luci-app-package-manager；
@@ -319,7 +325,8 @@ jobs:
           bash "$ASSEM" \
             --device "${{ matrix.device }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
           echo "--- .config 关键核验 ---"
-          grep -E '^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_' .config | head || true
+          # R202：MULTI_PROFILE 真值前缀（旧 choice 前缀 defconfig 会规整掉，打印不到）
+          grep -E '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_.*=y$' .config | head || true
           grep -n 'luci-theme' .config | head -10 || true
 
       - name: 编译
@@ -365,7 +372,7 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-6.18-R201"
+          TAG="${DEV}-6.18-R202"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -405,7 +412,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-6.18-R201
+          name: ${{ matrix.device }}-6.18-R202
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -440,7 +447,7 @@ jobs:
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-6.18-R201-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R201-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-6.18-R202-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R202-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""
