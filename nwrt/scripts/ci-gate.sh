@@ -62,7 +62,7 @@ ck('④ 主日志 R194 章节 + 清单收敛为 R192 唯一现行版',
    '## R192' in _main and '## R193' in _main and 'R192 现行口径速查' in _main
    and '## 三、刷机后实际配置与三模式清单' in _cur and '## 七、歧义消解' in _cur
    and '## 二、编译链与产物命名' in _cur and '二十四、' not in _cur and '二十六、' not in _cur)
-ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R192' in rd('README.md'))
+ck('④ 首页介绍仍是 R135 原文（未被替换）','# VS010-6.18 · 三机型 WDS / AP 分固件' in rd('README.md') and '## 现行口径（R210' in rd('README.md'))
 # ⑤ R191 推倒：固件仓只关 IPv6，不写任何 /etc/config 配置
 _base=step('仅关 IPv6 网络层（其余配置全由主题包 ztjm-suite 解决）')
 ck('⑤ 仅关 IPv6 step 在',bool(_base))
@@ -79,9 +79,13 @@ ck('⑤ 固件仓不写 /etc/config/network 与 /etc/config/system',
    all(k not in _base_code for k in ('config/network','config/system','config interface','config timeserver','config system')))
 ck('⑤ 固件仓不写 IP/掩码/NTP/24h 任何配置值',
    all(k not in _base_code for k in ('172.10.10.','255.255.252.0','clock_hourcycle','enable_server','list server')))
-ck('⑤ 底座只写 sysctl.conf（无 init.d/uci-defaults/界面/开机脚本注入）',
+ck('⑤ 底座只写 sysctl.conf + TTL 只读片段 + R207 TTYD 服务配置（唯一 /etc/config 例外；无 init.d/uci-defaults/界面/开机脚本注入）',
    all(k not in _base_code for k in ('etc/init.d','uci-defaults','nwrt-led','chmod','rc.d','cp -a','cp -r','inject-rootfs.sh','nwrt/files'))
-   and 'files/etc/sysctl.conf' in _base_code)
+   and 'files/etc/sysctl.conf' in _base_code
+   and 'files/etc/profile.d/10-ztjm-ttl-ip.sh' in _base_code
+   and '../nwrt/config/ttl-login.sh' in _base_code and 'EOS' not in _base_code
+   and '../nwrt/config/ttyd.config' in _base_code and 'files/etc/config/ttyd' in _base_code
+   and '唯一例外' in _base_run and '只写 TTYD 服务项' in _base_run)
 ck('⑤ 开机绿灯由板级 DTS 保证（inject-dts 硬断言在）',
    all(k in rd('nwrt/scripts/ci/inject-dts.sh') for k in ('led-boot = &led_status_green','led-running = &led_status','default-state = "on"','LED_COLOR_ID_GREEN')))
 # ⑥ 3 套矩阵
@@ -126,11 +130,11 @@ ck('⑩ 失败日志 artifact 在',any('compile log on failure' in str(x.get('na
 # ⑪ 产物 3 套 × 2 份
 _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
 ck('⑪ 定位产物一次收两类 + head -5',
-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-R202"')))
+   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.ubi','*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-25.12-6.18.64-R210"')))
 ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
 ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
-   '${{ matrix.device }}-6.18-R202' in str(_up.get('with',{}).get('name','')) if _up else False
-   and 'TAG="${DEV}-6.18-R202"' in y and 'VS010-6.18-R183' not in y)
+   '${{ matrix.device }}-25.12-6.18.64-R210' in str(_up.get('with',{}).get('name','')) if _up else False
+   and 'TAG="${DEV}-25.12-6.18.64-R210"' in y and 'VS010-6.18-R183' not in y)
 ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
 _rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
 ck('⑪ 只读回读 step 在（LED 3 件 + 主题包落地 + 不写文件）',
@@ -247,16 +251,16 @@ ck('⑰ 两份 workflow / 两份门禁逐字节一致',
 # ⑱ R192 页面/下载页/命名/清单收敛防回归
 _rd=rd('README.md'); _sum='\n'.join(str(x.get('run','')) for x in yaml.safe_load(y)['jobs']['summary']['steps'])
 ck('⑱ README 现行口径写清实际 IP 来自主题包 + 三模式表',
-   '## 现行口径（R192' in _rd and '实际管理 IP' in _rd and '主题仓库安装包' in _rd
+   '## 现行口径（R210' in _rd and '实际管理 IP' in _rd and '主题仓库安装包' in _rd
    and 'WDS 主' in _rd and 'WDS 客' in _rd and 'DHCP 服务端' in _rd and '选择模式后' in _rd)
 ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
    bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
-   and 'DHCP 服务端' in _sum and '6.18-R202-factory.bin' in _sum and '选择模式后' in _sum)
+   and 'DHCP 服务端' in _sum and '25.12-6.18.64-R210-factory.bin' in _sum and '选择模式后' in _sum)
 ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
-   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-6.18-R202','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-25.12-6.18.64-R210','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
 ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
-   all(k in y for k in ('rax3000q-6.18-R202-<大小标识>.zip','<机型>-6.18-<版本>-<大小标识>.zip'))
-   and 'rax3000q-6.18-R202' in _rd and 'rax3000q-6.18-R202' in _cur)
+   all(k in y for k in ('rax3000q-25.12-6.18.64-R210-<大小标识>.zip','<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip'))
+   and 'rax3000q-25.12-6.18.64-R210' in _rd and 'rax3000q-25.12-6.18.64-R210' in _cur)
 ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
    'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
    and '## 二十五、' not in _cur and '## 二十六、' not in _cur
@@ -338,7 +342,7 @@ ck('㉑ 两份 workflow / 两份门禁一致 + build.yml 不调 5.4/旧链 + R19
    rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and all(k not in y for k in ('install-ztjm-pkgs.sh','sync-ztjm-theme.sh','ztjm-preflight.sh'))
-   and '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur)
+   and '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _rd and '25.12-6.18.64-R210' in _cur)
 
 # ㉒ R196 / #39：apk-tools v3 ADB 容器（ADBd）编译期解包防回归
 _sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R348 · 主题仓接线补丁）') or {}).get('run',''))
@@ -360,7 +364,7 @@ ck('㉒ 摆放定制层检查 shim + 三件与主题仓 6.18 R348 版一致',
    and hashlib.sha256(_i.encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('㉒ 命名 R198 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
-   '6.18-R202' in y and '## R196' in _main and 'R196' in _cur
+   '25.12-6.18.64-R210' in y and '## R196' in _main and 'R196' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 
 # ㉓ R197 / #40：ADBd deflate 真实包 + shim 可执行位 + 显式传变量 防回归
@@ -378,7 +382,7 @@ ck('㉓ 主件仍是主题仓 6.18 R348 逐字节一致（ADBd 分支不动）',
 ck('㉓ 8 个补丁包元数据碎片已清（#43 上传误传，门禁 ⑬ 不红）',
    not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 ck('㉓ 命名 R198 + 主日志 R198 章节 + 现行清单 R198 定调行 + 两份门禁一致',
-   '6.18-R202' in y and '## R202' in _main and 'R202' in _cur
+   '25.12-6.18.64-R210' in y and '## R210' in _main and 'R203' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 
 # ㉔ R198 / #41：主题仓 R347 口径对齐 + 固件仓接入链不变 防回归
@@ -397,7 +401,7 @@ ck('㉔ 两件接线补丁 = 主题仓 v1.0.39 6.18 现行版（sha 锚点）',
    hashlib.sha256(_i24.encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and hashlib.sha256(_k24.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('㉔ 主日志 ## R201 + 现行清单 R201 口径 + 舱内 0 碎片',
-   '## R202' in _main and 'R202' in _cur and 'R347' in _cur and '135/135' in _cur
+   '## R210' in _main and 'R203' in _cur and 'R347' in _cur and '175/175' in _cur
    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 
 # ㉕ R199 / #42：gen-config 幽灵符号 + 单机型分支 防回归
@@ -409,13 +413,13 @@ ck('㉕ 单机型校验 case 补齐 mr3000d-ci（CUR/OTH 不再为空）',
    'mr3000d-ci) CUR=cmcc_mr3000d-ci; OTH=cucc_vs010 ;;' in _gc)
 ck('㉕ 主件 = 主题仓 v1.0.39 / R348 现行版（sha 锚点）',
    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410')
-ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+6.18-R202',
+ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+25.12-6.18.64-R210',
    'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y and "ZTJM_STRICT: '1'" in y
    and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py')
-   and '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur
+   and '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _rd and '25.12-6.18.64-R210' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㉕ 主日志 ## R201 + 现行清单 R201 口径 + 0 碎片',
-   '## R202' in _main and 'R202' in _cur and '135/135' in _cur
+   '## R210' in _main and 'R203' in _cur and '175/175' in _cur
    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 
 # ㉖ R200 / #43：gen-config seed 路径与 W 形态解耦 防回归
@@ -433,8 +437,8 @@ ck('㉖ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉖ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
-   '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur
-   and '## R202' in _main and '135/135' in _cur
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _rd and '25.12-6.18.64-R210' in _cur
+   and '## R210' in _main and '175/175' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 ck('㉖ 8 个补丁包元数据碎片已清（#43 上传误传，门禁 ⑬ 不红）',
@@ -457,8 +461,8 @@ ck('㉗ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉗ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
-   '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur
-   and '## R202' in _main and '135/135' in _cur
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _rd and '25.12-6.18.64-R210' in _cur
+   and '## R210' in _main and '175/175' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
@@ -478,12 +482,213 @@ ck('㉘ 两份 build.yml 关键核验改真值前缀 + 接入链一字未动',
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉘ 主件仍 = 主题仓 R348 + 命名 R202 + 主日志/清单 R202 + 两份门禁一致',
    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
-   and '6.18-R202' in y and '6.18-R202' in _rd and '6.18-R202' in _cur
-   and '## R202' in _main and '135/135' in _cur
+   and '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _rd and '25.12-6.18.64-R210' in _cur
+   and '## R210' in _main and '175/175' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 ck('㉘ 5 个补丁包元数据碎片已清（#45 上传误传，门禁 ⑬ 不红）',
    not any(ex(x) for x in ('删除清单-R201.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+
+# ㉙ R203 / #47：IMG_PREFIX 安全（VERSION_DIST 不含 / 与非 ASCII）防回归
+_a29=rd('nwrt/scripts/ci/assemble-config.sh'); _g29=rd('nwrt/config/gen-config.sh'); _s29=rd('nwrt/config/flyfish-6.18-nss.seed')
+ck('㉙ overlay seed 已删 CONFIG_VERSION_DIST（R200 修好路径后它复活进 .config）',
+   'CONFIG_VERSION_DIST="WDS/AP（仿UBNT）"' not in _s29
+   and 'R203 / #47 根因修复' in _s29
+   and 'CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS"' in _s29)
+ck('㉙ gen-config.sh defconfig 后有 IMG_PREFIX 安全硬校验（/ 空格 非 ASCII）',
+   'IMG_PREFIX 安全硬校验' in _g29 and 'CONFIG_VERSION_DIST 含 / 或空格' in _g29
+   and "grep -q '[^ -~]'" in _g29 and 'IMG_PREFIX 安全：VERSION_DIST' in _g29)
+ck('㉙ R181 契约有最终 .config 同款硬校验（纵深第二道）',
+   'R203 / #47：最终 .config' in _a29 and 'R203 IMG_PREFIX 安全' in _a29
+   and 'IMG_PREFIX 安全' in _a29 and 'die "R203 CONFIG_VERSION_DIST' in _a29)
+ck('㉙ 命名 R203 + 主日志 ## R203 + 清单消歧行 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _cur and '## R210' in _main
+   and '175/175' in _cur and 'IMG_PREFIX' in _cur
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+ck('㉙ 6 个补丁包元数据碎片已清（#47 上传误传，门禁 ⑬ 不红）',
+   not any(ex(x) for x in ('删除清单-R201.txt','删除清单-R202.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
+
+# ㉚ R204：产物收集 .ubi 真值 + 歧义消解 + 固定文件不误删，防回归
+_a30=next((x for x in BS if str(x.get('name','')).startswith('定位产物并改名')),None)
+_a30=str(_a30.get('run','')) if isinstance(_a30,dict) else ''
+ck('㉚ 定位产物收上游 Device/UbiFit 真值 factory.ubi（#48 白编防线）',
+   '*-factory.ubi' in _a30 and "\( -name '*-factory.ubi'" in _a30
+   and '*-factory.bin' in _a30 and '*-sysupgrade.bin' in _a30
+   and 'new="${TAG}-factory.bin"' in _a30 and '内容逐字节' in _a30)
+ck('㉚ 现行清单消歧表写明 files*/vendor 是历史留档、主题全由 ztjm-suite',
+   all(k in rd('VS010-6.18-配置清单-R179.md') for k in
+       ('历史留档/回退素材','不是"没删干净"','100% 由主题仓','factory 真值','Device/UbiFit'))
+   and '仅改扩展名' in y)
+ck('㉚ 主日志 R204 速查 + ## R204 章节 + 六处勘误齐',
+   'R204 现行口径速查' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md')
+   and '## R210' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md')
+   and 'R204 勘误' in rd('nwrt/scripts/check-principles.py')
+   and 'R204 勘误' in rd('nwrt/baseline.env')
+   and 'R204 勘误' in rd('nwrt/config/flyfish-6.18-nss.seed')
+   and '## 现行口径（R210' in rd('README.md'))
+ck('㉚ 编译链仍零注入 files*/vendor，14 个固定文件逐项在（防误删/改写）',
+   all(k not in y for k in ('nwrt/files"','inject-rootfs.sh','inject-ui-profile.py','nwrt/vendor/ztjm-theme/'))
+   and all(ex(x) for x in FIXED)
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+ck('㉚ 命名 R204 全链一致 + 175/175 + 两份 workflow 一致',
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _cur and '175/175' in _cur
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+
+# ㉛ R205：TTL 登录显示/操作 + 编译条目全局只留 5 条，防回归
+_bs=str(step('仅关 IPv6 网络层（其余配置全由主题包 ztjm-suite 解决）').get('run',''))
+_rb=str(step('关 IPv6 与 LED 回读（配置真值全由主题包落地）').get('run',''))
+_tl=rd('nwrt/config/ttl-login.sh')
+ck('㉛ TTL 只读显示实体在、底座 cp 落地、回读校验在',
+   ex('nwrt/config/ttl-login.sh') and 'nwrt/config/ttl-login.sh' in _bs
+   and 'files/etc/profile.d/10-ztjm-ttl-ip.sh' in _bs
+   and 'files/etc/profile.d/10-ztjm-ttl-ip.sh' in _rb
+   and 'R205 TTL 操作提示缺失' in _rb)
+ck('㉛ TTL 片段纯只读（不 uci set/commit、不写 /etc/config、不启服务、零常驻）',
+   (lambda c: all(k not in c for k in ('uci set','uci commit','/etc/init.d/','sleep'))
+      and ' &\n' not in c+'\n')('\n'.join(l for l in _tl.splitlines() if not l.lstrip().startswith('#')))
+   and 'printf' in _tl and 'uci show ztjm' in _tl and 'ip -4 -o addr show' in _tl
+   and '不写 /etc/config' in _tl)
+ck('㉛ 下载页汇总 / README / 现行清单写清 TTL 1.8V 与操作',
+   all(k in _sum for k in ('TTL 串口','1.8V','115200n8','uci show ztjm','factory.ubi'))
+   and 'TTL 串口' in _rd and 'TTL 串口' in _cur)
+ck('㉛ 编译条目清理为全局 /actions/runs（含其他来源），只留最新 5 条',
+   'repos/$GITHUB_REPOSITORY/actions/runs?per_page=100' in y
+   and '全局口径（含其他来源条目）' in y
+   and 'actions/workflows/$WF_ID/runs?per_page=100' not in y
+   and "keep_history = max(0, KEEP - 1)" in y
+   and "r.get('status') == 'completed'" in y)
+ck('㉛ 命名 R205 + 175/175 + 主日志 ## R205 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _cur and '## R210' in _main
+   and '175/175' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+
+# ㉜ R206：TTL 紫色框 · 真实 IP/账号/密码状态 · 及时修改登录密码，防回归
+_tl6=rd('nwrt/config/ttl-login.sh')
+_tl6c='\n'.join(l for l in _tl6.splitlines() if not l.lstrip().startswith('#'))
+ck('㉜ TTL 紫色双线框 + 亮紫高亮真实 IP + TTY 绝对列右框线',
+   all(k in _tl6 for k in ('╔','╚','\\033[1;35m','\\033[1;95m','[ -t 1 ]','\\033[%dG','stty size','COLS','box()'))
+   and '${HP}http://${IP:-"--"}' in _tl6)
+ck('㉜ 取值链全为真实文件/配置（br-lan / uci ztjm / passwd / shadow / DEFHASH）',
+   all(k in _tl6c for k in ('ip -4 -o addr show dev br-lan','uci -q get ztjm.global.ip_master',
+      'uci -q get ztjm.global.mask','/etc/passwd','/etc/shadow','DEFHASH=')))
+ck('㉜ 登录密码三态真值判定 + 不编造明文 + 提示及时修改登录密码（R209 口径）',
+   all(k in _tl6 for k in ('未设置/锁定','明文不可反查','请及时修改登录密码',"PWLINE=''","PWTIP=''"))
+   and '${HP}admin${Z}' in _tl6 and '这是默认密码' in _tl6
+   and "grep '^root:' /etc/shadow" in _tl6 and '[ -n "$PWLINE" ] && box' in _tl6
+   and '172.10.10.241' not in _tl6c and 'root:admin' not in _tl6c)
+ck('㉜ 汇总 / README / 现行清单写清紫色框 + 真实值 + 改密提示',
+   '紫色框' in _sum and '请及时修改登录密码' in _sum and '172.10.10.241' in _sum
+   and '紫色双线框' in _rd and '请及时修改登录密码' in _rd
+   and '紫色框' in _cur and '请及时修改登录密码' in _cur)
+ck('㉜ 命名 R207 + 175/175 + 主日志 ## R207 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _cur and '## R210' in _main
+   and '175/175' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+
+# ㉝ R207：TTYD 正常登录/使用/显示/零报错 + 全仓口径，防回归
+_ttyd=rd('nwrt/config/ttyd.config')
+_tc='\n'.join(l for l in _ttyd.splitlines() if not l.lstrip().startswith('#'))
+ck('㉝ TTYD 服务配置为真实认证 /bin/login + 7681 + enable 1（无免密后门）',
+   all(k in _tc for k in ("option command '/bin/login'","option port '7681'","option enable '1'","option debug '0'"))
+   and all(k not in _tc for k in ('-f root','login.sh','option credential','option ssl ')))
+ck('㉝ 不绑 interface（规避官方 issue #18525 IP 变化后服务不可用）',
+   'option interface' not in _tc and '#18525' in _ttyd
+   and '不写 interface 选项' in _ttyd and 'START=99' in _ttyd)
+ck('㉝ 底座 cp 落地 + 回读 6 项零报错断言在 + 汇总/README/清单写明 TTYD 口径',
+   '../nwrt/config/ttyd.config' in _bs and 'files/etc/config/ttyd' in _rb
+   and 'R207 TTYD 服务配置丢失' in _rb and 'R207 TTYD 真实认证 /bin/login 丢失' in _rb
+   and 'R207 TTYD 绑了 interface' in _rb and "grep -v '^#'" in _rb
+   and 'TTYD 网页终端' in _sum and ':7681' in _sum and 'TTYD 网页终端' in _rd and 'TTYD 网页终端' in _cur)
+ck('㉝ TTL 紫色框窄屏自适应（TTYD 也正常显示、零报错）',
+   all(k in _tl6 for k in ('stty size','COLS','\\033[%dG','[ -t 1 ]'))
+   and '\033[64G' not in _tl6 and '40 列' in _tl6)
+ck('㉝ 命名 R207 + 175/175 + 主日志 ## R207 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _cur and '## R210' in _main
+   and '175/175' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+
+# ㉞ R208：自查自纠 · 现行口径不再自相矛盾 / 出厂登录真值消歧 / 表格完整，防回归
+_ttyd_cfg=rd('nwrt/config/ttyd.config')
+ck('㉞ 现行段写明两处例外与 34 项映射（不再说「不写任何 /etc/config」）',
+   '例外一' in _rd and '例外二' in _rd and 'files/etc/config/ttyd' in _rd
+   and 'files/etc/shadow' in _rd and '不是 UCI 配置' in _rd
+   and '34 项映射' in _rd and '不写任何 `/etc/config` 配置' not in _rd
+   and '仓库级全局只留最新 5 条' in _rd)
+ck('㉞ R209 出厂 admin 真值与「改完不显示密码」口径消歧（不再说 root:: 空密码）',
+   all(k in _rd for k in ('出厂默认密码 admin','真的固化','没改之前','人家改完以后','整行不显示','不作判据'))
+   and all(k in _sum for k in ('默认密码 admin','改完以后','整行不显示',"grep '^root:' /etc/shadow"))
+   and 'root:::' not in _rd and '不固化 admin hash' not in _ttyd_cfg
+   and 'admin' in _ttyd_cfg and '改完紫色框不再显示任何密码' in _sum)
+ck('㉞ README 现行段表格完整（无引用块插入/未闭合行）',
+   (lambda L, i: (all(not l.startswith('>') for l in L[i:i+8])
+      and all(l.rstrip().endswith('|') for l in L[i:i+8] if l.startswith('|'))))(
+      _rd.splitlines(), _rd.splitlines().index('| 项 | 现行口径 |')))
+ck('㉞ TTL 真值片段代码行零改动（只动注释） + TTYD 配置行零改动',
+   all(k in _tl6 for k in ('DEFHASH=','case "$PWHASH"','ip -4 -o addr show dev br-lan','/etc/shadow'))
+   and '172.10.10.241' not in _tl6c and 'uci set' not in _tl6c
+   and "option command '/bin/login'" in _ttyd_cfg
+   and "option port '7681'" in _ttyd_cfg and "option enable '1'" in _ttyd_cfg
+   and 'option interface' not in _tc)
+ck('㉞ 命名 R208 + 175/175 + 主日志 ## R208 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _cur and '## R210' in _main
+   and '175/175' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+
+# ㉟ R209：出厂默认密码 admin 真值 + 改完不显示密码 + 满速/满格底线，防回归
+_shd=rd('nwrt/config/shadow.default')
+_rb29=_rb
+_g29b=rd('nwrt/config/gen-config.sh')
+ck('㉟ 出厂 admin 是真值固化（shadow.default 只换 root 第二字段，其余 4 行抄上游）',
+   'root:$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.:0:0:99999:7:::' in _shd
+   and all(k in _shd for k in ('daemon:*:','network:*:','nobody:*:'))
+   and "grep -v '^#' ../nwrt/config/shadow.default > files/etc/shadow" in _bs
+   and 'files/etc/shadow' in _rb29 and 'R209 出厂 root 密码 hash 不是 admin 真值' in _rb29
+   and '混入了仓内注释行' in _rb29)
+ck('㉟ TTL 未改显示 admin+反复提示 / 改完整行不显示 / 命令可查状态',
+   all(k in _tl6 for k in ('"$DEFHASH")','PWLINE=','PWTIP=','[ -n "$PWTIP" ] && box'))
+   and '用户改过密码' in _tl6 and '都不打印' in _tl6
+   and 'grep -qF' in _rb29 and '密码状态查询命令缺失' in _rb29
+   and '出厂态判定分支缺失' in _rb29)
+ck('㉟ 汇总/README/现行清单写明 R209 密码显示口径与性能底线',
+   all(k in _sum for k in ('性能底线','无线信号**满格**','有线数据**满速**','默认密码 admin'))
+   and all(k in _rd for k in ('性能底线','无线信号**满格**','有线数据**满速**','出厂默认密码 admin'))
+   and all(k in _cur for k in ('紫色框','请及时修改登录密码','TTYD 网页终端')))
+ck('㉟ 满速/满格底线双回读 + 6.6 段 12 项 + 12.2/LOW 红线在（掉档即停编）',
+   all(k in _rb29 for k in ('R209 满格：本机型','R209 满速：NSS','不是 $BD 专属 BDF','满速件 $k 丢失',
+      'NSS 12.5/MEDIUM 被选中','CONFIG_PACKAGE_nss-tools-dwmac=y'))
+   and 'NSS_PKGS' in _g29b and '不要编一个假加速 / 假精简的固件' in _g29b
+   and 'CONFIG_NSS_FIRMWARE_VERSION_12_5=y' in _g29b
+   and 'QCA-ATH11K-BOARD' in _b and 'LED_COLOR_ID_GREEN' in _dt)
+ck('㉟ 命名 R209 + 175/175 + 主日志 ## R209 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _cur and '## R210' in _main
+   and '175/175' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+
+# ㊱ R210：包名带系统版本/内核 + 首页写明版本真值，防回归
+_art210=str(step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）').get('run',''))
+ck('㊱ 固件产物/artifact/交付包名含 25.12 系统版本与 6.18.64 内核（看包名即知版本）',
+   'TAG="${DEV}-25.12-6.18.64-R210"' in _art210
+   and '${{ matrix.device }}-25.12-6.18.64-R210' in y
+   and '<机型>-25.12-6.18.64-R210-factory.bin' in _sum
+   and 'rax3000q-25.12-6.18.64-R210-<大小标识>.zip' in _rd
+   and 'rax3000q-25.12-6.18.64-R210-<大小标识>.zip' in _cur
+   and '<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip' in y)
+ck('㊱ 首页现行段写明系统版本 25.12 / 内核 6.18.64 / SNAPSHOT 口径 / 主题包版本',
+   all(k in _rd for k in ('本仓编译出来的系统版本与内核','**OpenWrt 25.12**','**Linux 6.18.64**',
+      'VERSION_NUMBER=SNAPSHOT','CONFIG_USE_APK=y','ztjm-suite 1.0.38','KERNEL_PATCHVER:=6.18','LINUX_VERSION-6.18 = .64'))
+   and '光看包名就知道' in _rd)
+ck('㊱ 下载页汇总写明系统版本/内核/主题包与命名前缀',
+   all(k in _sum for k in ('编译出来的系统版本与内核','OpenWrt 25.12','Linux 6.18.64','12.2-156 + LOW',
+      'ztjm-suite 1.0.38','25.12-6.18.64-<轮次>')))
+ck('㊱ 现行清单写明版本真值与 R210 命名口径（四处命名规则一致）',
+   all(k in _cur for k in ('**系统版本**','**内核版本**','**R210 命名口径**','OpenWrt 25.12','Linux 6.18.64',
+      'vs010-25.12-6.18.64-','机型名 + 系统版本 + 内核版本 + 轮次 + 大小标识'))
+   and all(k in y for k in ('<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip',)))
+ck('㊱ 命名 R210 + 175/175 + 主日志 ## R210 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-R210' in y and '25.12-6.18.64-R210' in _cur and '## R210' in _main
+   and '175/175' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)

@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# 🔴 R205 勘误：_r129_ok 原为「只按 WF_ID 清理、禁止全局」的 R129 口径，
+#   用户 R205 要求「编译页面除本仓条目外还有其他的，保留最新5条其余删除」，已升级为全局 /actions/runs。
+# 🔴 R204 勘误：本文件读取 nwrt/files* / files.ap / files.wds 做 6/6 大原则断言，
+#   这些是【历史留档/护栏素材】，R183/R191 起编译链零引用、不进固件。
+#   现行主题/界面/配置全由主题仓 ztjm-suite 单包提供，勿拿本文件断言当现行固件口径。
 # R80 · 大原则落地检查（独立脚本，ci-gate 只调用一次，不改动原 17 项逻辑）
 import pathlib, re, sys
 R = pathlib.Path(__file__).resolve().parent.parent   # nwrt/
@@ -55,7 +60,9 @@ _r129_ok = ('actions/workflows/$WF_ID/runs' in _wf129
             and 'keep_history = max(0, KEEP - 1)' in _wf129
             and '编译时只留5条编译条目' in _wf129 and 'keep-five' in _wf129
             and _wf129.find('name: 自动清理历史运行条目（每次编译都执行') < _wf129.find('  build:', _wf129.find('jobs:'))
-            and 'actions/runs?per_page=100' not in _wf129)
+            and 'repos/$GITHUB_REPOSITORY/actions/runs?per_page=100' in _wf129
+            and 'actions/workflows/$WF_ID/runs?per_page=100' not in _wf129
+            and '全局口径（含其他来源条目）' in _wf129)
 _gen130 = (R/"scripts/make-download-page.py").read_text(encoding="utf-8")
 _doc130a = (R/"docs/主题与UBNT界面.md").read_text(encoding="utf-8")
 _doc130b = (R/"docs/固件下载页说明.md").read_text(encoding="utf-8")

@@ -134,7 +134,20 @@ ND=$(grep -cE '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_[^=]+=y$' "$CFG" 
 }
 grep -qxF 'CONFIG_NSS_FIRMWARE_VERSION_12_2=y' "$CFG" || die "R181 .config 缺 NSS 12.2"
 grep -qxF 'CONFIG_NSS_MEM_PROFILE_LOW=y' "$CFG" || die "R181 .config 缺 NSS LOW"
-log "R181 .config 契约 PASS：目标 OK / 单机型 / NSS 12.2 + LOW"
+# R203 / #47：最终 .config（含二次 defconfig 后）的 IMG_PREFIX 安全硬校验。
+#   R60 只在 wds-ap.fragment 删了 CONFIG_VERSION_DIST，overlay seed 里那行在
+#   R200 修好 seed 路径后复活 → 真 make 1 小时才炸。这里最后一道关拦在编译前。
+if grep -q '^CONFIG_VERSION_DIST=' "$CFG"; then
+  VD="$(grep '^CONFIG_VERSION_DIST=' "$CFG" | tail -1 | sed 's/^CONFIG_VERSION_DIST=//; s/^"//; s/"$//')"
+  case "$VD" in
+    */*|*[[:space:]]*) die "R203 CONFIG_VERSION_DIST 含 / 或空格（$VD）→ IMG_PREFIX 拆路径（#18/#47），禁止编译" ;;
+  esac
+  if printf '%s' "$VD" | LC_ALL=C grep -q '[^ -~]'; then die "R203 CONFIG_VERSION_DIST 含非 ASCII（$VD）→ 产物路径污染，禁止编译"; fi
+  log "R203 IMG_PREFIX 安全：VERSION_DIST=$VD"
+else
+  log "R203 IMG_PREFIX 安全：VERSION_DIST 未设（回退上游默认 OpenWrt）"
+fi
+log "R181 .config 契约 PASS：目标 OK / 单机型 / NSS 12.2 + LOW / IMG_PREFIX 安全"
 
 # ---- image 口径记录 ----
 #   factory(UBOOT) 与 sysupgrade 均由同一 .config 编译；产物由 "定位产物" 步按名挑选。

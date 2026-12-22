@@ -5,8 +5,8 @@
 #   刷机后 IP/掩码、NTP 客户端、NTP 服务端地址、24h、主题界面切换全部由
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
-# ★ R192：产物命名 <机型>-6.18-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-6.18-<版本>-<大小标识>.zip（如 rax3000q-6.18-R202-<大小标识>.zip）。
+# ★ R192：产物命名 <机型>-<系统版本>-<内核版本>-<版本>-{factory,sysupgrade}.bin；
+#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R210-<大小标识>.zip）。
 #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
 #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
 #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
@@ -69,8 +69,11 @@ jobs:
           KEEP: ${{ vars.KEEP_RUNS || 5 }}
         run: |
           set -u
-          WF_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id') || exit 0
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF_ID/runs?per_page=100" > /tmp/runs.json || exit 0
+          # 🔴 R205：编译页面除本仓 build.yml 的条目外还可能有其他来源条目。
+          #   旧口径只删 /actions/workflows/$WF_ID/runs（仅当前 workflow），别的留着清不掉。
+          #   现改仓库级 /actions/runs 全局统计：按 created_at 只留最新 KEEP 条（含当前 run），
+          #   其余 completed 且非当前的条目一律删除，不限 workflow 来源。
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" > /tmp/runs.json || exit 0
           python3 - <<'PY'
           import json, os, subprocess
           KEEP = int(os.environ.get('KEEP', '5'))
@@ -86,7 +89,7 @@ jobs:
               subprocess.run(['gh', 'api', '--method', 'DELETE',
                               'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + str(r['id'])],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-          print('[meta] 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d 条'
+          print('[meta] 全局口径（含其他来源条目）：页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d 条'
                 % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), len(drop)))
           PY
 
@@ -190,11 +193,38 @@ jobs:
           set -e
           mkdir -p files/etc
           printf '%s\n' 'net.ipv6.conf.all.disable_ipv6=1' 'net.ipv6.conf.default.disable_ipv6=1' > files/etc/sysctl.conf
+          # 🔴 R205：TTL 串口登录后能正常显示、能正常操作。
+          #   R111 的 10-nwrt-ip.sh 在 nwrt/files/ 历史留档里（R183/R191 起编译链零引用，
+          #   不进固件），主题包 50 文件也没有 profile.d → 推倒后 TTL 登录显示丢了。
+          #   现由本仓【只读显示片段】nwrt/config/ttl-login.sh cp 落地：不写 /etc/config、
+          #   不 uci set/commit、不启服务、零常驻，只在 TTL/SSH 登录时 printf 一次实际
+          #   管理地址与可操作命令；配置真值仍 100% 由主题包 /etc/config/ztjm + S96 决定。
+          #   文件名避开主题包，互不覆盖；回读 step 校验它仍在。
+          mkdir -p files/etc/profile.d
+          cp ../nwrt/config/ttl-login.sh files/etc/profile.d/10-ztjm-ttl-ip.sh
+          # 🔴 R207：TTYD 网页终端一定要能正常登录/使用/显示、零报错。
+          #   官方 ttyd.config 默认绑 @lan + /bin/login，官方 issue #18525 实证
+          #   「IP 变化后服务不可用」；本仓主题包运行期会改 network.lan.ipaddr（.241↔.242）。
+          #   现固化【不绑 interface】的服务配置：ttyd 默认监听 0.0.0.0:7681，IP 怎么变都稳；
+          #   认证保留 /bin/login（不用 -f root 免密后门）；R209 起出厂 /etc/shadow
+          #   固化 admin hash，/bin/login 用 admin 登录，改密后用真值新密码登录。
+          #   这是用户 R207 授权下「不写 /etc/config」口径的唯一例外，且只写 TTYD 服务项，
+          #   不碰 network/system/IP/掩码/NTP/24h/主题/界面，配置真值仍 100% 由主题包定。
+          mkdir -p files/etc/config
+          cp ../nwrt/config/ttyd.config files/etc/config/ttyd
+          # 🔴 R209 用户点名：TTL 下告诉他「默认密码 admin」，没改之前老提示改密；
+          #   改完以后不许再显示密码。要显示 admin 是真值而不是编造 → 出厂 /etc/shadow
+          #   必须真的固化 admin hash（与 ttl-login.sh 的 DEFHASH 同一个值）。
+          #   只换 root 第二字段，其余 4 行逐字节取自上游 base-files；用 grep -v '^#'
+          #   去掉仓内说明注释再落地。运行期 passwd 改密写的是真 /etc/shadow，不回滚。
+          #   与 files/etc/config/ttyd 并列为「唯一例外」之二，但【不写任何 UCI 配置】。
+          grep -v '^#' ../nwrt/config/shadow.default > files/etc/shadow
+          echo "[base] R209 出厂默认密码 admin 已固化（files/etc/shadow，非 UCI 配置）"
           # R191 推倒：固件仓不再写 /etc/config/network（IP/掩码）、/etc/config/system
           #   （NTP/24h）、任何 uci-defaults / 界面 / 切换 / 开机配置脚本。
           #   刷机后这些全部来自主题仓单包的 /etc/config/ztjm 与 uci-defaults，
           #   由 S96ztjm-role 开机收敛落到 uci；用户可在后台「配置」页改并保存。
-          echo "[base] 仅关 IPv6 网络层；IP/掩码/NTP/24h/主题/界面/切换全由主题包提供"
+          echo "[base] 仅关 IPv6 网络层 + TTL 紫色框 + TTYD 服务配置；IP/掩码/NTP/24h/主题/界面/切换全由主题包提供"
 
       - name: 板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）
         if: steps.gate.outputs.go == 'true'
@@ -242,6 +272,12 @@ jobs:
             echo "::warning::[ztjm-pre] API 资产预下载不可用，回退主题仓 ztjm-latest-fetch 三路链"
             unset ZTJM_LOCAL_PKG
           fi
+          # R203 / #47 复盘：R202 后第一次真 make world，挂在 target/linux/install：
+          #   IMG_PREFIX 含 "wds/ap（仿ubnt）" 的斜杠 → .../tmp/wds/ 目录不存在 →
+          #   cp initramfs-uImage.itb 失败 → make[5] Error 1 → world Error 2。
+          #   根因是 overlay seed 里 CONFIG_VERSION_DIST="WDS/AP（仿UBNT）" 在
+          #   R200 修好 seed 路径后复活（R60 当年只删了 wds-ap.fragment 那行）。
+          #   已删整行 + gen-config/R181 契约各加 IMG_PREFIX 安全硬校验。
           # R202 / #45 复盘：R201 后 gen-config 全过、二次 defconfig OK，最后挂在
           #   「[assemble] R181 .config 机型数应为 1，实为 0」。根因是 R181 契约数机型用了
           #   单-profile choice 前缀 CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_*，
@@ -291,11 +327,59 @@ jobs:
           for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
             [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
           done
-          # 主题包已落地（27 项映射由主件 STRICT=1 保证，这里只确认版本戳与出厂配置在）
+          # 主题包已落地（34 项映射由 R348 主件 STRICT=1 保证，这里只确认版本戳与出厂配置在）
           [ -s files/etc/ztjm-release ] || { echo "::error::主题包版本戳缺失（单包接入未生效）"; exit 1; }
           [ -s files/etc/config/ztjm ] || { echo "::error::主题包出厂配置 /etc/config/ztjm 缺失"; exit 1; }
           [ -L files/etc/rc.d/S96ztjm-role ] || { echo "::error::S96 开机收敛链缺失"; exit 1; }
-          echo "[readback] PASS：关 IPv6 / LED 3 件 / 主题包版本戳+出厂配置+S96 齐；配置真值以主题包为准"
+          # R205：TTL 登录显示片段在主题包落地后仍在，且只读（不写 uci/配置）
+          [ -s files/etc/profile.d/10-ztjm-ttl-ip.sh ] || { echo "::error::R205 TTL 登录显示片段丢失"; exit 1; }
+          grep -q 'uci show ztjm' files/etc/profile.d/10-ztjm-ttl-ip.sh || { echo "::error::R205 TTL 操作提示缺失"; exit 1; }
+          # R207：TTYD 服务配置落地且零报错口径（真实认证 / 不绑 interface 规避 #18525）
+          [ -s files/etc/config/ttyd ] || { echo "::error::R207 TTYD 服务配置丢失（:7681 会登不进）"; exit 1; }
+          grep -v '^#' files/etc/config/ttyd | grep -q "option command '/bin/login'" || { echo "::error::R207 TTYD 真实认证 /bin/login 丢失"; exit 1; }
+          grep -v '^#' files/etc/config/ttyd | grep -q "option port '7681'" || { echo "::error::R207 TTYD 端口 7681 丢失"; exit 1; }
+          grep -v '^#' files/etc/config/ttyd | grep -q "option enable '1'" || { echo "::error::R207 TTYD 未启用"; exit 1; }
+          ! grep -v '^#' files/etc/config/ttyd | grep -q 'option interface' || { echo "::error::R207 TTYD 绑了 interface（#18525 IP 变化后服务不可用）"; exit 1; }
+          ! grep -v '^#' files/etc/config/ttyd | grep -qE '\-f root|login.sh|option credential|option ssl ' || { echo "::error::R207 TTYD 免密后门/额外鉴权参数（会报错或失真）"; exit 1; }
+          # R209：出厂默认密码 admin 真值固化（落地文件不含仓内注释）+ TTL 三态显示口径
+          [ -s files/etc/shadow ] || { echo "::error::R209 出厂 /etc/shadow 丢失（默认密码 admin 无法登录）"; exit 1; }
+          ! grep -q '^#' files/etc/shadow || { echo "::error::R209 files/etc/shadow 混入了仓内注释行"; exit 1; }
+          grep -qF 'root:$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.:0:0:99999:7:::' files/etc/shadow \
+            || { echo "::error::R209 出厂 root 密码 hash 不是 admin 真值（TTL 会编造默认密码）"; exit 1; }
+          grep -qF 'uci show ztjm' files/etc/profile.d/10-ztjm-ttl-ip.sh || { echo "::error::R209 TTL 操作提示缺失"; exit 1; }
+          grep -qF "grep '^root:' /etc/shadow" files/etc/profile.d/10-ztjm-ttl-ip.sh \
+            || { echo "::error::R209 密码状态查询命令缺失"; exit 1; }
+          grep -qF '"$DEFHASH")' files/etc/profile.d/10-ztjm-ttl-ip.sh \
+            || { echo "::error::R209 TTL 出厂态判定分支缺失"; exit 1; }
+          # 🔴 R209 用户点名守住：无线信号满格 / 无线速率满 / 有线数据也满速
+          #   ① 满格：两份 board-2.bin 必须逐字节等于【本机型】BDF 存档（不是别机型的、不是 ART/空文件）
+          DEV=$(grep -E '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_.*=y' .config 2>/dev/null | head -1 | sed 's/.*DEVICE_//; s/=y//')
+          case "$DEV" in
+            cucc_vs010) BD=cucc_vs010 ;; cmcc_rax3000q) BD=cmcc_rax3000q ;;
+            cmcc_mr3000d-ci) BD=cmcc_mr3000d-ci ;;
+            *) echo "::error::R209 无法从 .config 判定机型（满格 BDF 归属无法核验）"; exit 1 ;;
+          esac
+          for pair in 'IPQ5018/hw1.0:ipq5018' 'QCN6122/hw1.0:qcn6122'; do
+            bus=${pair%%:*}; ext=${pair##*:}
+            f="files/lib/firmware/ath11k/$bus/board-2.bin"
+            [ -s "$f" ] || { echo "::error::R209 缺 $bus/board-2.bin（无线信号满格失守）"; exit 1; }
+            head -c16 "$f" | grep -qF 'QCA-ATH11K-BOARD' || { echo "::error::R209 $bus 不是合法 BDF 魔数"; exit 1; }
+            b="../nwrt/board/$BD/bdf/board-$BD.$ext"
+            [ -s "$b" ] || { echo "::error::R209 本机型专属 BDF 存档缺失 $b"; exit 1; }
+            [ "$(sha256sum "$f" | awk '{print $1}')" = "$(sha256sum "$b" | awk '{print $1}')" ] \
+              || { echo "::error::R209 $bus/board-2.bin 不是 $BD 专属 BDF（串用别机型板级数据，会死机/开不了机）"; exit 1; }
+          done
+          echo "[readback] R209 满格：本机型 $BD 两份 BDF 逐字节归属正确 ✅"
+          #   ② 满速：defconfig 后 A 级 NSS 元包与固件必须在（6.6 段 12 项已全硬校验，这里再钉产物层）
+          for k in CONFIG_PACKAGE_nss-tools-dwmac=y CONFIG_PACKAGE_nss-firmware=y \
+                   CONFIG_PACKAGE_ath11k-firmware-ipq5018-qcn6122=y CONFIG_PACKAGE_kmod-ath11k-ahb=y; do
+            grep -qxF "$k" .config || { echo "::error::R209 满速件 $k 丢失（有线/无线速率会掉档）"; exit 1; }
+          done
+          if grep -qE '^CONFIG_NSS_FIRMWARE_VERSION_12_5=y|^CONFIG_NSS_MEM_PROFILE_MEDIUM=y|^CONFIG_NSS_MEM_PROFILE_HIGH=y' .config; then
+            echo "::error::R209 NSS 12.5/MEDIUM 被选中（256MB 会 OOM，稳定红线失守）"; exit 1
+          fi
+          echo "[readback] R209 满速：NSS 元包/固件/ath11k 双件在 + 12.2/LOW 红线未破 ✅"
+          echo "[readback] PASS：关 IPv6 / LED 3 件 / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 满速满格齐；配置真值以主题包为准"
 
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
@@ -372,11 +456,20 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-6.18-R202"
+          TAG="${DEV}-25.12-6.18.64-R210"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
-          FF=$(find bin/targets -type f -name '*-factory.bin' 2>/dev/null | sort | head -5)
+          # 🔴 R204 / #48 预防（#47 修好后下一层必炸点）：
+          #   上游 qualcommax/ipq50xx 三机型都走 Device/UbiFit，其
+          #   target/linux/qualcommax/image/Makefile:35 是 IMAGES += factory.ubi，
+          #   上游 CI「Check the output」同样是 for s in factory.ubi sysupgrade.bin。
+          #   R175 起本仓只认 *-factory.bin → 真 make 成功后「定位产物」必报
+          #   「未找到 factory(UBOOT 刷机) 产物」，3 套各白编一小时（#48 形态）。
+          #   现双形态收集：优先上游 factory.ubi，兼容老树 factory.bin；
+          #   输出仍按 R192 命名规则 <机型>-<系统版本>-<内核版本>-<版本>-factory.bin，仅改扩展名，
+          #   内容逐字节相同，正是 U-Boot web 首次刷入的镜像，不伪装两种固件。
+          FF=$(find bin/targets -type f \( -name '*-factory.ubi' -o -name '*-factory.bin' \) 2>/dev/null | sort | head -5)
           if [ -z "$FF" ]; then
             echo "::error::未找到 factory(UBOOT 刷机) 产物"
             find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
@@ -388,6 +481,7 @@ jobs:
             if [ "$i" = "1" ]; then new="${TAG}-factory.bin"; else new="${TAG}-factory-UBOOT-${i}.bin"; fi
             cp "$f" "$ROOT/out/$new"
             echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))  [UBOOT 刷机包]"
+            case "$f" in *-factory.ubi) echo "  [art] 来源为上游 factory.ubi（Device/UbiFit），内容逐字节拷入" ;; esac
           done
           # ① 优先收源码树原生 sysupgrade 产物（名字不固定，自动发现，不硬编码）
           SU=$(find bin/targets -type f -name '*-sysupgrade.bin' 2>/dev/null | sort | head -5)
@@ -412,7 +506,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-6.18-R202
+          name: ${{ matrix.device }}-25.12-6.18.64-R210
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -443,11 +537,19 @@ jobs:
           {
             echo "## VS010-6.18 · 3 机型 = 3 套编译 / 每套自动出 UBOOT + SYS = 6 份固件"
             echo ""
+            echo "### 🔴 编译出来的系统版本与内核（下载必读）"
+            echo "| 项 | 真值 |"
+            echo "| --- | --- |"
+            echo "| 系统版本 | **OpenWrt 25.12**（主线 SNAPSHOT：CONFIG_VERSION_NUMBER 未设 / VERSION_DIST=OpenWrt / CONFIG_VERSION_CODE=WDS-AP-UBNT-6.18NSS / CONFIG_USE_APK=y） |"
+            echo "| 内核版本 | **Linux 6.18.64**（KERNEL_PATCHVER:=6.18 + LINUX_VERSION-6.18=.64） |"
+            echo "| NSS 卸载 | 12.2-156 + LOW（256MB 红线） |"
+            echo "| 主题包 | ztjm-suite 1.0.38（API 拉最新 Release，不写死） |"
+            echo "交付包与产物名一律带 \`25.12-6.18.64-<轮次>\` 前缀，看包名即知系统与内核版本。"
             echo "| 维度 | 取值 |"
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-6.18-R202-factory.bin\`(=UBOOT 首次刷) + \`<机型>-6.18-R202-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R210-factory.bin\`(=UBOOT 首次刷；内容即上游 factory.ubi，仅改扩展名) + \`<机型>-25.12-6.18.64-R210-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""
@@ -468,11 +570,35 @@ jobs:
             echo "| AP ap（默认） | .241 | AP / 纯 AP (HE160) | AP / HE40 | 关闭 | 关 | STP 开；下发无线侧 DHCP Offer 拦截 |"
             echo ""
             echo "三模式共同：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h / led_boot=green / dhcp_snooping=1 / 失联回滚 30s。"
+            echo "🔴 **性能底线（用户 R209 点名）**：无线信号**满格**（本机型专属 BDF 逐字节注入）、"
+            echo "无线速率**满速**与有线数据**满速**（NSS 12.2+LOW / nss-tools-dwmac / ath11k 双固件 / 无线 offload）；"
+            echo "编译期 6.6 段 12 项 A 级硬校验 + 回读步机型专属 BDF 与满速件双回读，掉档即停编。"
             echo "逐项真值见仓库 \`VS010-6.18-配置清单-R179.md\` 第四节「刷机后实际配置与三模式清单」；仓库首页 README 现行口径段同款说明。"
             echo ""
             echo "构建结果：\`${{ needs.build.result }}\`"
             echo ""
             echo "🔴 factory 首次刷别勾「保留配置」；sysupgrade 用于同模式升级可留配置；本机不发 DHCP，电脑要手动设 172.10.10.x/22。"
+            echo ""
+            echo "### TTL 串口（紫色框 · 全部真实值 · 能显示能操作）"
+            echo "VS010 串口 **1.8V**，3.3V USB-TTL 必须加电平转换、禁止直连；\`ttyMSM0 115200n8\`。"
+            echo "首次刷 / 救砖走 U-Boot + TTL + TFTP 用 \`factory.bin\`（内容即上游 \`factory.ubi\`）。"
+            echo "登录后显示之前的**紫色双线框**（沿用 \`etc/banner\` 风格）：框里继续用亮紫高亮"
+            echo "**设备真实 IP**（br-lan 实际地址 / \`/etc/config/ztjm\` 真实配置，如 \`172.10.10.241\`），"
+            echo "并显示真实账号（\`/etc/passwd\` uid 0）与**密码显示口径（R209 用户定调）**："
+            echo "**没改之前**显示 \`默认密码 admin\`（出厂 \`/etc/shadow\` 真的固化了 admin hash，是真实值不是编造），"
+            echo "且**每次登录都**给 🔴「这是默认密码，请及时修改登录密码：passwd / 系统→管理权」提示；"
+            echo "**人家改完以后**：密码行与默认密码提示**整行不显示**，避免一进 TTL 大家都知道密码；"
+            echo "明文系统不存、不反查、不编造；想查状态用框内命令 \`grep '^root:' /etc/shadow\`（只显示 hash/状态）。"
+            echo "框内操作命令：\`uci show ztjm\` / \`ztjm-role boot\` / \`wifi status\` / \`logread\`；"
+            echo "显示片段不写 uci、不写 \`/etc/config\`、不启服务、零常驻，配置真值全由主题包定。"
+            echo ""
+            echo "### TTYD 网页终端（正常登录 · 正常使用 · 正常显示 · 零报错）"
+            echo ":7681（LuCI → 服务 → 终端 / 直连 \`http://<设备真实 IP>:7681\`）；"
+            echo "服务配置固化 \`option command '/bin/login'\`（官方真实认证，**不用** \`-f root\` 免密后门），"
+            echo "**不绑 interface** → 规避官方 issue #18525「IP 变化后服务不可用」：主题包切模式 .241↔.242 后终端照常能进；"
+            echo "R209 起出厂 \`/etc/shadow\` 固化 \`admin\` 的 hash（\`/bin/login\` 用 admin 登录），"
+            echo "紫色框没改之前显示默认密码并反复提示改密；\`passwd\` 改密后用真值新密码登录，"
+            echo "**改完紫色框不再显示任何密码**，不会用不了、不瞎编明文。首页 \`root / admin\` 是 R135 历史口径、不作判据。"
           } >> "$GITHUB_STEP_SUMMARY"
   keep-five:
     needs: [build]

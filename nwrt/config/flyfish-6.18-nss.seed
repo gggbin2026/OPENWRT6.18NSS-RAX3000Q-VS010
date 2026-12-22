@@ -48,8 +48,19 @@ CONFIG_PACKAGE_wpad-mesh-mbedtls=y
 # ── ④ 产品标识：固件名 / Release / LuCI 状态页 / openwrt_release 全带 6.18NSS ──
 CONFIG_IMAGEOPT=y
 CONFIG_VERSIONOPT=y
+# R204 勘误：下一行是 openwrt_release / LuCI 版本标识字符串，不是主题或界面文件；
+#   CONFIG_VERSION_CODE_FILENAMES is not set，不进 IMG_PREFIX/产物名。
 CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS"
-CONFIG_VERSION_DIST="WDS/AP（仿UBNT）"
+# 🔴 R203 / #47 根因修复：整行删除 CONFIG_VERSION_DIST，回退上游默认 OpenWrt。
+#   R60 当年只从 wds-ap.fragment 删了这行，本 seed 里还留着；R200 修好 seed 路径后
+#   gen-config.sh 第 108 行开始真读本文件 → 这行复活进 .config →
+#   include/version.mk:27 sanitize 只转小写+把 _/空格换 -，斜杠与中文括号原样保留：
+#     VERSION_DIST_SANITIZED = wds/ap（仿ubnt）
+#   → include/image.mk:51 IMG_PREFIX=wds/ap（仿ubnt）-qualcommax-ipq50xx
+#   → $(KDIR)/tmp/wds/ap（仿ubnt）-...-initramfs-uImage.itb 的 tmp/wds/ 目录不存在
+#   → cp 失败 → make[5] Error 1 → target/linux/install Error 2 → world Error 2（#47）。
+#   产品标识由 CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS" 承担，不靠 VERSION_DIST。
+#   gen-config.sh 与 assemble-config.sh 各有最终 .config 硬校验，谁写回来都提前停编。
 CONFIG_VERSION_HOME_URL="https://github.com/FlyFish-go/H3C-Magic-NSS"
 CONFIG_VERSION_BUG_URL="https://github.com/FlyFish-go/H3C-Magic-NSS/issues"
 CONFIG_VERSION_SUPPORT_URL="https://github.com/FlyFish-go/H3C-Magic-NSS/issues"

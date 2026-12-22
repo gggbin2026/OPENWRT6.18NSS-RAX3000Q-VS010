@@ -183,6 +183,25 @@ if ! make defconfig >/tmp/nwrt-defconfig.log 2>&1; then
 fi
 echo "[gen-config] defconfig OK，丢弃幽灵包 $DROPPED 个"
 
+# ---- R60/R203 · IMG_PREFIX 安全硬校验（defconfig 之后、真 make 之前） ----
+#   含 "/" 会把 $(KDIR)/tmp/$(DEVICE_IMG_PREFIX)-initramfs-uImage.itb 拆成不存在的子目录，
+#   一路编 1 小时才在 target/linux/install 炸（#18 / #47 两次实证）。
+#   非 ASCII / 空格同样会污染产物路径。R60 声称的「Assemble 硬校验」在适配层重写时丢失，
+#   这里与 assemble-config.sh R181 契约各放一道，形成纵深。
+if grep -q '^CONFIG_VERSION_DIST=' "$OUT"; then
+  VD="$(grep '^CONFIG_VERSION_DIST=' "$OUT" | tail -1 | sed 's/^CONFIG_VERSION_DIST=//; s/^"//; s/"$//')"
+  case "$VD" in
+    */*|*[[:space:]]*)
+      echo "::error::[gen-config] CONFIG_VERSION_DIST 含 / 或空格（$VD）→ IMG_PREFIX 会被拆成路径，禁止编译"; exit 1 ;;
+  esac
+  if printf '%s' "$VD" | LC_ALL=C grep -q '[^ -~]'; then
+    echo "::error::[gen-config] CONFIG_VERSION_DIST 含非 ASCII（$VD）→ 产物路径污染，禁止编译"; exit 1
+  fi
+  echo "[gen-config] IMG_PREFIX 安全：VERSION_DIST=$VD（无 / 无非 ASCII）"
+else
+  echo "[gen-config] IMG_PREFIX 安全：VERSION_DIST 未设（回退上游默认 OpenWrt）"
+fi
+
 # 6.5) 二层防护硬校验：defconfig 静默丢包会让 DHCP Snooping 变成空转，宁可停编
 #     🔴 r23：main 起主树只有 nftables-nojson(默认)/nftables-json 两个变体，
 #     Package/nftables/Default 是模板，PROVIDES:=nftables 是虚拟提供名、
