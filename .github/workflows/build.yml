@@ -6,7 +6,7 @@
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
 # ★ R192：产物命名 <机型>-<系统版本>-<内核版本>-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R210-<大小标识>.zip）。
+#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R211-<大小标识>.zip）。
 #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
 #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
 #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
@@ -320,6 +320,8 @@ jobs:
 
       - name: 关 IPv6 与 LED 回读（配置真值全由主题包落地）
         if: steps.gate.outputs.go == 'true'
+        env:
+          NWRT_DEVICE: ${{ matrix.device }}
         run: |
           set -e
           # 只读回读，不写任何文件、不替主题包做任何配置决策。
@@ -353,11 +355,14 @@ jobs:
             || { echo "::error::R209 TTL 出厂态判定分支缺失"; exit 1; }
           # 🔴 R209 用户点名守住：无线信号满格 / 无线速率满 / 有线数据也满速
           #   ① 满格：两份 board-2.bin 必须逐字节等于【本机型】BDF 存档（不是别机型的、不是 ART/空文件）
-          DEV=$(grep -E '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_.*=y' .config 2>/dev/null | head -1 | sed 's/.*DEVICE_//; s/=y//')
-          case "$DEV" in
-            cucc_vs010) BD=cucc_vs010 ;; cmcc_rax3000q) BD=cmcc_rax3000q ;;
-            cmcc_mr3000d-ci) BD=cmcc_mr3000d-ci ;;
-            *) echo "::error::R209 无法从 .config 判定机型（满格 BDF 归属无法核验）"; exit 1 ;;
+          #   🔴 R211 / #48 根因修复：本 step 是第 12 步，而 .config 到「Assemble .config」(第 14 步)
+          #      才生成；R209 误从 .config 判机型 → 三机型全在回读步早挂「无法从 .config 判定机型」。
+          #      现改由 env NWRT_DEVICE（matrix.device）映射，全程不读 .config。
+          #      .config 相关的「满速件 / 12.5 红线」回读移到 Assemble 之后（见该 step 末尾）。
+          case "$NWRT_DEVICE" in
+            vs010) BD=cucc_vs010 ;; rax3000q) BD=cmcc_rax3000q ;;
+            mr3000d-ci) BD=cmcc_mr3000d-ci ;;
+            *) echo "::error::R211 未知机型 $NWRT_DEVICE（满格 BDF 归属无法核验）"; exit 1 ;;
           esac
           for pair in 'IPQ5018/hw1.0:ipq5018' 'QCN6122/hw1.0:qcn6122'; do
             bus=${pair%%:*}; ext=${pair##*:}
@@ -370,16 +375,9 @@ jobs:
               || { echo "::error::R209 $bus/board-2.bin 不是 $BD 专属 BDF（串用别机型板级数据，会死机/开不了机）"; exit 1; }
           done
           echo "[readback] R209 满格：本机型 $BD 两份 BDF 逐字节归属正确 ✅"
-          #   ② 满速：defconfig 后 A 级 NSS 元包与固件必须在（6.6 段 12 项已全硬校验，这里再钉产物层）
-          for k in CONFIG_PACKAGE_nss-tools-dwmac=y CONFIG_PACKAGE_nss-firmware=y \
-                   CONFIG_PACKAGE_ath11k-firmware-ipq5018-qcn6122=y CONFIG_PACKAGE_kmod-ath11k-ahb=y; do
-            grep -qxF "$k" .config || { echo "::error::R209 满速件 $k 丢失（有线/无线速率会掉档）"; exit 1; }
-          done
-          if grep -qE '^CONFIG_NSS_FIRMWARE_VERSION_12_5=y|^CONFIG_NSS_MEM_PROFILE_MEDIUM=y|^CONFIG_NSS_MEM_PROFILE_HIGH=y' .config; then
-            echo "::error::R209 NSS 12.5/MEDIUM 被选中（256MB 会 OOM，稳定红线失守）"; exit 1
-          fi
-          echo "[readback] R209 满速：NSS 元包/固件/ath11k 双件在 + 12.2/LOW 红线未破 ✅"
-          echo "[readback] PASS：关 IPv6 / LED 3 件 / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 满速满格齐；配置真值以主题包为准"
+          #   ② 满速（.config 相关）已移至「Assemble .config」step 末尾（R211 / #48）：
+          #      此时 .config 才存在，4 项满速件 + 12.5/MEDIUM 反向红线在那一步回读。
+          echo "[readback] PASS：关 IPv6 / LED 3 件 / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 本机型 BDF 满格齐；配置真值以主题包为准（.config 满速回读见 Assemble 步）"
 
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
@@ -399,6 +397,8 @@ jobs:
       - name: Assemble .config
         if: steps.gate.outputs.go == 'true'
         run: |
+          # 🔴 R211：关键管道开 pipefail，避免 assemble 真失败被 tee|tail 吞掉（R181 已修 gen-config 吞 rc）
+          set -o pipefail
           ASSEM="$GITHUB_WORKSPACE/nwrt/scripts/ci/assemble-config.sh"
           if [ ! -f "$ASSEM" ]; then
             echo "::error::缺 assemble-config.sh（适配层），无法组装 .config"
@@ -408,10 +408,22 @@ jobs:
           fi
           bash "$ASSEM" \
             --device "${{ matrix.device }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
+          set +o pipefail
           echo "--- .config 关键核验 ---"
           # R202：MULTI_PROFILE 真值前缀（旧 choice 前缀 defconfig 会规整掉，打印不到）
           grep -E '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_.*=y$' .config | head || true
           grep -n 'luci-theme' .config | head -10 || true
+          # 🔴 R211 / #48：R209 的「满速件 / 12.5 红线」.config 回读从 step 12 移到这里
+          #   （.config 由本步 assemble-config.sh → make defconfig 才生成，step 12 时根本不存在）。
+          #   gen-config 6.6 段 12 项 A 级硬校验与 R181 契约已先跑过，这里再钉产物层一次。
+          for k in CONFIG_PACKAGE_nss-tools-dwmac=y CONFIG_PACKAGE_nss-firmware=y \
+                   CONFIG_PACKAGE_ath11k-firmware-ipq5018-qcn6122=y CONFIG_PACKAGE_kmod-ath11k-ahb=y; do
+            grep -qxF "$k" .config || { echo "::error::R211 满速件 $k 丢失（有线/无线速率会掉档）"; exit 1; }
+          done
+          if grep -qE '^CONFIG_NSS_FIRMWARE_VERSION_12_5=y|^CONFIG_NSS_MEM_PROFILE_MEDIUM=y|^CONFIG_NSS_MEM_PROFILE_HIGH=y' .config; then
+            echo "::error::R211 NSS 12.5/MEDIUM 被选中（256MB 会 OOM，稳定红线失守）"; exit 1
+          fi
+          echo "[assemble] R211 满速：NSS 元包/固件/ath11k 双件在 + 12.2/LOW 红线未破 ✅"
 
       - name: 编译
         if: steps.gate.outputs.go == 'true'
@@ -456,7 +468,7 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-25.12-6.18.64-R210"
+          TAG="${DEV}-25.12-6.18.64-R211"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -506,7 +518,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-25.12-6.18.64-R210
+          name: ${{ matrix.device }}-25.12-6.18.64-R211
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -549,7 +561,7 @@ jobs:
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R210-factory.bin\`(=UBOOT 首次刷；内容即上游 factory.ubi，仅改扩展名) + \`<机型>-25.12-6.18.64-R210-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R211-factory.bin\`(=UBOOT 首次刷；内容即上游 factory.ubi，仅改扩展名) + \`<机型>-25.12-6.18.64-R211-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""
