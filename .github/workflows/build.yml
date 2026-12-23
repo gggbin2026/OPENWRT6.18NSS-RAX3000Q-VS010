@@ -1,12 +1,17 @@
 # VS010-6.18 · R191 —— 推倒收敛：固件仓只出精简满速稳定固件
+# ★ R212：全仓逐行逐句复核，统一现行清单 / 主日志速查 / 本文件头 / README 现行段四处口径
+#   （34 项映射 R348 主件、例外一/例外二、R211 顺序修复、25.12-6.18.64-R212 命名），
+#   消除「旧映射项数」「UCI 配置绝对化」「上游出厂免密」「错节号」等过时表述歧义。
 # ★ 用户本轮口径：插件少 / 关 IPv6 / 占用低 / 有线无线满速满格 / 不死机不卡机；
 #   DTS、BDF、已验证快照全用【本仓修改好的】强制覆盖上游（开机绿灯、信号满格、满速）；
-#   固件侧【只写 files/etc/sysctl.conf 关 IPv6 网络层】，不写任何 /etc/config 配置；
+#   固件侧【只写 files/etc/sysctl.conf 关 IPv6 网络层】，不写 network/system 等 UCI 配置；
+#   🔴 R212 消歧：仅两处例外——例外一 files/etc/config/ttyd（只含 TTYD 服务项）、
+#      例外二 files/etc/shadow（出厂 root 密码 hash，不是 UCI 配置）；二者都不碰 IP/掩码/NTP/24h/主题/界面。
 #   刷机后 IP/掩码、NTP 客户端、NTP 服务端地址、24h、主题界面切换全部由
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
 # ★ R192：产物命名 <机型>-<系统版本>-<内核版本>-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R211-<大小标识>.zip）。
+#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R212-<大小标识>.zip）。
 #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
 #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
 #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
@@ -20,7 +25,7 @@
 #   R193 / #38：板级 BDF 上游占位文件删除时用本仓存档 create 写回 + R92 兜底；
 #   ZTJM 接入加 GH_TOKEN 走 API 资产端点预下载（只换下载通道，不动主题仓接线补丁）。
 #   仓库页 README 与下载页（本文件「写汇总」）都写明刷机后实际 IP 来自主题包、
-#   选模式后 SSID/DHCP 如何变更或关闭，逐项见现行配置清单第四节。
+#   选模式后 SSID/DHCP 如何变更或关闭，逐项见现行配置清单第三节。
 # device(vs010/rax3000q/mr3000d-ci)，无 wds/ap 模式维度
 # ★ 参考 5.4 仓 r29.31/r29.64：一次 make 天然同时出 factory 与 sysupgrade；
 #   不把 image 拆成矩阵维度，也不再按 WDS/AP 模式拆（模式由主题包解决）。
@@ -468,7 +473,7 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-25.12-6.18.64-R211"
+          TAG="${DEV}-25.12-6.18.64-R212"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -518,7 +523,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-25.12-6.18.64-R211
+          name: ${{ matrix.device }}-25.12-6.18.64-R212
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -561,7 +566,7 @@ jobs:
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R211-factory.bin\`(=UBOOT 首次刷；内容即上游 factory.ubi，仅改扩展名) + \`<机型>-25.12-6.18.64-R211-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R212-factory.bin\`(=UBOOT 首次刷；内容即上游 factory.ubi，仅改扩展名) + \`<机型>-25.12-6.18.64-R212-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""
@@ -584,8 +589,8 @@ jobs:
             echo "三模式共同：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h / led_boot=green / dhcp_snooping=1 / 失联回滚 30s。"
             echo "🔴 **性能底线（用户 R209 点名）**：无线信号**满格**（本机型专属 BDF 逐字节注入）、"
             echo "无线速率**满速**与有线数据**满速**（NSS 12.2+LOW / nss-tools-dwmac / ath11k 双固件 / 无线 offload）；"
-            echo "编译期 6.6 段 12 项 A 级硬校验 + 回读步机型专属 BDF 与满速件双回读，掉档即停编。"
-            echo "逐项真值见仓库 \`VS010-6.18-配置清单-R179.md\` 第四节「刷机后实际配置与三模式清单」；仓库首页 README 现行口径段同款说明。"
+            echo "编译期 6.6 段 12 项 A 级硬校验 + 回读步机型专属 BDF（NWRT_DEVICE 判机型）+ Assemble 步 4 项满速件/12.5 红线回读，掉档即停编。"
+            echo "逐项真值见仓库 \`VS010-6.18-配置清单-R179.md\` 第三节「刷机后实际配置与三模式清单」；仓库首页 README 现行口径段同款说明。"
             echo ""
             echo "构建结果：\`${{ needs.build.result }}\`"
             echo ""

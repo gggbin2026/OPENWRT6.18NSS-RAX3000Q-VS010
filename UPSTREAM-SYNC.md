@@ -83,3 +83,9 @@ make defconfig && make -j$(nproc)
 🔴 已知缺口：MR3000D-CI **已有 2 份专用 BDF 实体文件**（各 131188 B、魔数 `QCA-ATH11K-BOARD`），但**上游标注无实机测试、射频与 LED 未实机验证**；红线体检只 warning 不拦编译，详见 `nwrt/docs/刷机与验收.md`。
 
 🔴 **边界**：编译依赖 GitHub runner 能访问上游公开仓库。内网/离线编译需要给 `UPSTREAM_TARBALL` 并提供 `openwrt/` 目录（preflight 有兜底同步），否则 checkout 那一步会失败。
+
+---
+
+> 🔴 R212 现行指针：本页「门禁 178/178」为历史口径，正文按固定文件原则不改写。
+> 现行门禁 **188/188**、命名与判据以 `VS010-6.18-配置清单-R179.md` 为准；
+> 上游 checkout 留空仍锁本仓 PIN `1ccf836…`，三机型 DTS/BDF/dtsi 一律强制读本仓存档（R194 原则不变）。

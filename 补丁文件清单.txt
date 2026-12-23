@@ -1,28 +1,32 @@
-rax3000q-25.12-6.18.64-R211 补丁文件清单（逐文件字节数 + SHA256）
-生成时间: 2026-12-22
-基线: 线上 c100081（R210 已上传版 + 5 个补丁包元数据碎片）
-修 #48 一次性修复；含 R203~R210 已在线上，本包只补本轮
-新增 0 / 修改 9 / 删除 5
+rax3000q-25.12-6.18.64-R212 补丁文件清单（逐文件字节数 + SHA256）
+生成时间: 2026-12-23
+基线: 线上 cd0e9de（R211 已上传版 + 7 个补丁包元数据碎片）
+本轮：全仓逐行逐句复核，一次性消除 14 类表述冲突/歧义；编译与运行期代码逻辑一字未动
+新增 0 / 修改 11 / 删除 7
 
 ── 修改 ──
-  ~     43918  456075ebfe9bc74ff15aef17957998c1f10286601a631cfe2faf6074f2f4f65c  .github/workflows/build.yml
-  ~     41011  5a54d1ad0b06c8a3cf1f65db4734783ada0d9d0c5ccc23436e9757442da45032  CHECKSUMS.sha256
-  ~     21261  4a19b09d89487477f78d0f2dcde33ccf08012a17e709c7a84c71eec6fded4309  README.md
-  ~     28313  6abedc7d70c4c850ec2a9ffa71f5b0a7679bddfa7cb4a85abdd4725bffc4c88f  VS010-6.18-配置清单-R179.md
-  ~     27848  ee073e3fe7c5f5cfc7a5cc364e60470ee75ddd48b842bd3ef27d44f6b09dd92f  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-  ~     58379  310b5e33ed8d401c44e154c9f2895b58a738a975fcaf1a2873820c81bff164c2  ci-gate.sh
-  ~     43918  456075ebfe9bc74ff15aef17957998c1f10286601a631cfe2faf6074f2f4f65c  nwrt/.github/workflows/build.yml
-  ~    565104  7a80fa5e0aced17542c2932bf8ecb202a9ef170aac3a3f0757eb850fc2e50573  nwrt/docs/修复日志-全量合并-R1-R179.md
-  ~     58379  310b5e33ed8d401c44e154c9f2895b58a738a975fcaf1a2873820c81bff164c2  nwrt/scripts/ci-gate.sh
+  ~     44568  4a9f4d49e11ee842471463db6f457b20d2e19aa6a230bdc45bbf7b1ce0e23faa  .github/workflows/build.yml
+  ~     41011  d7c3e9f1e0a6aafa16c38880c0270a211e9de680a6169e845f345d0ef50cea79  CHECKSUMS.sha256
+  ~     21573  d7b19f8a779bbfd5b800254792bcfb3b49ea102356d4901765c1db6b190234d9  README.md
+  ~      4270  c66c8f49a12ce7c2e96f33c5bb7a22a7ab082739546cc3413abcb8c962c32c30  README.wds-ap.md
+  ~      5537  123b144535ef851159530af20372c6c52a34bf277c4e23e2eb563b6a8156acd9  UPSTREAM-SYNC.md
+  ~     30288  0c51fe61162edd7d7191538bd40bfc3516a0ac0984ee96ae0155682158907a10  VS010-6.18-配置清单-R179.md
+  ~     27848  1e454b1723b60d37b608e8862ae5e458cb25aa995b6a40690c28dc7a091064cb  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+  ~     61093  c7e1a06b0260419ee363c50f7ee930013fbb5588d5f85bd7687310ca0388c7ab  ci-gate.sh
+  ~     44568  4a9f4d49e11ee842471463db6f457b20d2e19aa6a230bdc45bbf7b1ce0e23faa  nwrt/.github/workflows/build.yml
+  ~    573348  c8fea745f50277810887ba40a80b62e2622e88f1e330099ec3381513ab179a58  nwrt/docs/修复日志-全量合并-R1-R179.md
+  ~     61093  c7e1a06b0260419ee363c50f7ee930013fbb5588d5f85bd7687310ca0388c7ab  nwrt/scripts/ci-gate.sh
 
 ── 新增 ──
   （无）
 
 ── 删除 ──
   - 全仓逐行核验报告-R207.md
+  - 删除清单-R211.txt
   - 变更.diff
+  - 核验说明-R211.md
   - 补丁文件清单.txt
   - 覆盖.sh
   - 逐行核验说明.md
 
-总计 9 个变更文件 / 888131 字节 / 5 删除项
+总计 11 个变更文件 / 915197 字节 / 7 删除项
