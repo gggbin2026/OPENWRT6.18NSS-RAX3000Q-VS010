@@ -16,7 +16,7 @@
 #   现按来源扩展名原样输出 .ubi，页面/清单统一「U-Boot 救援页写进不用的系统槽」。
 #   IP 口径：主题包出厂 lan_proto=dhcp_fallback，AP 默认 DHCP 客户端、无上级 DHCP 回落
 #   .241/22；WDS 主/客才固定 .241/.242。固件仓不写 /etc/config/network，仍由主题仓解决。
-#   （34 项映射 R348 主件、例外一/例外二、R211 顺序修复、25.12-6.18.64-R216 命名），
+#   （34 项映射 R348 主件、例外一/例外二、R211 顺序修复、25.12-6.18.64-R217 命名），
 #   消除「旧映射项数」「UCI 配置绝对化」「上游出厂免密」「错节号」等过时表述歧义。
 # ★ 用户本轮口径：插件少 / 关 IPv6 / 占用低 / 有线无线满速满格 / 不死机不卡机；
 #   DTS、BDF、已验证快照全用【本仓修改好的】强制覆盖上游（开机绿灯、信号满格、满速）；
@@ -27,7 +27,7 @@
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
 # ★ R192：产物命名 <机型>-<系统版本>-<内核版本>-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R216-<大小标识>.zip）。
+#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R217-<大小标识>.zip）。
 #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
 #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
 #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
@@ -214,6 +214,12 @@ jobs:
           set -e
           mkdir -p files/etc
           printf '%s\n' 'net.ipv6.conf.all.disable_ipv6=1' 'net.ipv6.conf.default.disable_ipv6=1' > files/etc/sysctl.conf
+          # 🔴 R217 / 实机串口核：单份 /etc/sysctl.conf 在 25.12 上应用时机可能晚于 eth1 建链，
+          #   实机仍见 eth1 fe80:: link-local（无 IPv6 路由/服务，但观感像没关干净）。
+          #   补一份 sysctl.d 只读副本让两种 sysctl 加载入口都拿到同一口径；不改内核符号、
+          #   不加脚本、不加常驻。lo ::1 是 PF_INET6 注册时内核自加，任何 sysctl 都删不掉。
+          mkdir -p files/etc/sysctl.d
+          cp files/etc/sysctl.conf files/etc/sysctl.d/10-ztjm-disable-ipv6.conf
           # 🔴 R205：TTL 串口登录后能正常显示、能正常操作。
           #   R111 的 10-nwrt-ip.sh 在 nwrt/files/ 历史留档里（R183/R191 起编译链零引用，
           #   不进固件），主题包 50 文件也没有 profile.d → 推倒后 TTL 登录显示丢了。
@@ -425,6 +431,21 @@ jobs:
           [ ! -e files/etc/config/network ] || { echo "::error::R215 固件仓写了 /etc/config/network（推倒口径：地址全由主题包解决）"; exit 1; }
           echo "[readback] R215 运行期契约 OK：S96→init.d(boot)→uci-defaults(enable)→引擎→ztjm-data CGI→ztjm 真值齐，且固件仓未写 network"
 
+          # ── R217 / 实机串口核：无线没起 + IP 仍是上游默认，编译期把"无线收敛链"钉死 ──
+          # 固件仓不写 /etc/config/wireless（主题包也不含它，靠 wireless_ap() 运行时写 uci + wifi reload）；
+          # 下面全部是只读断言/诊断，不替主题包做任何配置决策。
+          grep -qF 'apply "$r" 0 0 1' files/usr/sbin/ztjm-role             || { echo "::error::R217 引擎 boot 缺 force 回灌（开机 already 跳过则 IP/无线都不落地）"; exit 1; }
+          grep -qF 'wireless_ap()' files/usr/sbin/ztjm-role             || { echo "::error::R217 引擎缺 wireless_ap()（无线配置无处生成）"; exit 1; }
+          grep -qF 'uci -q set wireless.$w5.disabled=0' files/usr/sbin/ztjm-role             || { echo "::error::R217 wireless_ap 未启用 5G 射频（重启后仍 disabled）"; exit 1; }
+          grep -qF 'wifi reload' files/usr/sbin/ztjm-role             || { echo "::error::R217 引擎缺 wifi reload（改了 wireless uci 也不会生成 VAP）"; exit 1; }
+          grep -qF 'disable_ipv6=1' files/etc/sysctl.d/10-ztjm-disable-ipv6.conf             || { echo "::error::R217 sysctl.d IPv6 副本丢失"; exit 1; }
+          # 诊断（不停编）：主题包若既不带 /etc/config/wireless 也不调 wifi config，
+          # 首次开机 /etc/config/wireless 只有 radio 段时 wireless_ap 建的段没有 device → 无 VAP。
+          if ! grep -qE 'wifi config|/sbin/wifi' files/usr/sbin/ztjm-role; then
+            echo "::warning::R217 主题包不含 wifi config；/etc/config/wireless 缺 wifi-iface 段时 VAP 不会起（主题仓待办，固件仓不越界）"
+          fi
+          echo "[readback] R217 无线收敛链契约 OK：boot force / wireless_ap disabled=0 / wifi reload / sysctl.d 副本齐"
+
           echo "[readback] PASS：关 IPv6 / LED 3 件 / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 本机型 BDF 满格齐；配置真值以主题包为准（.config 满速回读见 Assemble 步）"
 
       - name: Download sources
@@ -516,7 +537,7 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-25.12-6.18.64-R216"
+          TAG="${DEV}-25.12-6.18.64-R217"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -568,7 +589,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-25.12-6.18.64-R216
+          name: ${{ matrix.device }}-25.12-6.18.64-R217
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -611,7 +632,7 @@ jobs:
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R216-factory.ubi\`(=U-Boot 救援页首次刷；上游 Device/UbiFit 的 UBI 卷镜像，**不是 raw .bin**) + \`<机型>-25.12-6.18.64-R216-sysupgrade.bin\`(=系统内升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R217-factory.ubi\`(=U-Boot 救援页首次刷；上游 Device/UbiFit 的 UBI 卷镜像，**不是 raw .bin**) + \`<机型>-25.12-6.18.64-R217-sysupgrade.bin\`(=系统内升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""
@@ -643,7 +664,7 @@ jobs:
             echo ""
             echo "### 🔴 固件下载（Releases，不是 Actions Artifacts）"
             echo "编译成功后由 **publish** job 把 3 套 / 6 份固件发布到"
-            echo "[Releases · \`25.12-6.18.64-R216\`](https://github.com/${{ github.repository }}/releases/tag/25.12-6.18.64-R216)，"
+            echo "[Releases · \`25.12-6.18.64-R217\`](https://github.com/${{ github.repository }}/releases/tag/25.12-6.18.64-R217)，"
             echo "或看 [最新一版](https://github.com/${{ github.repository }}/releases/latest)；仅保留最近 5 个 Release（keep-five MODE=all）。"
             echo "Actions 页的 Artifacts 是编译中间产物（30 天过期），不是长期下载页；本页 \`GITHUB_STEP_SUMMARY\` 只作说明。"
             echo ""
@@ -654,6 +675,12 @@ jobs:
             echo "主题包自带桥接链路测速，但不含二进制：固件编译期 \`CONFIG_PACKAGE_iperf3=y\`，"
             echo "对端先跑 \`iperf3 -s\` 才能测；缺工具会明确报原因、绝不编造 Mbps。"
             echo "🔴 别在刷机后用包管理器补装 iperf3（离线无索引，会踩 no such package）；测的是桥接链路吞吐，不是外网宽带。"
+            echo ""
+            echo "### R217 实机串口核（无线没起 / IP 仍是 192.168.1.1 / 页面歧义）"
+            echo "ath11k 与 NSS 12.2 均正常 probe；无线无 VAP、IP 仍是上游默认，是**主题包 S96 开机收敛链没跑**的同一根因，"
+            echo "不是 BDF 串用、不是固件编译错。TTL 框会在实际 IP ≠ 出厂地址时提示跑 \`ztjm-role boot\`。"
+            echo "🔴 若 \`http://192.168.1.1\` 打开显示「网上营业厅 / 10010 / SK-D740-C」等页面：那不是本固件或主题包的页面"
+            echo "（两仓全文无该字样），是同网段其它设备或浏览器缓存；本机入口应为主题包登录页。"
             echo ""
             echo "### 🔴 实机三症状诊断（每秒刷 / 没设备型号 / 仍是上游默认 LAN）"
             echo "刷后能进系统，但界面一直在刷、设备型号 \`--\`、地址仍是上游默认 \`192.168.1.1\`："
@@ -702,14 +729,14 @@ jobs:
       - name: 下载本轮 3 套产物
         uses: actions/download-artifact@v4
         with:
-          pattern: '*-25.12-6.18.64-R216'
+          pattern: '*-25.12-6.18.64-R217'
           path: dist
           merge-multiple: false
       - name: 创建/更新 Release 并上传 6 份固件
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          TAG: 25.12-6.18.64-R216
+          TAG: 25.12-6.18.64-R217
         run: |
           set -eu
           # 🔴 R214 / Releases 页空根因修复：推倒收敛时「发布到 Releases」的 job 丢了，

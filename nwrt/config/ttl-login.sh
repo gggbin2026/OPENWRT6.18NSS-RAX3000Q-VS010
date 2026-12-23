@@ -24,7 +24,13 @@ IP=$(ip -4 -o addr show dev br-lan 2>/dev/null | awk '{print $4}' | head -1)
 IP=${IP%%/*}
 MASK=$(uci -q get ztjm.global.mask 2>/dev/null)
 ROLE=$(uci -q get ztjm.role.role 2>/dev/null)
-TAG=$(cat /etc/ztjm-release 2>/dev/null)
+# 🔴 R217：/etc/ztjm-release 是多行 KV（ZTJM_PKG_FMT=… / ZTJM_SINGLE_PACKAGE=… 等），
+#   旧版直接 cat 进单行 box() 会把紫色框撑破（实机串口日志实证）。现压成单行真值摘要：
+#   只取 ZTJM_PKG_TAG / ZTJM_FIRMWARE_KERNEL 两项，取不到显示 --，不编造、不截断出框。
+TAGV=$(sed -n 's/^ZTJM_SINGLE_PACKAGE=//p' /etc/ztjm-release 2>/dev/null | head -1)
+TAGK=$(sed -n 's/^ZTJM_FIRMWARE_KERNEL=//p' /etc/ztjm-release 2>/dev/null | head -1)
+TAGM=$(sed -n 's/^ZTJM_PKG_MANAGER=//p' /etc/ztjm-release 2>/dev/null | head -1)
+TAG=${TAGV:-"--"}; [ -n "$TAGK" ] && TAG="$TAG / k$TAGK"; [ -n "$TAGM" ] && TAG="$TAG / $TAGM"
 ACCOUNT=$(awk -F: '$3==0{print $1;exit}' /etc/passwd 2>/dev/null)
 [ -n "$ACCOUNT" ] || ACCOUNT=--
 PWHASH=$(awk -F: -v u="$ACCOUNT" '$1==u{print $2;exit}' /etc/shadow 2>/dev/null)
@@ -69,5 +75,10 @@ box "账号        : ${HP}${ACCOUNT}${Z}"
 [ -n "$PWTIP" ] && box "$PWTIP"
 box "版本/角色   : ${TAG:-"--"} / ${ROLE:-"--"}"
 box "操作        : uci show ztjm | ztjm-role boot | wifi status | logread"
+# R217：只读诊断 —— 实际 IP 与主题包出厂地址不一致时明确提示，不写 uci、不启服务。
+WANT=$(uci -q get ztjm.global.ip_ap 2>/dev/null); [ -n "$WANT" ] || WANT=$(uci -q get ztjm.global.ip_master 2>/dev/null)
+if [ -n "$WANT" ] && [ -n "$IP" ] && [ "$IP" != "$WANT" ]; then
+  box "🔴 开机收敛链未落地：当前 ${IP} ≠ 出厂 ${WANT}，跑 ztjm-role boot 后查 uci show network.lan"
+fi
 box "密码状态    : grep '^root:' /etc/shadow（只显示 hash/状态，明文系统不存）"
 printf '%s╚%s╝%s\n\n' "$P" "$L" "$Z"

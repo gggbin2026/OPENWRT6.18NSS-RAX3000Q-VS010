@@ -170,9 +170,9 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 主题包版本 | **ztjm-suite 1.0.38**（编译期由 API 拉主题仓最新 Release，不写死） | 落地 `files/etc/ztjm-release` 版本戳，回读步校验 |
 
 **所以交付包与固件名一律带系统版本 + 内核版本**（用户 R210 点名）：
-`<机型>-25.12-6.18.64-<轮次>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-R216-406KB.zip`；
-固件产物 `<机型>-25.12-6.18.64-R216-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
-光看包名就知道「系统 25.12、内核 6.18.64、第 R216 轮」，不用再翻日志猜。
+`<机型>-25.12-6.18.64-<轮次>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-R217-406KB.zip`；
+固件产物 `<机型>-25.12-6.18.64-R217-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
+光看包名就知道「系统 25.12、内核 6.18.64、第 R217 轮」，不用再翻日志猜。
 
 ### 编译与产物
 
@@ -183,17 +183,29 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 主题与配置 | 编译期只拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（`ZTJM_STRICT=1`，**34 项映射**（R348 主件）+ S96 开机收敛 + R326 出厂 + R328 可改可存断言）；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
 | 🔴 性能底线（用户 R209 点名） | 无线信号**满格**（本机型 **2 份**专属 BDF 逐字节强制注入，三机型共 6 份，魔数 `QCA-ATH11K-BOARD`）、无线速率**满速**与有线数据**满速**（NSS 12.2 + LOW / `nss-tools-dwmac` / `nss-firmware` / ath11k 双固件 / 无线 offload）；6.6 段 12 项 A 级硬校验 + 回读步「机型专属 BDF + 满速件」双回读，掉档即停编 |
 | 清理 | 仓库级全局只留最新 5 条编译条目（含其他来源）、成功后只留 5 个固件目录 |
-| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-R216-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
+| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-R217-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
 
 ### 🔴 固件下载位置（编译成功后 · Releases 才是长期下载页）
 
 **`GITHUB_STEP_SUMMARY` 的「下载页汇总」只是说明页，Actions 页的 Artifacts 是 30 天过期的编译中间产物，二者都不是 Releases。**
 R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后，把 3 套 artifact 的 6 份固件
-发成一个 GitHub **Release**（tag `25.12-6.18.64-R216`），路径
-`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-R216`，
+发成一个 GitHub **Release**（tag `25.12-6.18.64-R217`），路径
+`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-R217`，
 或看 `/releases/latest`；`keep-five.sh` 的 `MODE=all` 只保留**最近 5 个 Release**（同时仍只留 5 条编译条目）。
 之前 Releases 页空不是编译失败，是**推倒收敛时把发布 job 弄丢了**：产物只到 `actions/upload-artifact`，
 而 keep-five 仍在清理 Release；旧 tag `fw-6.18NSS-*-split` 是旧发版留下的孤立 tag，不是 Release。
+
+### 🔴 R217 实机串口核（无线没起 / IP 仍是 192.168.1.1）
+
+完整串口日志显示 ath11k 双射频、NSS 12.2-156 LOW、ECM、UBI squashfs 全部正常起来，
+**BDF 串用与固件编译错已排除**；无线无 VAP、`br-lan` 仍是上游默认 `192.168.1.1/24`，
+是主题包 `S96ztjm-role → ztjm-role boot → apply()` 开机收敛链没跑的同一根因
+（`set_ip` 与 `wireless_ap` 在 `apply()` 里前后脚）。TTL 紫框现在会在实际 IP ≠ 出厂地址时
+提示「跑 `ztjm-role boot` 后查 `uci show network.lan`」，且版本戳已压成单行不再撑破框。
+
+🔴 若 `http://192.168.1.1` 打开是「网上营业厅 / 10010 / SK-D740-C」之类页面，
+**不是本固件或主题包的页面**（两仓全文无该字样），是同网段其它设备或浏览器缓存；
+本机入口应为主题包登录页。逐行归因见现行清单 3.8 节。
 
 ### 🔴 测速能力：编译期带 iperf3（R216）
 

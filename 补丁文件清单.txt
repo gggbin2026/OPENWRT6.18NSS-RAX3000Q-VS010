@@ -1,26 +1,28 @@
-rax3000q-25.12-6.18.64-R216 累积补丁文件清单（逐文件字节数 + SHA256）
+rax3000q-25.12-6.18.64-R217 累积补丁文件清单（逐文件字节数 + SHA256）
 生成时间: 2026-12-23
-基线: 线上 f0c1fd5d（R213 已上传 + 用户 UBOOT 资料 + 11 个补丁包元数据碎片）
-累积含：R214 publish / R215 运行期契约 / R216 测速能力 iperf3 编译期放行 + 清单 3.7.1 与主日志第六节「主题仓转述口径」
-新增 0 / 修改 15 / 删除 11
+基线: 线上 f0c1fd5d（R213 + 用户 UBOOT 资料 + 11 个补丁包元数据碎片）
+累积含：R214 publish / R215 运行期契约 / R216 iperf3 测速能力 / R217 实机串口核验
+新增 0 / 修改 16 / 删除 11
 
 ── 修改 ──
-  ~     56550  edbbd4eb7f80b1bea066bd2237513a094362886f9b2daafacdb9434173fcb686  .github/workflows/build.yml
-  ~     42197  b5cdbe356cab6f8b9b0f8b8b9bea76e5fe9a5734cdbecea6c18970252b1e0bd2  CHECKSUMS.sha256
-  ~     25622  6f7f04cc60ed43d0cfc988a32a6eb9b7dd1d36d582fb5aaa8f946cc075410091  README.md
-  ~      4270  97238c51628cd4180e07ef20691566ef3d5603b8d8171097d2bad763c08236af  README.wds-ap.md
-  ~      5537  29026492cf4076e48ff9937d0cca9527e5c2e973379fd6fb7eaa757eaaaba389  UPSTREAM-SYNC.md
-  ~     40713  c80cdf62d7fcd1f82e80dcaf30ad4a0ffc66cacc3333cd15d00eb40beff8e7c8  VS010-6.18-配置清单-R179.md
-  ~     28712  a3159573dfb6b288b8cf7c9332b7d49636dc8b45edaaff743917c1c3d44c68ee  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
-  ~     68652  8ea1753b11e5633af76311c3b410f47f0b5e4df2621fe3b73e35cc4729df1d2c  ci-gate.sh
-  ~     56550  edbbd4eb7f80b1bea066bd2237513a094362886f9b2daafacdb9434173fcb686  nwrt/.github/workflows/build.yml
+  ~     59672  66d32b413da2b7af18d6274416e406b146cef7b4b6edc90407940fbf60dd04f9  .github/workflows/build.yml
+  ~     42197  038ecd9132c3148b0393927b8481ea75653ef832177f95d668dcb317439c5e31  CHECKSUMS.sha256
+  ~     26523  c8a06e587b84d4681aaea10e7df619273ff0d3872f84a97f796842d29e9cb509  README.md
+  ~      4270  c9f783564ca9e5a4ec040f5e29c5ec62543857657c4c690f637e30c9348fd035  README.wds-ap.md
+  ~      5537  079863061a27882649d64674d6931150573732156350c88cd9d9fdaedcd403b7  UPSTREAM-SYNC.md
+  ~     44036  469ff1d150a308f622d0317cd99c9e2ddac13f9d9d994b568a7db506ce482048  VS010-6.18-配置清单-R179.md
+  ~     28712  ce64b4567bcaab49bbbaf31e5b4200c9d18be287d649ad11827e2a056ac41695  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
+  ~     70133  fd8d4f960571a8f7f752fed32287685cf4ad2a481f9da91001b0b2d4e65bfbbb  ci-gate.sh
+  ~     59672  66d32b413da2b7af18d6274416e406b146cef7b4b6edc90407940fbf60dd04f9  nwrt/.github/workflows/build.yml
   ~      5590  36da5883dbb577dd32a2e547a2c962203a773507ec10a45671ed6e34dba1ef23  nwrt/config/common.seed
   ~      6875  f531841837e1ae17a5dab8c46d1510d32409ef1bd746b02a67581c667ae7cfac  nwrt/config/flyfish-6.18-nss.seed
   ~     21819  cfa7193ca98d696c1c551257ce4758b0a057ee4729b86734e4c88a44a24ee6d0  nwrt/config/gen-config.sh
+  ~      5478  b4e27492b90df3a76bd89f1f04194bbf7c55b0f826fc6eff2f850ad4a906b28f  nwrt/config/ttl-login.sh
   ~     13297  3757f903ef3cdda177d55e2cec4d5e042fc78714abd01eae8fc7f3d37be2e0f1  nwrt/config/wds-ap.fragment
-  ~    605493  2c59453e62ff6dcbf3679450ef8c2dc1c8cf766b1c75a6a6cd01bc162a88cb87  nwrt/docs/修复日志-全量合并-R1-R179.md
-  ~     68652  8ea1753b11e5633af76311c3b410f47f0b5e4df2621fe3b73e35cc4729df1d2c  nwrt/scripts/ci-gate.sh
+  ~    612828  d89b332a98db6eb2aba7f01c2ba2ab1650812dcaa48114c8e8da91662bc5be64  nwrt/docs/修复日志-全量合并-R1-R179.md
+  ~     70133  fd8d4f960571a8f7f752fed32287685cf4ad2a481f9da91001b0b2d4e65bfbbb  nwrt/scripts/ci-gate.sh
 
 ── 说明 ──
-  · 主题仓 R363 候选包不用重传；主题仓同步待办见清单 3.7.1（用户自行转述）
+  · 主题仓 R363 候选包不用重传（本轮不动主题仓）
   · 用户自己新增/改动的 最新UBOOT-RAX3000Q-VS010X64/ 下 12 个 .mbn 一律保留
+  · 本轮只改固件仓显示/回读/sysctl.d/文档门禁，编译与运行期配置逻辑零改动
