@@ -280,7 +280,7 @@ if [ "$BASE" = "flyfish-6.18-nss" ]; then
   for p in luci-theme-aurora h3c-magic-defaults luci-app-nss luci-app-h3c-ports \
            h3c-update luci-app-h3c-update kmod-tun sqm-scripts sqm-scripts-nss \
            tc-full kmod-qca-nss-drv-qdisc kmod-qca-nss-drv-igs \
-           kmod-qca-nss-drv-pppoe iperf3 dumpimage luci-app-upnp luci-app-ddns \
+           kmod-qca-nss-drv-pppoe dumpimage luci-app-upnp luci-app-ddns \
            luci-app-wol luci-app-sqm luci-proto-wireguard luci-app-openclash \
            luci-app-passwall htop nano wpad-basic-mbedtls kmod-usb3 e2fsprogs \
            losetup kmod-fs-ext4 uboot-envtools; do
@@ -289,6 +289,11 @@ if [ "$BASE" = "flyfish-6.18-nss" ]; then
     fi
   done
   [ "$BAD" = 0 ] || { echo "::error::精简未落地，停编"; exit 1; }
+  # 🔴 R216：测速能力（主题包 speed_once 能力检测 iperf3）编译期必在；
+  #   剔除循环已移除 iperf3，defconfig 若把它规整掉则明确停编，不再"编译过了测速报错"。
+  grep -qxF 'CONFIG_PACKAGE_iperf3=y' "$OUT" \
+    || { echo "::error::R216 测速能力 iperf3 未在 .config 保留（主题仓测速会报固件未安装 iperf3）"; exit 1; }
+  echo "[gen-config] R216 测速能力 OK：CONFIG_PACKAGE_iperf3=y（仅点测速时单次 3s 单流，不常驻）"
   # 只编 1 个机型（另一机型被打开会撑爆 256MB rootfs）
   case "$D" in
     vs010) CUR=cucc_vs010; OTH=cmcc_rax3000q ;;

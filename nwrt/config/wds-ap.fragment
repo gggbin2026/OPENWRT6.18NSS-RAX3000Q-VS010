@@ -154,7 +154,8 @@ CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS"
 # CONFIG_PACKAGE_luci-proto-wireguard is not set
 # CONFIG_PACKAGE_htop is not set
 # CONFIG_PACKAGE_nano is not set
-# CONFIG_PACKAGE_iperf3 is not set
+# R216：测速能力编译期放行（fragment 最后追加，写成 is not set 会把 seed 的 =y 覆盖掉）
+CONFIG_PACKAGE_iperf3=y
 
 # ── ⑧ 纯二层 / 稳定：显式关掉防火墙与拨号（R50 口径，上游本来就没编） ──
 # CONFIG_PACKAGE_firewall4 is not set
