@@ -6,17 +6,17 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
 字段       : 字节数  sha256前16位  相对路径
 
 ── 逐文件 ──
-     44568  4a9f4d49e11ee842  .github/workflows/build.yml
+     45971  058fa3b8c523267c  .github/workflows/build.yml
       1119  128c1ec419604e7f  .r87_changed
        217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
-     21573  d7b19f8a779bbfd5  README.md
-      4270  c66c8f49a12ce7c2  README.wds-ap.md
-      5537  123b144535ef8511  UPSTREAM-SYNC.md
-     30288  0c51fe61162edd7d  VS010-6.18-配置清单-R179.md
+     22391  0e6830e543d69470  README.md
+      4270  99ad63ea5416bf4c  README.wds-ap.md
+      5537  5b72d87b27757cc7  UPSTREAM-SYNC.md
+     34598  2db6bd22248a8866  VS010-6.18-配置清单-R179.md
     134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
       7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
-     61093  c7e1a06b0260419e  ci-gate.sh
-     44568  4a9f4d49e11ee842  nwrt/.github/workflows/build.yml
+     63042  352388566eb97f19  ci-gate.sh
+     45971  058fa3b8c523267c  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
      10665  3ea1da9a08828479  nwrt/README.home.md
       4307  8e5b1000c19285cf  nwrt/README.md
@@ -124,7 +124,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
       5304  0dd9529e51141519  nwrt/docs/主题与UBNT界面.md
       9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
-    573348  c8fea745f5027781  nwrt/docs/修复日志-全量合并-R1-R179.md
+    582485  64ae7ea0423a6492  nwrt/docs/修复日志-全量合并-R1-R179.md
       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
      16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
      13532  577717d7eff6bf6b  nwrt/docs/固件下载页-示例.html
@@ -283,7 +283,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       6669  9949eaeba1830a5c  nwrt/scripts/check-workflow-paths.py
       6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
       1486  a73081981ace5ebb  nwrt/scripts/ci-gate-㉝-主题链路.snippet.sh
-     61093  c7e1a06b0260419e  nwrt/scripts/ci-gate.sh
+     63042  352388566eb97f19  nwrt/scripts/ci-gate.sh
       9332  bc0ce980c604836a  nwrt/scripts/ci/assemble-config.sh
       3701  0e5770c14c660b81  nwrt/scripts/ci/inject-bdf.sh
       4560  0cdc2e66fc8c28da  nwrt/scripts/ci/inject-dts.sh
@@ -385,4 +385,4 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
 
-原始总大小: 97,793,646 B / 95501.6 KiB / 93.26 MiB
+原始总大小: 97,814,615 B / 95522.1 KiB / 93.28 MiB

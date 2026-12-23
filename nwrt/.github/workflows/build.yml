@@ -1,6 +1,12 @@
 # VS010-6.18 · R191 —— 推倒收敛：固件仓只出精简满速稳定固件
 # ★ R212：全仓逐行逐句复核，统一现行清单 / 主日志速查 / 本文件头 / README 现行段四处口径
-#   （34 项映射 R348 主件、例外一/例外二、R211 顺序修复、25.12-6.18.64-R212 命名），
+# ★ R213 / 刷机后无法开机复盘：上游三机型全是 Device/UbiFit，IMAGE/factory.ubi := append-ubi
+#   （UBI 卷镜像，KERNEL_IN_UBI=1）；R204 曾把 factory.ubi 改名 factory.bin 并写
+#   「U-Boot web 首次刷」→ 救援页按 UBI 卷写入的语义被破坏，按 raw .bin 刷会开不了机。
+#   现按来源扩展名原样输出 .ubi，页面/清单统一「U-Boot 救援页写进不用的系统槽」。
+#   IP 口径：主题包出厂 lan_proto=dhcp_fallback，AP 默认 DHCP 客户端、无上级 DHCP 回落
+#   .241/22；WDS 主/客才固定 .241/.242。固件仓不写 /etc/config/network，仍由主题仓解决。
+#   （34 项映射 R348 主件、例外一/例外二、R211 顺序修复、25.12-6.18.64-R213 命名），
 #   消除「旧映射项数」「UCI 配置绝对化」「上游出厂免密」「错节号」等过时表述歧义。
 # ★ 用户本轮口径：插件少 / 关 IPv6 / 占用低 / 有线无线满速满格 / 不死机不卡机；
 #   DTS、BDF、已验证快照全用【本仓修改好的】强制覆盖上游（开机绿灯、信号满格、满速）；
@@ -11,7 +17,7 @@
 #   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
 #   → 以后配置只改主题仓一个仓，不再三仓来回修。
 # ★ R192：产物命名 <机型>-<系统版本>-<内核版本>-<版本>-{factory,sysupgrade}.bin；
-#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R212-<大小标识>.zip）。
+#   交付包 <机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip（如 rax3000q-25.12-6.18.64-R213-<大小标识>.zip）。
 #   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
 #     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
 #     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
@@ -473,7 +479,7 @@ jobs:
           set -e
           DEV="${{ matrix.device }}"
           ROOT="$(cd .. && pwd)"
-          TAG="${DEV}-25.12-6.18.64-R212"
+          TAG="${DEV}-25.12-6.18.64-R213"
           mkdir -p "$ROOT/out"
           # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
           #   绝不把 factory/sysupgrade 拆成两次编译。每类最多 5 份（head -5）。
@@ -483,9 +489,10 @@ jobs:
           #   上游 CI「Check the output」同样是 for s in factory.ubi sysupgrade.bin。
           #   R175 起本仓只认 *-factory.bin → 真 make 成功后「定位产物」必报
           #   「未找到 factory(UBOOT 刷机) 产物」，3 套各白编一小时（#48 形态）。
-          #   现双形态收集：优先上游 factory.ubi，兼容老树 factory.bin；
-          #   输出仍按 R192 命名规则 <机型>-<系统版本>-<内核版本>-<版本>-factory.bin，仅改扩展名，
-          #   内容逐字节相同，正是 U-Boot web 首次刷入的镜像，不伪装两种固件。
+          #   🔴 R213 / 刷机后无法开机根因修复：上游 factory 是 UBI 卷镜像（append-ubi），
+          #   必须【保留 .ubi 扩展名】交给 U-Boot 救援页按 UBI 卷写入；R204 的「仅改扩展名
+          #   内容逐字节相同 → factory.bin」字节上没错，但刷入语义错了（被当 raw .bin 整片写）。
+          #   现按来源扩展名原样输出（.ubi → .ubi / .bin → .bin），不改名、不伪装两种固件。
           FF=$(find bin/targets -type f \( -name '*-factory.ubi' -o -name '*-factory.bin' \) 2>/dev/null | sort | head -5)
           if [ -z "$FF" ]; then
             echo "::error::未找到 factory(UBOOT 刷机) 产物"
@@ -495,10 +502,11 @@ jobs:
           i=0
           for f in $FF; do
             i=$((i + 1))
-            if [ "$i" = "1" ]; then new="${TAG}-factory.bin"; else new="${TAG}-factory-UBOOT-${i}.bin"; fi
+            case "$f" in *-factory.ubi) ext=ubi ;; *) ext=bin ;; esac
+            if [ "$i" = "1" ]; then new="${TAG}-factory.$ext"; else new="${TAG}-factory-UBOOT-${i}.$ext"; fi
             cp "$f" "$ROOT/out/$new"
             echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))  [UBOOT 刷机包]"
-            case "$f" in *-factory.ubi) echo "  [art] 来源为上游 factory.ubi（Device/UbiFit），内容逐字节拷入" ;; esac
+            case "$f" in *-factory.ubi) echo "  [art] 来源为上游 factory.ubi（Device/UbiFit UBI 卷镜像），扩展名保留 .ubi，U-Boot 救援页按 UBI 卷写入" ;; esac
           done
           # ① 优先收源码树原生 sysupgrade 产物（名字不固定，自动发现，不硬编码）
           SU=$(find bin/targets -type f -name '*-sysupgrade.bin' 2>/dev/null | sort | head -5)
@@ -523,7 +531,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.device }}-25.12-6.18.64-R212
+          name: ${{ matrix.device }}-25.12-6.18.64-R213
           path: ${{ github.workspace }}/out
           if-no-files-found: error
           retention-days: 30
@@ -566,7 +574,7 @@ jobs:
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | 不分 WDS/AP（切换与配置全由主题安装包 ztjm-suite 解决） |"
-            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R212-factory.bin\`(=UBOOT 首次刷；内容即上游 factory.ubi，仅改扩展名) + \`<机型>-25.12-6.18.64-R212-sysupgrade.bin\`(=系统升级)，一次 make 同时出 |"
+            echo "| 每套产物 | \`<机型>-25.12-6.18.64-R213-factory.ubi\`(=U-Boot 救援页首次刷；上游 Device/UbiFit 的 UBI 卷镜像，**不是 raw .bin**) + \`<机型>-25.12-6.18.64-R213-sysupgrade.bin\`(=系统内升级)，一次 make 同时出 |"
             echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
             echo ""
@@ -576,6 +584,8 @@ jobs:
             echo "在界面「配置」页改、点保存即写入用户值，开机不再 force 回滚。"
             echo "出厂基线：管理 IP \`172.10.10.241\`（WDS 客 \`.242\`）、掩码 \`255.255.252.0\`、网关 \`.241\`、"
             echo "附加管理 IP \`.254\`；NTP 客户端模式（当前主题仓服务端 \`172.10.10.254\`）、24 小时制；"
+            echo "🔴 出厂 \`lan_proto=dhcp_fallback\`：默认 AP 角色先做 DHCP 客户端，**上级无 DHCP 才回落 \`172.10.10.241/22\`**；"
+            echo "WDS 主/客固定 \`.241\`/\`.242\`。上级有 DHCP 时设备实际地址从租约或串口查，不是 .241。"
             echo "开机绿灯；**本机不发 DHCP**，电脑手动设同段 \`172.10.10.x/22\` 才 ping 得通。"
             echo ""
             echo "**选择模式后，SSID、DHCP、无线频段会随之变更或关闭**："
@@ -598,7 +608,7 @@ jobs:
             echo ""
             echo "### TTL 串口（紫色框 · 全部真实值 · 能显示能操作）"
             echo "VS010 串口 **1.8V**，3.3V USB-TTL 必须加电平转换、禁止直连；\`ttyMSM0 115200n8\`。"
-            echo "首次刷 / 救砖走 U-Boot + TTL + TFTP 用 \`factory.bin\`（内容即上游 \`factory.ubi\`）。"
+            echo "🔴 首次刷 / 救砖：U-Boot 救援页 → 固件更新 → 把 \`factory.ubi\` 写进**不用的那个系统槽**（UBI 卷，不是普通 raw .bin；别改扩展名、别按 .bin 整片写 mtd），另一个槽留退路；首次别勾保留配置。"
             echo "登录后显示之前的**紫色双线框**（沿用 \`etc/banner\` 风格）：框里继续用亮紫高亮"
             echo "**设备真实 IP**（br-lan 实际地址 / \`/etc/config/ztjm\` 真实配置，如 \`172.10.10.241\`），"
             echo "并显示真实账号（\`/etc/passwd\` uid 0）与**密码显示口径（R209 用户定调）**："
