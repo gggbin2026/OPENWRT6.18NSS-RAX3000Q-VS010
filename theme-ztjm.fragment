@@ -1,5 +1,0 @@
-# R153 · 主题 fragment（AP-WDS-ZTJM）
-# 由 build.yml 的 Theme feed step 「仅当 feeds install 成功且树内确有主题包 Makefile」时写出；
-# 失败则 rm -f，不进 .config → 由 nwrt/vendor/ztjm-theme 自带包兜底（不回落旧 UBNT 皮）。
-# 并入位置：wds-ap.fragment 之后、ours.device 之前（last fragment wins）。
-CONFIG_PACKAGE_luci-theme-ztjm=y
