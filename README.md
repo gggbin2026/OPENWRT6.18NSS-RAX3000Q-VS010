@@ -167,12 +167,12 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 系统版本 | **OpenWrt 25.12**（主线 SNAPSHOT 口径） | 上游 `FlyFish-go/H3C-Magic-NSS:h3c-magic` 是 OpenWrt main 分支；`CONFIG_VERSION_NUMBER` 未设 → `VERSION_NUMBER=SNAPSHOT`，`CONFIG_VERSION_DIST` 已删 → 回退 `OpenWrt`，`CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS"`；包体系 `CONFIG_USE_APK=y`（25.12 SDK 出的 `.apk` 是 `ADBd` v3 容器，本仓用 `ztjm-apk-extract-shim.py` 解包） |
 | 内核版本 | **Linux 6.18.64** | 上游 `target/linux/qualcommax/Makefile` 的 `KERNEL_PATCHVER:=6.18` + `target/linux/generic/kernel-6.18` 的 `LINUX_VERSION-6.18 = .64`（hash `020d4551…`）；仓内全仓清单文件名亦标 `k6.18.64` |
 | NSS 卸载 | **12.2-156 + LOW**（256MB 不死机红线，绝不升 12.5） | 上游 common.config / 本仓 6.6 段 B 级反向红线 |
-| 主题包版本 | **ztjm-suite 1.0.38**（编译期由 API 拉主题仓最新 Release，不写死） | 落地 `files/etc/ztjm-release` 版本戳，回读步校验 |
+| 主题包版本 | **编译期由 API 拉主题仓最新 Release，不写死**（核验时最新为 ztjm-suite 1.0.47 / **v1.0.47**，主题仓 R370 上线） | 落地 `files/etc/ztjm-release` 版本戳，回读步校验；主题包版本号不写进固件名 |
 
 **所以交付包与固件名一律带系统版本 + 内核版本**（用户 R210 点名）：
-`<机型>-25.12-6.18.64-<轮次>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-R217-406KB.zip`；
-固件产物 `<机型>-25.12-6.18.64-R217-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
-光看包名就知道「系统 25.12、内核 6.18.64、第 R217 轮」，不用再翻日志猜。
+`<机型>-25.12-6.18.64-<轮次>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-R218-<大小标识>.zip`；
+固件产物 `<机型>-25.12-6.18.64-R218-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
+光看包名就知道「系统 25.12、内核 6.18.64、第 R218 轮」，不用再翻日志猜。
 
 ### 编译与产物
 
@@ -183,14 +183,14 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 主题与配置 | 编译期只拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（`ZTJM_STRICT=1`，**34 项映射**（R348 主件）+ S96 开机收敛 + R326 出厂 + R328 可改可存断言）；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
 | 🔴 性能底线（用户 R209 点名） | 无线信号**满格**（本机型 **2 份**专属 BDF 逐字节强制注入，三机型共 6 份，魔数 `QCA-ATH11K-BOARD`）、无线速率**满速**与有线数据**满速**（NSS 12.2 + LOW / `nss-tools-dwmac` / `nss-firmware` / ath11k 双固件 / 无线 offload）；6.6 段 12 项 A 级硬校验 + 回读步「机型专属 BDF + 满速件」双回读，掉档即停编 |
 | 清理 | 仓库级全局只留最新 5 条编译条目（含其他来源）、成功后只留 5 个固件目录 |
-| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-R217-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
+| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-R218-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
 
 ### 🔴 固件下载位置（编译成功后 · Releases 才是长期下载页）
 
 **`GITHUB_STEP_SUMMARY` 的「下载页汇总」只是说明页，Actions 页的 Artifacts 是 30 天过期的编译中间产物，二者都不是 Releases。**
 R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后，把 3 套 artifact 的 6 份固件
-发成一个 GitHub **Release**（tag `25.12-6.18.64-R217`），路径
-`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-R217`，
+发成一个 GitHub **Release**（tag `25.12-6.18.64-R218`），路径
+`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-R218`，
 或看 `/releases/latest`；`keep-five.sh` 的 `MODE=all` 只保留**最近 5 个 Release**（同时仍只留 5 条编译条目）。
 之前 Releases 页空不是编译失败，是**推倒收敛时把发布 job 弄丢了**：产物只到 `actions/upload-artifact`，
 而 keep-five 仍在清理 Release；旧 tag `fw-6.18NSS-*-split` 是旧发版留下的孤立 tag，不是 Release。
@@ -207,6 +207,13 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 **不是本固件或主题包的页面**（两仓全文无该字样），是同网段其它设备或浏览器缓存；
 本机入口应为主题包登录页。逐行归因见现行清单 3.8 节。
 
+> 🔴 **R218 现行指针（主题仓 R370 / v1.0.47 已上线）**：上一节「R217 实机串口核」是 R213 产物时代的**历史归因快照**。
+> 主题仓 R370 已把开机收敛落到 `30_ztjm-role` 的 uci-defaults 直调 `ztjm-role boot` +
+> `99-ztjm-lan-fallback` hotplug 第二触发点 + `lan_baseline_selfcheck()` / `entry_ready_check()` 末位兜底；
+> 首刷由 `set_ip_static_baseline()` 直落 static `172.10.10.241/22`；`stp_eff()` 角色自适应（AP/首刷关 STP、WDS 双路径开）；
+> 登录闸 / `ui-entry-pending→chosen` / `encryption=psk2` / `board.json` 型号回退均已发版。
+> **刷机请用本次编译拉到的 v1.0.47 口径包**；固件仓编译链与两件接线主件 sha 未变（R370 刻意不动）。
+
 ### 🔴 测速能力：编译期带 iperf3（R216）
 
 主题包自带「桥接链路测速」，但它是 noarch 脚本包、**不含测速二进制**：
@@ -217,6 +224,10 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 iperf3 不常驻、不启服务，只在点测速时 `timeout 8 iperf3 -c <对端> -t 3 -P 1`，不影响精简/不死机。
 
 ### 🔴 实机三症状诊断（能进系统，但一直刷 / 型号 `--` / 仍是 192.168.1.1）
+
+> **R218 勘误**：本节是 R215 时代的历史诊断链；其中「S96 开机收敛链没跑 / 每秒刷新回环」在主题仓 R370 / v1.0.47
+> 已由 uci-defaults+hotplug 双触发点、`ztjm-entry` 登录闸（去 meta refresh）、`apply_lan_pending` 串行修复。
+> 保留原文仅供历史留痕与旧包排查，**不要拿它当现行包的故障判据**。
 
 这**不是编译失败**：装配树 50 文件、R348 主件 34 项映射、`S96ztjm-role` 软链、`ztjm-data` CGI 都在编译期回读过。
 根在**主题包运行期开机收敛链**：出厂 `lan_proto=dhcp_fallback` 由 `S96ztjm-role` → `/usr/sbin/ztjm-role boot`
@@ -232,7 +243,7 @@ uci show network.lan                  # 看地址真值
 curl -s /cgi-bin/ztjm-data | head -c 300   # 看取数 JSON 是否通
 cat /tmp/sysinfo/model               # 看型号源；ls -l /etc/rc.d/S96ztjm-role 看 S96
 ```
-手跑 boot 后立刻变对 → S96 开机链没跑（主题仓 uci-defaults/enable 口径待修）；CGI 404/500 → ztjm-data 落地/可执行位问题。
+手跑 boot 后立刻变对 → S96 开机链没跑（**R215/R217 历史诊断口径**；主题仓 R370 已修 uci-defaults/hotplug 双触发点，见上方 R218 现行指针）；CGI 404/500 → ztjm-data 落地/可执行位问题。
 固件仓 **R215 已在编译期把 S96→init.d→uci-defaults→引擎→CGI→ztjm 真值整条链逐项回读**，并继续**不写 `/etc/config/network`**。
 
 ### 🔴 刷机后实际 IP 与配置（务必先看）
@@ -244,17 +255,17 @@ cat /tmp/sysinfo/model               # 看型号源；ls -l /etc/rc.d/S96ztjm-ro
 
 出厂基线：管理 IP `172.10.10.241`（WDS 客为 `.242`）、掩码 `255.255.252.0`、网关 `.241`、
 附加管理 IP 别名 `.254`；NTP **客户端模式**（当前主题仓服务端 `172.10.10.254`）、24 小时制；
-🔴 **出厂 `lan_proto=dhcp_fallback`（主题包真值）**：默认 `ap` 角色首次开机先把 `network.lan.proto` 设成 `dhcp` 并**删除 `ipaddr`/`netmask`**，再由开机收敛 `lan_fallback_check` 在「上级无 DHCP、拿不到有效 IPv4」时回落到 `172.10.10.241/22`；WDS 主/客不走回退，固定 `.241`/`.242`。
-**所以刷完 IP 不是必然 `.241`**：上级有 DHCP 时设备拿到的是租约地址（从上级租约表或串口查）；只有回落成静态后，电脑手动设同段 `172.10.10.x/22` 才 ping 得通管理页。
+🔴 **出厂 `lan_proto=dhcp_fallback` 键仍在，但首刷不走它（R370 现行口径）**：主题仓 R370 的 `set_ip_static_baseline()` / `apply_lan_baseline()` 在首刷基线与自检路径**直接写 static `172.10.10.241/22`**，不经「先切 dhcp 再回落」；`lan_proto=dhcp_fallback` 只在用户日后显式改配置并走 `apply()` 时生效（上游有 DHCP 保留租约地址、无 DHCP 由 `lan_fallback_check()` 回落 `.241/22`）；WDS 主/客固定 `.241`/`.242`。
+**所以首刷实际管理地址就是 `172.10.10.241`**（WDS 客 `.242`）；本机不发 DHCP，电脑手动设同段 `172.10.10.x/22` 才 ping 得通管理页。
 **本机不发 DHCP**（服务端 `dnsmasq`/`odhcpd` 停且 `dhcp.lan.ignore=1`），这与"AP 做 DHCP 客户端获得地址"是两件事，不矛盾。
 
 **在界面选择模式后，SSID、DHCP、无线频段会随之变更或关闭**（不是编进固件的两套固件）：
 
 | 模式（角色） | 管理 IP | 5G SSID / 形态 | 2.4G | DHCP 服务端 | 防火墙 | 其它 |
 |---|---|---|---|---|---|---|
-| WDS 主 `master` | `172.10.10.241` | `WDS_AP` / AP+WDS 4addr (`wds=1`, HE160, 11axa) | **关闭** | **关闭**（dnsmasq/odhcpd 停） | 关 | STP 开；5G 为 trusted 上行，不下发 DHCP 拦截 |
-| WDS 客 `client` | `172.10.10.242` | `WDS_AP` / STA+WDS (`wds=1`，可锁 bssid/信道) | **关闭** | **关闭** | 关 | STP 开；下挂终端从上级 DHCP 正常拿 IP |
-| AP `ap`（无 legacy 标记时默认） | `172.10.10.241` | `AP` / 纯 AP (HE160, 11axa) | `AP` / HE40 (11axg) | **关闭** | 关 | STP 开；**下发无线侧 DHCP Offer 拦截**（防私开 DHCP） |
+| WDS 主 `master` | `172.10.10.241` | `WDS_AP` / AP+WDS 4addr (`wds=1`, HE160, 11axa) | **关闭** | **关闭**（dnsmasq/odhcpd 停） | 关 | STP 开（R370 双路径防环）；5G 为 trusted 上行，不下发 DHCP 拦截 |
+| WDS 客 `client` | `172.10.10.242` | `WDS_AP` / STA+WDS (`wds=1`，可锁 bssid/信道) | **关闭** | **关闭** | 关 | STP 开（R370 双路径防环）；下挂终端从上级 DHCP 正常拿 IP |
+| AP `ap`（无 legacy 标记时默认） | `172.10.10.241` | `AP` / 纯 AP (HE160, 11axa) | `AP` / HE40 (11axg) | **关闭** | 关 | **STP 关**（R370 角色自适应：AP 单上行）；**下发无线侧 DHCP Offer 拦截**（防私开 DHCP） |
 
 三模式共同：仅 802.11ax、28dBm、自动信道、IPv6 关、NTP 客户端、24h、开机绿灯、
 `dhcp_snooping=1`、失联回滚 30s、切换只 `wifi reload`（动 IP 才 network reload）。
