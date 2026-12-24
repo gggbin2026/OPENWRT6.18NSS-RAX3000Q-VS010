@@ -170,9 +170,9 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 主题包版本 | **编译期由 API 拉主题仓最新 Release，不写死**（核验时最新为 ztjm-suite 1.0.47 / **v1.0.47**，主题仓 R370 上线） | 落地 `files/etc/ztjm-release` 版本戳，回读步校验；主题包版本号不写进固件名 |
 
 **所以交付包与固件名一律带系统版本 + 内核版本**（用户 R210 点名）：
-`<机型>-25.12-6.18.64-<轮次>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-R218-<大小标识>.zip`；
-固件产物 `<机型>-25.12-6.18.64-R218-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
-光看包名就知道「系统 25.12、内核 6.18.64、第 R218 轮」，不用再翻日志猜。
+`<机型>-25.12-6.18.64-<轮次>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-R219-<大小标识>.zip`；
+固件产物 `<机型>-25.12-6.18.64-R219-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
+光看包名就知道「系统 25.12、内核 6.18.64、第 R219 轮」，不用再翻日志猜。
 
 ### 编译与产物
 
@@ -183,15 +183,27 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 主题与配置 | 编译期只拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（`ZTJM_STRICT=1`，**34 项映射**（R348 主件）+ S96 开机收敛 + R326 出厂 + R328 可改可存断言）；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
 | 🔴 性能底线（用户 R209 点名） | 无线信号**满格**（本机型 **2 份**专属 BDF 逐字节强制注入，三机型共 6 份，魔数 `QCA-ATH11K-BOARD`）、无线速率**满速**与有线数据**满速**（NSS 12.2 + LOW / `nss-tools-dwmac` / `nss-firmware` / ath11k 双固件 / 无线 offload）；6.6 段 12 项 A 级硬校验 + 回读步「机型专属 BDF + 满速件」双回读，掉档即停编 |
 | 清理 | 仓库级全局只留最新 5 条编译条目（含其他来源）、成功后只留 5 个固件目录 |
-| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-R218-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
+| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-R219-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
 
 ### 🔴 固件下载位置（编译成功后 · Releases 才是长期下载页）
 
 **`GITHUB_STEP_SUMMARY` 的「下载页汇总」只是说明页，Actions 页的 Artifacts 是 30 天过期的编译中间产物，二者都不是 Releases。**
 R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后，把 3 套 artifact 的 6 份固件
-发成一个 GitHub **Release**（tag `25.12-6.18.64-R218`），路径
-`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-R218`，
+发成一个 GitHub **Release**（tag `25.12-6.18.64-R219`），路径
+`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-R219`，
 或看 `/releases/latest`；`keep-five.sh` 的 `MODE=all` 只保留**最近 5 个 Release**（同时仍只留 5 条编译条目）。
+### 🔴 4 网口全内网（R219 现行口径）
+
+物理 4 个 RJ45（`lan1~lan4`）全部在 `br-lan`；编译期 `02_network` 的 `cucc,vs010` 档只设 lan、
+不生成独立 `wan` 逻辑接口，`cmcc,rax3000q`/`cmcc,mr3000d-ci` 档本轮不动。主题仓 R372 按桥成员显示恰好
+4 张卡、`speed=-1` 显示 `--`。详见 `VS010-6.18-配置清单-R179.md` §3.10。
+
+🔴 **R218 下载页修复（对齐 5.4 仓体验）**：publish job 调 `nwrt/scripts/ci/make-release-page.py` 生成
+`固件下载页.html`（卡片页：每机型一张卡、`factory.ubi` + `sysupgrade.bin` 各一个 **⬇ 下载** 按钮）、
+`release-body.md`（**GitHub Release 介绍页里表格直接点 [⬇ 下载] 直链**）、`step-summary.md`（Actions 汇总页同款直链）、
+`sha256sums-all.txt` 与 `download-summary.json`；三处直链都指向本 Release 里真实存在的资产，缺产物如实标「本次未产出，不提供假链接」。
+页面还写全 64 位 U-Boot / 1.8V TTL / UBI 卷语义、R370 首刷直落 `.241/22`、NTP 服务端 `172.10.10.254`、
+选模式配置表、性能底线与逐字节校验；**在下载页内就能下载**，不用再去 Artifacts 翻。
 之前 Releases 页空不是编译失败，是**推倒收敛时把发布 job 弄丢了**：产物只到 `actions/upload-artifact`，
 而 keep-five 仍在清理 Release；旧 tag `fw-6.18NSS-*-split` 是旧发版留下的孤立 tag，不是 Release。
 

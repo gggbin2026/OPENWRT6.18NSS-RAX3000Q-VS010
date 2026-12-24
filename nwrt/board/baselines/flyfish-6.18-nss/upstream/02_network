@@ -7,7 +7,16 @@ ipq50xx_setup_interfaces()
 {
 	local board="$1"
 	case $board in
-	cucc,vs010|\
+	cucc,vs010)
+		# R219：本机型 4 个 RJ45（lan4/lan1/lan2/lan3，QCA8337 switch port@1..4）全部是内网口，
+		#   DTS 的 &gmac0 另有 label="wan"（GE PHY 直连、实机 NO-CARRIER），不是第 5 个内网口。
+		#   原 ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "wan" 会额外生成
+		#   config interface 'wan'（proto dhcp，netifd 反复起 udhcpc）→ 与「4 网口都是内网」
+		#   口径不符。现只设 lan，不生成任何 WAN 逻辑接口；桥成员仍是 4 个，主题仓 R372
+		#   按 /sys/class/net/br-lan/brif/ 枚举恰好 4 张卡。固件仓不写 /etc/config/network，
+		#   network.lan 的 ipaddr/netmask 仍由主题包 set_ip_static_baseline() 收敛到 .241/22。
+		ucidef_set_interface_lan "lan1 lan2 lan3 lan4" "static"
+		;;
 	elecom,wrc-x3000gs2|\
 	elecom,wrc-x3000gst2|\
 	hangxin,hw3000b1|\

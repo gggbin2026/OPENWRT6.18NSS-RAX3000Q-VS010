@@ -1,4 +1,4 @@
-# R218 累积补丁 · 改动文件 11 个（相对线上 58144b5b）
+# R219 累积补丁 · 改动/新增文件 15 个（相对线上 a7ad6eb5e）
 .github/workflows/build.yml
 CHECKSUMS.sha256
 README.md
@@ -8,5 +8,9 @@ VS010-6.18-配置清单-R179.md
 VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt
 ci-gate.sh
 nwrt/.github/workflows/build.yml
+nwrt/board/baselines/flyfish-6.18-nss/MANIFEST.sha256
+nwrt/board/baselines/flyfish-6.18-nss/upstream/02_network
+nwrt/board/shared/02_network.txt
 nwrt/docs/修复日志-全量合并-R1-R179.md
 nwrt/scripts/ci-gate.sh
+nwrt/scripts/ci/make-release-page.py
