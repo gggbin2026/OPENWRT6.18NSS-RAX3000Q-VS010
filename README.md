@@ -1,0 +1,347 @@
+# VS010-6.18 · 三机型 WDS / AP 分固件
+
+> 新仓，以后只在这里修复、优化、编译。
+> 上游：[FlyFish-go/H3C-Magic-NSS](https://github.com/FlyFish-go/H3C-Magic-NSS)（OpenWrt 主线 + 内核 6.18 + Qualcomm NSS 卸载），本仓是它的 fork。
+> 命名：`VS010-6.18-Rxx-*`，与 5.4 老仓 `VS010-5.4-*` 区分。
+
+## 这个仓库是什么
+
+一个**精简的 WDS 网桥 / AP 接入点固件**编译仓，不是上游的 H3C Magic 全家桶。
+
+| | |
+|---|---|
+| 机型 | 联通 **VS010**、移动 **RAX3000Q**、移动 **MR3000D-CI** |
+| 用途 | 每台出 **WDS 网桥** + **AP 接入点** 两份独立固件 |
+| 一次编译 | `device=both / profile=both` → **3 机型 × 2 用途 = 6 个包**，12 个直链、6 份日志合并 |
+| 内核 | 6.18（随上游同步）+ **NSS 12.2-156 + LOW**（256MB 不死机红线，绝不升 12.5） |
+| 界面 | **概览 / 常用设置 / 运行状态** 三页统一导航条互访 + LuCI 系统后台，全站一套 UBNT 深色主题；WDS 包只带网桥设置页，AP 包只带 AP 设置页 |
+| 出厂无线 | `CN · 28dBm`（802.11ax）；5G `WDS-Z` / `AP-WIFI` **自动信道 + HE160（160MHz）**；2.4G **自动信道 + HE40（40MHz）**；WDS 2.4G 彻底关（不启动） |
+| 管理地址 | `http://172.10.10.241/cgi-bin/luci/`，`root / admin` |
+
+R125 全仓重构后：定制层收在 **`nwrt/`**；根目录只放**交付层**——两份 README、`UPSTREAM-SYNC.md`、`CHECKSUMS.sha256`、唯一现行清单、全仓文件清单，以及刷机必留的 `最新UBOOT-RAX3000Q-VS010X64/`。层次地图见 [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md) 第 2 节。
+
+## 🔴 实机验证情况说明（R135 · 刷前必读）
+
+> **编译成功 ≠ 实机可用**。一次编译出 3 机型 × 2 用途 = 6 个包，
+> 但只有手里有机器的机型才做过实机验证；未经实机的机型只保证「编译通过、文件齐全、校验一致」。
+
+| 机型 | 实机 | 说明 |
+|---|---|---|
+| 联通 **VS010** | ✅ 有实机 | WDS / AP 两份都刷过：串口、有线、无线、高级后台、管理地址均实测 |
+| 移动 **RAX3000Q**（3000Q） | ✅ 有实机 | 手里有 3000Q 机器，可刷可测 |
+| 移动 **MR3000D-CI**（3000D-CI） | 🔴 **没有实机试**、没有实际机器测试过 | 手里无此机型、无法测试；U-Boot `config@mp03.3-m1`、2 份专用 BDF、`ath11k_patch_mac` caldata、**射频能否起来全部未验证**，刷机风险自担 |
+
+- 🔴 **3000D-CI 的固件不保证能刷能起**；上游同样标注「无实机测试」。刷前务必留好另一个系统槽。
+- **7×24 长稳 / 温度 / 连续 RSSI 数据**三机型都没有，不编造结论；长稳自行跑几天看 `free`、`dmesg | grep -iE 'oom|killed|reset'`。
+- 编译成功发布的 Release 里每台都有 `factory.ubi` + `sysupgrade.bin`；**刷前先看本表**，口径同步写在唯一现行清单 9.8 节与唯一主日志。
+
+## 🔴 刷机前必读
+
+- **本机不发 DHCP**：电脑「自动获取 IP」拿不到地址，会误以为「网口不通」。手动设 `172.10.10.x / 255.255.252.0` 才能 ping 通 `172.10.10.241`。四个 RJ45 平级，随便插。
+- **留另一个系统槽**作退路；首次刷 factory **别勾「保留配置」**；**别 `apk upgrade`**（会把固件搞坏）。
+- **VS010 TTL 是 1.8V**，3.3V 模块必须加电平转换，禁止直连。
+- **MR3000D-CI 的 U-Boot 是 `config@mp03.3-m1`**，与另两台的 `mp02.1` **不能混用**；它**有专用 BDF 实体文件**（2 份 131188 B，`QCA-ATH11K-BOARD` 魔数正确），但**上游标注无实机测试、caldata 仍用 `ath11k_patch_mac`**，射频能否起来未验证。
+- 测试版，**没做过 7×24 长稳测试**；长稳请跑几天看 `free`、`dmesg | grep -iE 'oom|killed|reset'`。
+
+刷机步骤、逐口验证、开机回读见 **`nwrt/docs/刷机与验收.md`** 与 `README.wds-ap.md`。
+
+## 编译
+
+**Actions → 「Build WDS / AP 分固件（本仓定制 · 6.18NSS）」→ Run workflow**（左侧只有这一个入口，push 不触发编译）。
+
+- `device=both` / `profile=both` → 一次三台 6 个包
+- 点名 `vs010` / `rax3000q` / `mr3000d-ci` → 只出该机型 2 个包
+
+编译前会自动做三件事（R84 起）：**比对上游 HEAD → 有更新就吸收内核/驱动/板级修复 → 跑上游修复红线体检**，任一不过直接停编。下载页与构建日志会写明本次对齐的上游 commit。
+
+## 上游同步与精简
+
+```sh
+sh nwrt/scripts/sync-upstream.sh --check      # 只看上游有没有新提交 / 红线是否还在
+sh nwrt/scripts/sync-upstream.sh --merge      # 吸收上游修复 + 更新 PIN + 门禁
+sh nwrt/scripts/prune-unrelated.sh            # dry-run 看可删清单
+sh nwrt/scripts/prune-unrelated.sh --apply    # 真删：无关平台 + 杂项，幂等
+sh nwrt/scripts/ci-gate.sh                   # ✅ 178/178 PASS 才 push
+```
+
+同步走**文件级**（不 `git merge`），所以不会和 `nwrt/`、根 README、精简清单打架；每次同步后会自动重跑精简，仓库始终干净。详见 `UPSTREAM-SYNC.md`。
+
+## 每次修改的大原则（固化在 `nwrt/docs/VS010-6.18-修改大原则.md`）
+
+系统精简 · 速度快 · 不死机 · 长时间有线无线无死机 · 内存与 CPU 不暴增 · 三套仿 UBNT 界面 · 注入配置不重复且**首次启动就生效** · 编译代码精简 · 日志合并精简 · 重要提示**标红** · 🔴 必须提示「网口 ping 不通」的真实原因（本机不发 DHCP）· 命名 `VS010-6.18-Rxx` · 可随时拉上游内核/驱动修复。
+
+## 目录速查
+
+| 路径 | 用途 |
+|---|---|
+| `nwrt/files*` | 注入固件的配置、UBNT 主题、WDS/AP 页面、开机脚本 |
+| `nwrt/config/wds-ap.fragment` | 第 4 个 `.config` 片段（最后覆盖，精简 + 三机型无线包） |
+| `nwrt/scripts/` | 门禁、注入/回读、上游同步、精简、下载页生成 |
+| `nwrt/docs/` | 刷机验收、大原则、**唯一一份**合并修复日志 |
+| `.github/ci/ipq50xx/` | 上游 3 个 `.config` 输入（**不能删**） |
+| `.github/workflows/build.yml` | 唯一编译入口 |
+
+> 上游原始技术文档见上游仓库 `README.ipq50xx.md` / `README.upstream.md`；本仓首页只讲我们自己的固件。
+
+## 仓库体积（R85 实测）
+
+GitHub 显示 **296.8 MB**，其中工作树只有 74.78 MB（R84 精简后 42.18 MB），**剩下约 222 MB 是 73,488 条上游 commit 的 `.git` 历史**。
+🔴 删工作树文件不会让这个数字变小 —— 历史里还存着那些 blob。
+
+```sh
+sh nwrt/scripts/prune-unrelated.sh --apply    # 页面文件数 11,611 → 5,420（保编译、保刷机资料）
+sh nwrt/scripts/compact-repo.sh               # 看体积体检，0 改动
+sh nwrt/scripts/compact-repo.sh --apply --yes-i-understand   # 压历史，地址不变
+```
+
+详见 `UPSTREAM-SYNC.md` 的「仓库体积」一节。
+
+## R86 · 本仓只留定制层，编译直接拉上游
+
+✅ **已完成 2026-12**（历史说明，勿重复执行）：清空源码树 / 压历史这两步已经做过，以下是当时记录。
+
+🔴 当时说明：编译树不再来自本仓，所以可以清空仓库。
+
+| | 改前（R79~R85） | 改后（R86） |
+|---|---|---|
+| 编译树 | 第二次 checkout 拉「本仓自己」到 `openwrt/` | 第二次 checkout 拉 **FlyFish-go/H3C-Magic-NSS:h3c-magic** 到 `openwrt/` |
+| 本仓要存什么 | 11,340 个上游源码文件 + `nwrt/` | **只有 `nwrt/` + workflow + 说明**（约 282 文件 / 5 MB） |
+| 上游修复怎么进 | `git merge upstream` 或编译前 tarball 同步 | **每次 Run workflow 自动用上游最新** |
+| `.github/ci/ipq50xx/*.config` | 必须留在本仓 | 来自 `openwrt/`（上游树自带），本仓不用留 |
+| 仓库体积 | 296.8 MB（含 73,488 条历史） | 精简 + 压历史后约 **5 MB** |
+
+编译前 `upstream-preflight.sh` 仍会比对上游 HEAD、写对齐报告、跑 🔴 红线体检（NSS 12.2+LOW / RAX3000Q caldata / 三机型板级），上游改坏了直接停编。`source_ref` 填 commit 可锁定复现；**留空 = 用本仓锁定的上游 PIN `1ccf836`**（要跟进上游最新需手填 `source_ref`）。
+
+```sh
+# ① 解压覆盖 R86 包（build.yml 已改为拉上游）
+sh nwrt/scripts/ci-gate.sh                                   # ✅ 178/178
+git add -A && git commit && git push
+# ② 🔴 现在才允许清：把 fork 整树清成纯定制层（带防呆，workflow 没改会拒绝）
+sh nwrt/scripts/slim-to-custom-layer.sh                     # 看清单
+sh nwrt/scripts/slim-to-custom-layer.sh --apply --yes-i-understand
+# ③ 压掉 73,488 条上游历史（地址不变）
+sh nwrt/scripts/compact-repo.sh --apply --yes-i-understand
+# ④ Actions → Run workflow（both/both 一次三台 6 包）
+```
+
+🔴 **顺序别反**：必须先传 R86 包再清源码树，否则编译必挂（脚本会拦你）。刷机红线不变：留另一个槽、VS010 TTL 1.8V、首次别勾保留配置、别 `apk upgrade`、本机不发 DHCP。
+
+
+## R91 · 概览页回归 + 三页互访（分固件口径不变）
+
+老仓 5.4 的三个独立页面（`/ubnt/` 概览、`/bridge/` 网桥、`/ap/` AP）在 6.18 仓
+R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP 包一个设置页 + 运行状态页」。
+**R91 把概览页加回来**，作为 LuCI 视图 `admin/nwrt/overview`：
+
+```
+📊 概览   ⚙ 常用设置   📈 运行状态   🔧 系统后台
+   └── 三页顶部同一条导航，点开互访；全站仍只有 /cgi-bin/luci/ 一个入口、一套登录
+```
+
+- 概览页只读：KPI 四卡（设备名 / 运行 / 内存 / NSS 固件）、无线射频出厂值、
+  纯二层上行拓扑、网口 carrier、流量卡、🔴 ping 不通标红提示。
+  整页只 1 次 `nwrt-status-snapshot`，其余用 `io.open` 内建读，零 fork、零写入、零常驻。
+- 导航条样式只在 `cascade.css` 写一处，三页共用；手机竖屏横向 pill 滚动不隐藏。
+- **WDS 固件仍只带网桥设置页、AP 固件仍只带 AP 设置页**（`switch.htm` 模式切换页继续不生成）；
+  概览 / 运行状态 / 控制器 / 主题放在公共层，两固件共用。
+- 6 包产物、16 步编译链、`cfg-rev=4` 首启注入、auto/HE160/HE40、NSS 12.2-156+LOW 一字未动；
+  `build.yml` 只加 7 行镜像回读断言。`ci-gate` 26/26 → **27/27**。
+- 刷完跑 `nwrt-factory-check`，[5] 会报「概览视图 / 三页导航条 3/3」；
+  本地 `sh nwrt/scripts/verify-rootfs-map.sh wds vs010` 打印 69 文件 + 12 链接全树。
+
+---
+
+## 现行口径（R211 · 以配置清单为准）
+
+> 上文是仓库一直沿用的首页介绍，**原文保留不动**（R182 找回）。上文里的
+> 「6 个包 / 12 个直链 / 6 份日志合并 / 178-178 PASS / UBNT 深色主题 / 管理地址进 LuCI」
+> 属 R135 时代历史口径，**不是现行真值**，不要拿它当编译或刷机判据。
+> 现行真值只以 **[`VS010-6.18-配置清单-R179.md`](VS010-6.18-配置清单-R179.md)**（文件名固定、
+> 内容已收敛为 R192 唯一现行版）与
+> **[唯一主日志 `nwrt/docs/修复日志-全量合并-R1-R179.md`](nwrt/docs/修复日志-全量合并-R1-R179.md)** 为准。
+
+### 🔴 本仓编译出来的系统版本与内核（一眼看清）
+
+| 项 | 真值 | 依据（不瞎编） |
+|---|---|---|
+| 系统版本 | **OpenWrt 25.12**（主线 SNAPSHOT 口径） | 上游 `FlyFish-go/H3C-Magic-NSS:h3c-magic` 是 OpenWrt main 分支；`CONFIG_VERSION_NUMBER` 未设 → `VERSION_NUMBER=SNAPSHOT`，`CONFIG_VERSION_DIST` 已删 → 回退 `OpenWrt`，`CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS"`；包体系 `CONFIG_USE_APK=y`（25.12 SDK 出的 `.apk` 是 `ADBd` v3 容器，本仓用 `ztjm-apk-extract-shim.py` 解包） |
+| 内核版本 | **Linux 6.18.64** | 上游 `target/linux/qualcommax/Makefile` 的 `KERNEL_PATCHVER:=6.18` + `target/linux/generic/kernel-6.18` 的 `LINUX_VERSION-6.18 = .64`（hash `020d4551…`）；仓内全仓清单文件名亦标 `k6.18.64` |
+| NSS 卸载 | **12.2-156 + LOW**（256MB 不死机红线，绝不升 12.5） | 上游 common.config / 本仓 6.6 段 B 级反向红线 |
+| 主题包版本 | **编译期由 API 拉主题仓最新 Release，不写死**（核验时最新为 ztjm-suite 1.0.47 / **v1.0.49**，主题仓 R370 上线） | 落地 `files/etc/ztjm-release` 版本戳，回读步校验；主题包版本号不写进固件名 |
+
+**所以交付包与固件名一律带系统版本 + 内核版本**（用户 R210 点名）：
+`<机型>-25.12-6.18.64-<轮次>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-R221-<大小标识>.zip`；
+固件产物 `<机型>-25.12-6.18.64-R221-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
+光看包名就知道「系统 25.12、内核 6.18.64、第 R221 轮」，不用再翻日志猜。
+
+### 编译与产物
+
+| 项 | 现行口径 |
+|---|---|
+| 编译 | **3 机型 × 1 套 = 3 套编译**（`vs010` / `rax3000q` / `mr3000d-ci`），每套一次 make 同时出 **UBOOT 刷机包(factory.ubi) + SYS 升级包(sysupgrade.bin) = 6 份固件**；不分 WDS/AP 模式维度 |
+| 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；不写 `/etc/config/network`、`/etc/config/system` 等配置（**例外一**：用户 R207 点名的 `files/etc/config/ttyd`，只含 TTYD 服务项；**例外二**：R209 的 `files/etc/shadow`，只固化出厂 root 密码 hash，**不是 UCI 配置**；二者都不碰 IP/掩码/NTP/24h/主题/界面）。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地；R197 起显式 `chmod +x` 并按官方 `ADBd` deflate 口径还原压缩层；R198 起接线补丁对齐主题仓 R347 `.htm` 独立界面真值；**现行（R212）两件接线补丁逐字节同步主题仓 R348**（主件 `9f937a9f…` / 转发版 `ce4ae536…`，34 项映射） |
+| 主题与配置 | 编译期只拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（`ZTJM_STRICT=1`，**34 项映射**（R348 主件）+ S96 开机收敛 + R326 出厂 + R328 可改可存断言）；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
+| 🔴 性能底线（用户 R209 点名） | 无线信号**满格**（本机型 **2 份**专属 BDF 逐字节强制注入，三机型共 6 份，魔数 `QCA-ATH11K-BOARD`）、无线速率**满速**与有线数据**满速**（NSS 12.2 + LOW / `nss-tools-dwmac` / `nss-firmware` / ath11k 双固件 / 无线 offload）；6.6 段 12 项 A 级硬校验 + 回读步「机型专属 BDF + 满速件」双回读，掉档即停编 |
+| 清理 | 仓库级全局只留最新 5 条编译条目（含其他来源）、成功后只留 5 个固件目录 |
+| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-R221-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
+
+### 🔴 固件下载位置（编译成功后 · Releases 才是长期下载页）
+
+**`GITHUB_STEP_SUMMARY` 的「下载页汇总」只是说明页，Actions 页的 Artifacts 是 30 天过期的编译中间产物，二者都不是 Releases。**
+R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后，把 3 套 artifact 的 6 份固件
+发成一个 GitHub **Release**（tag `25.12-6.18.64-R221`），路径
+`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-R221`，
+或看 `/releases/latest`；`keep-five.sh` 的 `MODE=all` 只保留**最近 5 个 Release**（同时仍只留 5 条编译条目）。
+> **R221 现行口径（编译发布 / 强制最新 / 全量干净）**：
+> publish job 先 `actions/checkout@v4` 再下载产物（否则生成器路径不存在），生成下载页 step 带 `env.TAG`；
+> 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
+> `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
+> 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-R221`、门禁 `248/248`。
+
+> **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
+> `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；
+> 清单 tag == API latest tag == 资产名版本、文件 sha256 == 清单 sha256 == `.sha256` 资产三方强校验，
+> 清掉 DEST 残留旧包，stamp 写 `ZTJM_PKG_TAG` / `ZTJM_PKG_NAME` / `ZTJM_PKG_SHA256`，
+> Actions 汇总打印 tag + 包名 + sha 前 12 供主题仓一眼核对。**版本号不写死**，核验时主题仓 R373 / v1.0.49；
+> 主题仓推 `v*` 新发版后必须重编，否则 R368~R373 一行都进不了镜像。
+
+### 🔴 4 网口全内网（R219 现行口径）
+
+物理 4 个 RJ45（`lan1~lan4`）全部在 `br-lan`；编译期 `02_network` 的 `cucc,vs010` 档只设 lan、
+不生成独立 `wan` 逻辑接口，`cmcc,rax3000q`/`cmcc,mr3000d-ci` 档本轮不动。主题仓 R372 按桥成员显示恰好
+4 张卡、`speed=-1` 显示 `--`。详见 `VS010-6.18-配置清单-R179.md` §3.10。
+
+🔴 **R218 下载页修复（对齐 5.4 仓体验）**：publish job 调 `nwrt/scripts/ci/make-release-page.py` 生成
+`固件下载页.html`（卡片页：每机型一张卡、`factory.ubi` + `sysupgrade.bin` 各一个 **⬇ 下载** 按钮）、
+`release-body.md`（**GitHub Release 介绍页里表格直接点 [⬇ 下载] 直链**）、`step-summary.md`（Actions 汇总页同款直链）、
+`sha256sums-all.txt` 与 `download-summary.json`；三处直链都指向本 Release 里真实存在的资产，缺产物如实标「本次未产出，不提供假链接」。
+页面还写全 64 位 U-Boot / 1.8V TTL / UBI 卷语义、R370 首刷直落 `.241/22`、NTP 服务端 `172.10.10.254`、
+选模式配置表、性能底线与逐字节校验；**在下载页内就能下载**，不用再去 Artifacts 翻。
+之前 Releases 页空不是编译失败，是**推倒收敛时把发布 job 弄丢了**：产物只到 `actions/upload-artifact`，
+而 keep-five 仍在清理 Release；旧 tag `fw-6.18NSS-*-split` 是旧发版留下的孤立 tag，不是 Release。
+
+### 🔴 R217 实机串口核（无线没起 / IP 仍是 192.168.1.1）
+
+完整串口日志显示 ath11k 双射频、NSS 12.2-156 LOW、ECM、UBI squashfs 全部正常起来，
+**BDF 串用与固件编译错已排除**；无线无 VAP、`br-lan` 仍是上游默认 `192.168.1.1/24`，
+是主题包 `S96ztjm-role → ztjm-role boot → apply()` 开机收敛链没跑的同一根因
+（`set_ip` 与 `wireless_ap` 在 `apply()` 里前后脚）。TTL 紫框现在会在实际 IP ≠ 出厂地址时
+提示「跑 `ztjm-role boot` 后查 `uci show network.lan`」，且版本戳已压成单行不再撑破框。
+
+🔴 若 `http://192.168.1.1` 打开是「网上营业厅 / 10010 / SK-D740-C」之类页面，
+**不是本固件或主题包的页面**（两仓全文无该字样），是同网段其它设备或浏览器缓存；
+本机入口应为主题包登录页。逐行归因见现行清单 3.8 节。
+
+> 🔴 **R218 现行指针（主题仓 R370 / v1.0.49 已上线）**：上一节「R217 实机串口核」是 R213 产物时代的**历史归因快照**。
+> 主题仓 R370 已把开机收敛落到 `30_ztjm-role` 的 uci-defaults 直调 `ztjm-role boot` +
+> `99-ztjm-lan-fallback` hotplug 第二触发点 + `lan_baseline_selfcheck()` / `entry_ready_check()` 末位兜底；
+> 首刷由 `set_ip_static_baseline()` 直落 static `172.10.10.241/22`；`stp_eff()` 角色自适应（AP/首刷关 STP、WDS 双路径开）；
+> 登录闸 / `ui-entry-pending→chosen` / `encryption=psk2` / `board.json` 型号回退均已发版。
+> **刷机请用本次编译拉到的 v1.0.49 口径包**；固件仓编译链与两件接线主件 sha 未变（R370 刻意不动）。
+
+### 🔴 测速能力：编译期带 iperf3（R216）
+
+主题包自带「桥接链路测速」，但它是 noarch 脚本包、**不含测速二进制**：
+`ztjm-role` 的 `speed_once()` 能力检测 `iperf3`，缺失就明确报「固件未安装 iperf3」，绝不编造 Mbps。
+所以 **R216 起固件编译期放行 `CONFIG_PACKAGE_iperf3=y`**（三份 seed/fragment 统一、gen-config 硬校验）。
+🔴 别在刷机后 `apk add iperf3`：离线固件无索引，会踩 R362 的 `no such package` 同款坑。
+用测速还需**对端跑 `iperf3 -s`**；目标 IP 留空自动取对端，测的是桥接链路吞吐不是外网宽带。
+iperf3 不常驻、不启服务，只在点测速时 `timeout 8 iperf3 -c <对端> -t 3 -P 1`，不影响精简/不死机。
+
+### 🔴 实机三症状诊断（能进系统，但一直刷 / 型号 `--` / 仍是 192.168.1.1）
+
+> **R218 勘误**：本节是 R215 时代的历史诊断链；其中「S96 开机收敛链没跑 / 每秒刷新回环」在主题仓 R370 / v1.0.49
+> 已由 uci-defaults+hotplug 双触发点、`ztjm-entry` 登录闸（去 meta refresh）、`apply_lan_pending` 串行修复。
+> 保留原文仅供历史留痕与旧包排查，**不要拿它当现行包的故障判据**。
+
+这**不是编译失败**：装配树 50 文件、R348 主件 34 项映射、`S96ztjm-role` 软链、`ztjm-data` CGI 都在编译期回读过。
+根在**主题包运行期开机收敛链**：出厂 `lan_proto=dhcp_fallback` 由 `S96ztjm-role` → `/usr/sbin/ztjm-role boot`
+→ `set_ip()` 落地；boot 没跑或被 `already` 跳过，`network.lan` 就保持上游静态默认 `192.168.1.1`。
+设备型号取 `/tmp/sysinfo/model` → `pretty_hostname` → `/proc/device-tree/model`，三处都空按主题仓铁律显示 `--`（不编造）。
+取数 `/cgi-bin/ztjm-data` 不通时前端保留 **1s 时钟心跳 + 5s 链式取数重试**，看起来像"每秒都在刷新"；
+未登录 LuCI 时 `requireLogin()` 跳 `/cgi-bin/luci` 也可能形成跳转循环。
+
+🔴 **TTL 里立即自救**（只读诊断）：
+```
+uci show network.lan                  # 看地址真值
+/usr/sbin/ztjm-role boot             # 或 ztjm-role ap：手动跑一次开机收敛
+curl -s /cgi-bin/ztjm-data | head -c 300   # 看取数 JSON 是否通
+cat /tmp/sysinfo/model               # 看型号源；ls -l /etc/rc.d/S96ztjm-role 看 S96
+```
+手跑 boot 后立刻变对 → S96 开机链没跑（**R215/R217 历史诊断口径**；主题仓 R370 已修 uci-defaults/hotplug 双触发点，见上方 R218 现行指针）；CGI 404/500 → ztjm-data 落地/可执行位问题。
+固件仓 **R215 已在编译期把 S96→init.d→uci-defaults→引擎→CGI→ztjm 真值整条链逐项回读**，并继续**不写 `/etc/config/network`**。
+
+### 🔴 刷机后实际 IP 与配置（务必先看）
+
+**编译出来的固件，刷机后的实际管理 IP 不是固件仓写死的，而是主题仓库安装包 `/etc/config/ztjm` 里的值。**
+固件仓只在编译期写 `files/etc/sysctl.conf` 关 IPv6，不写 `/etc/config/network`、不写 `/etc/config/system`。
+首次开机由主题包 `30_ztjm-role` 只在缺失时写 `/etc/config/ztjm`，`S96ztjm-role` 跑 `ztjm-role boot`
+把配置回灌进 uci；之后在界面「配置」页改、点保存（`cfgsave`）就写入用户值，开机不再 force 回滚。
+
+出厂基线：管理 IP `172.10.10.241`（WDS 客为 `.242`）、掩码 `255.255.252.0`、网关 `.241`、
+附加管理 IP 别名 `.254`；NTP **客户端模式**（当前主题仓服务端 `172.10.10.254`）、24 小时制；
+🔴 **出厂 `lan_proto=dhcp_fallback` 键仍在，但首刷不走它（R370 现行口径）**：主题仓 R370 的 `set_ip_static_baseline()` / `apply_lan_baseline()` 在首刷基线与自检路径**直接写 static `172.10.10.241/22`**，不经「先切 dhcp 再回落」；`lan_proto=dhcp_fallback` 只在用户日后显式改配置并走 `apply()` 时生效（上游有 DHCP 保留租约地址、无 DHCP 由 `lan_fallback_check()` 回落 `.241/22`）；WDS 主/客固定 `.241`/`.242`。
+**所以首刷实际管理地址就是 `172.10.10.241`**（WDS 客 `.242`）；本机不发 DHCP，电脑手动设同段 `172.10.10.x/22` 才 ping 得通管理页。
+**本机不发 DHCP**（服务端 `dnsmasq`/`odhcpd` 停且 `dhcp.lan.ignore=1`），这与"AP 做 DHCP 客户端获得地址"是两件事，不矛盾。
+
+**在界面选择模式后，SSID、DHCP、无线频段会随之变更或关闭**（不是编进固件的两套固件）：
+
+| 模式（角色） | 管理 IP | 5G SSID / 形态 | 2.4G | DHCP 服务端 | 防火墙 | 其它 |
+|---|---|---|---|---|---|---|
+| WDS 主 `master` | `172.10.10.241` | `WDS_AP` / AP+WDS 4addr (`wds=1`, HE160, 11axa) | **关闭** | **关闭**（dnsmasq/odhcpd 停） | 关 | STP 开（R370 双路径防环）；5G 为 trusted 上行，不下发 DHCP 拦截 |
+| WDS 客 `client` | `172.10.10.242` | `WDS_AP` / STA+WDS (`wds=1`，可锁 bssid/信道) | **关闭** | **关闭** | 关 | STP 开（R370 双路径防环）；下挂终端从上级 DHCP 正常拿 IP |
+| AP `ap`（无 legacy 标记时默认） | `172.10.10.241` | `AP` / 纯 AP (HE160, 11axa) | `AP` / HE40 (11axg) | **关闭** | 关 | **STP 关**（R370 角色自适应：AP 单上行）；**下发无线侧 DHCP Offer 拦截**（防私开 DHCP） |
+
+三模式共同：仅 802.11ax、28dBm、自动信道、IPv6 关、NTP 客户端、24h、开机绿灯、
+`dhcp_snooping=1`、失联回滚 30s、切换只 `wifi reload`（动 IP 才 network reload）。
+逐项真值与"哪个键管哪一项"见 `VS010-6.18-配置清单-R179.md` 第三节「刷机后实际配置与三模式清单」；
+下载页（Actions 汇总）同样列出该表，刷前请对照。
+
+### TTL 串口（能正常显示、能操作）
+
+VS010 串口 **1.8V**，3.3V USB-TTL 必须加电平转换、禁止直连；`ttyMSM0 115200n8`。
+首次刷 / 救砖：U-Boot 救援页 → 固件更新 → 把 `factory.ubi` 写进**不用的那个系统槽**（UBI 卷镜像，不是 raw `.bin`；别改扩展名、别按 `.bin` 整片写 mtd），另一个槽留退路。
+登录后显示之前的**紫色双线框**（沿用 `etc/banner` 风格）：框里继续用亮紫高亮**设备真实 IP**
+（`br-lan` 实际地址 / `/etc/config/ztjm` 真实配置，如 `172.10.10.241`，不写死不瞎编），
+并显示真实账号（`/etc/passwd` uid 0）、登录密码真值状态（`/etc/shadow` 判定：未设置/锁定 ·
+出厂默认 admin · 已修改，不编造明文）与 🔴 **请及时修改登录密码**（`passwd` / 系统→管理权）提示；
+其余显示真实掩码、角色、版本与操作命令（`uci show ztjm` / `ztjm-role boot` / `wifi status`）。
+显示片段不写 uci、不写 `/etc/config`、不启服务、零常驻，配置真值全由主题包定。
+编译页面条目按仓库全局只留最新 5 条（含当前 run），其他来源条目一并清理。
+
+### TTYD 网页终端（正常登录 · 正常使用 · 正常显示 · 零报错）
+
+`:7681`（LuCI → 服务 → 终端 / 直连 `http://<设备真实 IP>:7681`）。服务配置固化 `option command '/bin/login'`
+（官方真实认证，**不用** `-f root` 免密后门），**不绑 interface** 以规避官方 issue #18525
+「IP 变化后服务不可用」：主题包切模式 `.241↔.242` 后终端照常能进。出厂 `/etc/shadow` 已按 R209 **真的固化 `admin` 的 hash**，`/bin/login` 出厂用 `admin` 登录（不是免密放行）；
+按紫色框 🔴 提示 `passwd` 改密后，用真实新密码登录，全程真值不瞎编。详见下一节。TTYD 登录 shell 走 `/etc/profile` → `/etc/profile.d/`，紫色框按真实终端列数自适应，
+窄屏也正常显示、零转义报错。
+
+🔴 口径例外（R212 消歧）：R191 起固件仓不写 `network`/`system` 等 UCI 配置，**例外一** `files/etc/config/ttyd`
+是用户 R207 要求下授权的 TTYD 服务项；**例外二** `files/etc/shadow` 是 R209 的出厂 root 密码 hash，
+**不是 UCI 配置**。二者都不碰 IP/掩码/NTP/24h/主题/界面。
+
+### 出厂默认密码 admin 与 TTL 显示口径（用户 R209 定调）
+
+R209 起出厂 `/etc/shadow` **真的固化了 `admin` 的 hash**（`files/etc/shadow`，只换 root 第二字段，
+其余 4 行逐字节取自上游 `base-files`），所以「默认密码 admin」是**真实值**，不是 TTL 框里编出来的字面量：
+TTYD `:7681` / TTL / SSH 走官方 `/bin/login`，出厂就用 `admin` 登录。
+
+- **没改之前**：紫色框显示 `默认密码 admin`，并**每次登录都**给 🔴「这是默认密码，请及时修改登录密码：
+  `passwd` / 系统→管理权」提示（用户原话「他没改之前你要老提示他」）。
+- **人家改完以后**：`passwd` 一改，`/etc/shadow` 第二字段就变；紫色框的密码行与默认密码提示
+  **整行不显示**——「一进 TTL 大家都一知道密码」的口子直接堵死，也不再显示任何密码明文。
+- **想查密码状态**：框内给 `grep '^root:' /etc/shadow`（只看得到 hash/状态，明文系统不存、不反查、
+  不编造）；这正对应用户「你可以通过命令去查密码啊」。
+- 首页 `root / admin` 是 R135 时代原文（按 R182 要求保留、不作判据）；紫色框三态里
+  `未设置/锁定` 只是异常态兜底（给出 🔴 设置密码提示），`已修改` 态不打印任何密码。
+
+### 首页介绍与清单
+
+README 与四份清单/契约列为**固定文件**，覆盖脚本、日志合并、引用同步一律不替换、不改写、不删除；
+本小节与配置清单属"只追加/收敛现行口径"的例外，按 R192 要求执行。
+
+> 〔R221-C 勘误〕本文涉及 `nwrt/files*`、`theme-ztjm.fragment`、`ztjm.feed.snippet`、
+> `verify-rootfs*`、`sync-files.py` 等**均为分固件/UBNT 时代历史正文，不作为现行判据**；
+> 上述实体已全部删除，现行口径见 `VS010-6.18-配置清单-R179.md` §3.13 与唯一主日志 `## R221-C`。
