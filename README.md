@@ -197,7 +197,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-R221`、门禁 `248/248`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-R221`、门禁 `253/253`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；

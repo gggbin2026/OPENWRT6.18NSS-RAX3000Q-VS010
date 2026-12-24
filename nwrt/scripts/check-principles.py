@@ -49,9 +49,9 @@ ck('⑤ publish 修复（先 checkout 再下载产物 / env.TAG / 生成器 / 6 
    'actions/checkout@v4' in y and 'TAG: 25.12-6.18.64-R221' in y
    and 'make-release-page.py' in y and '--notes-file release/release-body.md' in y
    and '55424923' in y and '⬇ 下载' in page)
-ck('⑥ 命名 R221 + 门禁 248/248 + 主日志 ## R221 + 两份门禁/workflow 一致',
+ck('⑥ 命名 R221 + 门禁 253/253 + 主日志 ## R221 + 两份门禁/workflow 一致',
    '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in cur and '## R221' in main
-   and '248/248' in cur and gate == rd(R/'scripts/ci-gate.sh')
+   and '253/253' in cur and gate == rd(R/'scripts/ci-gate.sh')
    and y == rd(R/'.github/workflows/build.yml'))
 print('[principles] ' + ('✅ 6/6 PASS' if not F else '❌ %d 项未过' % len(F)))
 sys.exit(1 if F else 0)

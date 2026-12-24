@@ -283,7 +283,9 @@ jobs:
           # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 + R198 / #41(主题仓 R347 口径) ──
           # ztjm-prefetch-api.py 用 GITHUB_TOKEN 走 API /releases/latest 拿 asset id，
           # 带 Accept: application/octet-stream 拉 apk 并比 .sha256；成功后主件走离线桩
-          # ZTJM_LOCAL_PKG（跳过 CDN），失败则 unset 完全回退主题仓三路链（不比原来差）。
+          # ZTJM_LOCAL_PKG（跳过 CDN）。〔R221-C 收敛口径〕旧注释"失败则 unset 回退三路链"已作废：
+          #   权威清单是唯一真值来源，不可达直接拒编；API/atom 权威 latest 仅用于交叉校验
+          #   清单 tag 是不是最新（防 CDN 老清单），不放行任何降级通道。
           # 🔴 R196：主题仓 v1.0.37 起 25.12 SDK 出的 .apk 是 apk-tools v3 ADB 容器（ADBd），
           #   R339 主件只认 gzip-tar v2 → #39 实锤拒编；主件已同步主题仓 6.18 R348 版
           #   （认 ADBd + 调 apk-tools 3 的 apk extract）。GitHub Ubuntu runner 无该工具，
@@ -301,14 +303,20 @@ jobs:
             PKG_SRC="$(sed -n 's/^ZTJM_SOURCE=//p' "$STAMP" | head -1)"
             [ -n "$PKG_NAME" ] && [ -s "$DEST/$PKG_NAME" ] || { echo "::error::R220 stamp 缺精确资产名或包不在 DEST"; exit 1; }
             [ "$(find "$DEST" -maxdepth 1 -name 'ztjm-suite*.apk' | wc -l)" = 1 ] || { echo "::error::R220 DEST 混入多个 ztjm-suite apk（混存老包）"; exit 1; }
-            # 🔴 R221 用户定调：每次编译必须拉到主题仓【权威清单锁定的最新包】，
-            #   不接受「只 API 唯一资产」的降级来源，更不允许失败后回退三路链拼老包名。
-            [ "$PKG_SRC" = "latest-release.json+api-assets" ] || { echo "::error::R221 主题包来源=$PKG_SRC 不是权威清单（拒绝降级/混存老包），请核主题仓 latest-release.json 可达性后重编"; exit 1; }
+            # 🔴 R221-C 收敛（采纳主题仓 #55 定位建议：别去关这个门禁，修 curl 就自动走权威路径）：
+            #   唯一可信来源 = latest-release.json+api-assets。主题仓 R373 契约「tag+包名+包体
+            #   sha256」权威清单一直在发，curl 参数修好后必然可达；不放行任何降级/多源替代，
+            #   更不允许失败后回退三路链拼老包名。
+            [ "$PKG_SRC" = "latest-release.json+api-assets" ] || { echo "::error::R221-C 主题包来源=$PKG_SRC 不是权威清单（拒绝降级/混存老包）；请核主题仓 latest-release.json 可达性后重编"; exit 1; }
+            # 5.4 式加固（只用于交叉校验、不放行降级）：stamp 必须带权威 latest 通道来源
+            AUTH="$(sed -n 's/^ZTJM_AUTH_SOURCE=//p' "$STAMP" | head -1)"
+            [ -n "$AUTH" ] || { echo "::error::R221-C stamp 缺 ZTJM_AUTH_SOURCE（无法证明是最新 Release）"; exit 1; }
+            echo "[ztjm-pre] 权威 latest 交叉校验通过：来源=$PKG_SRC / 权威通道=$AUTH"
             export ZTJM_LOCAL_PKG="$DEST/$PKG_NAME"
             echo "[ztjm-pre] 离线桩接入：$ZTJM_LOCAL_PKG（主件跳过 CDN，直接解包 + 34 项映射断言）"
             echo "[ztjm-pre] 锁定主题仓最新：$PKG_TAG / $PKG_NAME / sha256=$PKG_SHA / 来源=$PKG_SRC"
-            { echo "### ZTJM 主题包（R221 权威清单 + API 精确资产通道 · 每次编译强制最新）";
-              grep -E '^ZTJM_TAG=|^ZTJM_PKG_TAG=|^ZTJM_PKG_NAME=|^ZTJM_PKG_SHA256=|^ZTJM_SOURCE=' "$STAMP"; } >> "$GITHUB_STEP_SUMMARY"
+            { echo "### ZTJM 主题包（R221-C 权威清单唯一真值 + 权威 latest 交叉校验 · 每次编译强制最新）";
+              grep -E '^ZTJM_TAG=|^ZTJM_PKG_TAG=|^ZTJM_PKG_NAME=|^ZTJM_PKG_SHA256=|^ZTJM_SOURCE=|^ZTJM_AUTH_SOURCE=|^ZTJM_AUTH_TAG=' "$STAMP"; } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::R221 主题仓权威清单/API 预下载失败：拒绝回退旧三路链（会拿 main/VERSION=1.0.1 拼老包名）；核网络与主题仓 latest-release.json 后重编"
             exit 1
