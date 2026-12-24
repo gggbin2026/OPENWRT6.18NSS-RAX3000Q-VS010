@@ -123,7 +123,7 @@ def sha(b):
 def parse(p, tag):
     """<dev>-<tag>-factory.ubi / <dev>-<tag>-sysupgrade.bin → (dev, kind)"""
     n = p.name
-    # 文件名形如 vs010-25.12-6.18.64-R221-factory.ubi
+    # 文件名形如 vs010-25.12-6.18.64-<批次>-factory.ubi
     for d in ORDER:
         if not n.startswith(d + '-'): continue
         tail = n[len(d) + 1:]

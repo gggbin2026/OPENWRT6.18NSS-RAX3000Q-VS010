@@ -170,8 +170,12 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 主题包版本 | **编译期由 API 拉主题仓最新 Release，不写死**（核验时最新为 ztjm-suite 1.0.47 / **v1.0.49**，主题仓 R370 上线） | 落地 `files/etc/ztjm-release` 版本戳，回读步校验；主题包版本号不写进固件名 |
 
 **所以交付包与固件名一律带系统版本 + 内核版本**（用户 R210 点名）：
-`<机型>-25.12-6.18.64-<轮次>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-R221-<大小标识>.zip`；
-固件产物 `<机型>-25.12-6.18.64-R221-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
+`<机型>-25.12-6.18.64-<批次时间>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-<批次>-<大小标识>.zip`；
+固件产物 `<机型>-25.12-6.18.64-<批次>-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
+> 🔴 **生成时间命名轮**：`<批次>` 不再是 R2xx 迭代号，而是**本轮编译生成的北京时间 `YYYYMMDD-HHMM`（年月日-几点）**。
+> `meta` job 一次算好后经 `outputs.batch` 传给三套 `build` / `publish` / `summary`，
+> 同一轮所有固件、artifact、Release tag、下载页直链完全一致；时间天然有序，一眼看出新旧，不会下错包。
+> `25.12`（OpenWrt 系统版本）与 `6.18.64`（Linux 内核）保留在包名与首页，不因换时间而丢失。
 光看包名就知道「系统 25.12、内核 6.18.64、第 R221 轮」，不用再翻日志猜。
 
 ### 编译与产物
@@ -183,21 +187,21 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 主题与配置 | 编译期只拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（`ZTJM_STRICT=1`，**34 项映射**（R348 主件）+ S96 开机收敛 + R326 出厂 + R328 可改可存断言）；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
 | 🔴 性能底线（用户 R209 点名） | 无线信号**满格**（本机型 **2 份**专属 BDF 逐字节强制注入，三机型共 6 份，魔数 `QCA-ATH11K-BOARD`）、无线速率**满速**与有线数据**满速**（NSS 12.2 + LOW / `nss-tools-dwmac` / `nss-firmware` / ath11k 双固件 / 无线 offload）；6.6 段 12 项 A 级硬校验 + 回读步「机型专属 BDF + 满速件」双回读，掉档即停编 |
 | 清理 | 仓库级全局只留最新 5 条编译条目（含其他来源）、成功后只留 5 个固件目录 |
-| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-R221-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
+| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-<批次>-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
 
 ### 🔴 固件下载位置（编译成功后 · Releases 才是长期下载页）
 
 **`GITHUB_STEP_SUMMARY` 的「下载页汇总」只是说明页，Actions 页的 Artifacts 是 30 天过期的编译中间产物，二者都不是 Releases。**
 R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后，把 3 套 artifact 的 6 份固件
-发成一个 GitHub **Release**（tag `25.12-6.18.64-R221`），路径
-`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-R221`，
+发成一个 GitHub **Release**（tag `25.12-6.18.64-<批次>`），路径
+`https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-<批次>`，
 或看 `/releases/latest`；`keep-five.sh` 的 `MODE=all` 只保留**最近 5 个 Release**（同时仍只留 5 条编译条目）。
 > **R221 现行口径（编译发布 / 强制最新 / 全量干净）**：
 > publish job 先 `actions/checkout@v4` 再下载产物（否则生成器路径不存在），生成下载页 step 带 `env.TAG`；
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-R221`、门禁 `253/253`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `258/258`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；

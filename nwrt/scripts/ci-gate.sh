@@ -134,11 +134,11 @@ ck('⑩ 失败日志 artifact 在',any('compile log on failure' in str(x.get('na
 # ⑪ 产物 3 套 × 2 份
 _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
 ck('⑪ 定位产物一次收两类 + head -5',
-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.ubi','*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-25.12-6.18.64-R221"')))
+   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.ubi','*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-25.12-6.18.64-${{ needs.meta.outputs.batch }}"')))
 ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
 ck('⑪ artifact / 产物命名按 <机型>-6.18-<版本>',
-   '${{ matrix.device }}-25.12-6.18.64-R221' in str(_up.get('with',{}).get('name','')) if _up else False
-   and 'TAG="${DEV}-25.12-6.18.64-R221"' in y and 'VS010-6.18-R183' not in y)
+   '${{ matrix.device }}-25.12-6.18.64-${{ needs.meta.outputs.batch }}' in str(_up.get('with',{}).get('name','')) if _up else False
+   and 'TAG="${DEV}-25.12-6.18.64-${{ needs.meta.outputs.batch }}"' in y and 'VS010-6.18-R183' not in y)
 ck('⑪ 汇总写 3 套 / 6 份','3 套 / 6 份汇总' in y and '3 机型 = 3 套编译' in y)
 _rb=step('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
 ck('⑪ 只读回读 step 在（LED 3 件 + 主题包落地 + 不写文件）',
@@ -259,12 +259,12 @@ ck('⑱ README 现行口径写清实际 IP 来自主题包 + 三模式表',
    and 'WDS 主' in _rd and 'WDS 客' in _rd and 'DHCP 服务端' in _rd and '选择模式后' in _rd)
 ck('⑱ 下载页汇总写清实际 IP + 三模式表 + 命名',
    bool(_sum) and '实际管理 IP' in _sum and 'WDS 主 master' in _sum
-   and 'DHCP 服务端' in _sum and '25.12-6.18.64-R221-factory.ubi' in _sum and '选择模式后' in _sum)
+   and 'DHCP 服务端' in _sum and '25.12-6.18.64-${{ needs.meta.outputs.batch }}-factory.ubi' in _sum and '选择模式后' in _sum)
 ck('⑱ 现行清单含模式清单逐键/模式表/NTP口径差 + 页面口径 + 命名规则',
-   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-25.12-6.18.64-R221','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
+   all(k in _cur for k in ('3.1 出厂基线','3.2 选择模式后','3.3 哪个键管哪一项','3.4','rax3000q-25.12-6.18.64-<批次>','刷机后实际配置与三模式清单','## 四、页面与下载页口径')))
 ck('⑱ 交付包命名规则在四处（头部/汇总/README/清单）',
-   all(k in y for k in ('rax3000q-25.12-6.18.64-R221-<大小标识>.zip','<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip'))
-   and 'rax3000q-25.12-6.18.64-R221' in _rd and 'rax3000q-25.12-6.18.64-R221' in _cur)
+   all(k in y for k in ('25.12-6.18.64-<批次时间>','<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip'))
+   and 'rax3000q-25.12-6.18.64-<批次>' in _rd and 'rax3000q-25.12-6.18.64-<批次>' in _cur)
 ck('⑱ 无旧命名/旧清单叠章/歧义旧口径残留',
    'VS010-6.18-R183' not in y and 'VS010-6.18-配置清单-R177.md' not in _cur
    and '## 二十五、' not in _cur and '## 二十六、' not in _cur
@@ -347,7 +347,7 @@ ck('㉑ 两份 workflow / 两份门禁一致 + build.yml 不调 5.4/旧链 + R19
    rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and all(k not in y for k in ('install-ztjm-pkgs.sh','sync-ztjm-theme.sh','ztjm-preflight.sh'))
-   and '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _rd and '25.12-6.18.64-R221' in _cur)
+   and '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _rd and '25.12-6.18.64-<批次>' in _cur)
 
 # ㉒ R196 / #39：apk-tools v3 ADB 容器（ADBd）编译期解包防回归
 _sh=rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'); _su22=str((step('ZTJM 单包接入（现行 R348 · 主题仓接线补丁）') or {}).get('run',''))
@@ -369,7 +369,7 @@ ck('㉒ 摆放定制层检查 shim + 三件与主题仓 6.18 R348 版一致',
    and hashlib.sha256(_i.encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('㉒ 命名 R198 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
-   '25.12-6.18.64-R221' in y and '## R196' in _main and 'R196' in _cur
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '## R196' in _main and 'R196' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 
 # ㉓ R197 / #40：ADBd deflate 真实包 + shim 可执行位 + 显式传变量 防回归
@@ -387,7 +387,7 @@ ck('㉓ 主件仍是主题仓 6.18 R348 逐字节一致（ADBd 分支不动）',
 ck('㉓ 8 个补丁包元数据碎片已清（#43 上传误传，门禁 ⑬ 不红）',
    not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 ck('㉓ 命名 R198 + 主日志 R198 章节 + 现行清单 R198 定调行 + 两份门禁一致',
-   '25.12-6.18.64-R221' in y and '## R216' in _main and 'R203' in _cur
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '## R216' in _main and 'R203' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 
 # ㉔ R198 / #41：主题仓 R347 口径对齐 + 固件仓接入链不变 防回归
@@ -406,7 +406,7 @@ ck('㉔ 两件接线补丁 = 主题仓 v1.0.39 6.18 现行版（sha 锚点）',
    hashlib.sha256(_i24.encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and hashlib.sha256(_k24.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('㉔ 主日志 ## R201 + 现行清单 R201 口径 + 舱内 0 碎片',
-   '## R216' in _main and 'R203' in _cur and 'R347' in _cur and '253/253' in _cur
+   '## R216' in _main and 'R203' in _cur and 'R347' in _cur and '258/258' in _cur
    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 
 # ㉕ R199 / #42：gen-config 幽灵符号 + 单机型分支 防回归
@@ -418,13 +418,13 @@ ck('㉕ 单机型校验 case 补齐 mr3000d-ci（CUR/OTH 不再为空）',
    'mr3000d-ci) CUR=cmcc_mr3000d-ci; OTH=cucc_vs010 ;;' in _gc)
 ck('㉕ 主件 = 主题仓 v1.0.39 / R348 现行版（sha 锚点）',
    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410')
-ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+25.12-6.18.64-R221',
+ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+25.12-6.18.64-<批次>',
    'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y and "ZTJM_STRICT: '1'" in y
    and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py')
-   and '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _rd and '25.12-6.18.64-R221' in _cur
+   and '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _rd and '25.12-6.18.64-<批次>' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㉕ 主日志 ## R201 + 现行清单 R201 口径 + 0 碎片',
-   '## R216' in _main and 'R203' in _cur and '253/253' in _cur
+   '## R216' in _main and 'R203' in _cur and '258/258' in _cur
    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
 
 # ㉖ R200 / #43：gen-config seed 路径与 W 形态解耦 防回归
@@ -442,8 +442,8 @@ ck('㉖ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉖ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _rd and '25.12-6.18.64-R221' in _cur
-   and '## R216' in _main and '253/253' in _cur
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _rd and '25.12-6.18.64-<批次>' in _cur
+   and '## R216' in _main and '258/258' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 ck('㉖ 8 个补丁包元数据碎片已清（#43 上传误传，门禁 ⑬ 不红）',
@@ -466,8 +466,8 @@ ck('㉗ 主件仍 = 主题仓 v1.0.40 / R348 + 接入链一字未动',
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉗ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _rd and '25.12-6.18.64-R221' in _cur
-   and '## R216' in _main and '253/253' in _cur
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _rd and '25.12-6.18.64-<批次>' in _cur
+   and '## R216' in _main and '258/258' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
@@ -487,8 +487,8 @@ ck('㉘ 两份 build.yml 关键核验改真值前缀 + 接入链一字未动',
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉘ 主件仍 = 主题仓 R348 + 命名 R202 + 主日志/清单 R202 + 两份门禁一致',
    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
-   and '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _rd and '25.12-6.18.64-R221' in _cur
-   and '## R216' in _main and '253/253' in _cur
+   and '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _rd and '25.12-6.18.64-<批次>' in _cur
+   and '## R216' in _main and '258/258' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 ck('㉘ 5 个补丁包元数据碎片已清（#45 上传误传，门禁 ⑬ 不红）',
@@ -507,8 +507,8 @@ ck('㉙ R181 契约有最终 .config 同款硬校验（纵深第二道）',
    'R203 / #47：最终 .config' in _a29 and 'R203 IMG_PREFIX 安全' in _a29
    and 'IMG_PREFIX 安全' in _a29 and 'die "R203 CONFIG_VERSION_DIST' in _a29)
 ck('㉙ 命名 R203 + 主日志 ## R203 + 清单消歧行 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and 'IMG_PREFIX' in _cur
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and 'IMG_PREFIX' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 ck('㉙ 6 个补丁包元数据碎片已清（#47 上传误传，门禁 ⑬ 不红）',
@@ -537,8 +537,8 @@ ck('㉚ 编译链仍零注入 files*/vendor，14 个固定文件逐项在（防�
    all(k not in y for k in ('nwrt/files"','inject-rootfs.sh','inject-ui-profile.py','nwrt/vendor/ztjm-theme/'))
    and all(ex(x) for x in FIXED)
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
-ck('㉚ 命名 R204 全链一致 + 253/253 + 两份 workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '253/253' in _cur
+ck('㉚ 命名 R204 全链一致 + 258/258 + 两份 workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '258/258' in _cur
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㉛ R205：TTL 登录显示/操作 + 编译条目全局只留 5 条，防回归
@@ -564,9 +564,9 @@ ck('㉛ 编译条目清理为全局 /actions/runs（含其他来源），只留�
    and 'actions/workflows/$WF_ID/runs?per_page=100' not in y
    and "keep_history = max(0, KEEP - 1)" in y
    and "r.get('status') == 'completed'" in y)
-ck('㉛ 命名 R205 + 253/253 + 主日志 ## R205 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㉛ 命名 R205 + 258/258 + 主日志 ## R205 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㉜ R206：TTL 紫色框 · 真实 IP/账号/密码状态 · 及时修改登录密码，防回归
@@ -587,9 +587,9 @@ ck('㉜ 汇总 / README / 现行清单写清紫色框 + 真实值 + 改密提示
    '紫色框' in _sum and '请及时修改登录密码' in _sum and '172.10.10.241' in _sum
    and '紫色双线框' in _rd and '请及时修改登录密码' in _rd
    and '紫色框' in _cur and '请及时修改登录密码' in _cur)
-ck('㉜ 命名 R207 + 253/253 + 主日志 ## R207 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㉜ 命名 R207 + 258/258 + 主日志 ## R207 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㉝ R207：TTYD 正常登录/使用/显示/零报错 + 全仓口径，防回归
@@ -609,9 +609,9 @@ ck('㉝ 底座 cp 落地 + 回读 6 项零报错断言在 + 汇总/README/清单
 ck('㉝ TTL 紫色框窄屏自适应（TTYD 也正常显示、零报错）',
    all(k in _tl6 for k in ('stty size','COLS','\\033[%dG','[ -t 1 ]'))
    and '\033[64G' not in _tl6 and '40 列' in _tl6)
-ck('㉝ 命名 R207 + 253/253 + 主日志 ## R207 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㉝ 命名 R207 + 258/258 + 主日志 ## R207 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㉞ R208：自查自纠 · 现行口径不再自相矛盾 / 出厂登录真值消歧 / 表格完整，防回归
@@ -636,9 +636,9 @@ ck('㉞ TTL 真值片段代码行零改动（只动注释） + TTYD 配置行零
    and "option command '/bin/login'" in _ttyd_cfg
    and "option port '7681'" in _ttyd_cfg and "option enable '1'" in _ttyd_cfg
    and 'option interface' not in _tc)
-ck('㉞ 命名 R208 + 253/253 + 主日志 ## R208 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㉞ 命名 R208 + 258/258 + 主日志 ## R208 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㉟ R209：出厂默认密码 admin 真值 + 改完不显示密码 + 满速/满格底线，防回归
@@ -668,19 +668,19 @@ ck('㉟ 满速/满格底线双回读 + 6.6 段 12 项 + 12.2/LOW 红线在（掉
    and 'NSS_PKGS' in _g29b and '不要编一个假加速 / 假精简的固件' in _g29b
    and 'CONFIG_NSS_FIRMWARE_VERSION_12_5=y' in _g29b
    and 'QCA-ATH11K-BOARD' in _b and 'LED_COLOR_ID_GREEN' in _dt)
-ck('㉟ 命名 R209 + 253/253 + 主日志 ## R209 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㉟ 命名 R209 + 258/258 + 主日志 ## R209 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊱ R210：包名带系统版本/内核 + 首页写明版本真值，防回归
 _art210=str(step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）').get('run',''))
 ck('㊱ 固件产物/artifact/交付包名含 25.12 系统版本与 6.18.64 内核（看包名即知版本）',
-   'TAG="${DEV}-25.12-6.18.64-R221"' in _art210
-   and '${{ matrix.device }}-25.12-6.18.64-R221' in y
-   and '<机型>-25.12-6.18.64-R221-factory.ubi' in _sum
-   and 'rax3000q-25.12-6.18.64-R221-<大小标识>.zip' in _rd
-   and 'rax3000q-25.12-6.18.64-R221-<大小标识>.zip' in _cur
+   'TAG="${DEV}-25.12-6.18.64-${{ needs.meta.outputs.batch }}"' in _art210
+   and '${{ matrix.device }}-25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y
+   and '<机型>-25.12-6.18.64-${{ needs.meta.outputs.batch }}-factory.ubi' in _sum
+   and 'rax3000q-25.12-6.18.64-<批次>-<大小标识>.zip' in _rd
+   and 'rax3000q-25.12-6.18.64-<批次>-<大小标识>.zip' in _cur
    and '<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip' in y)
 ck('㊱ 首页现行段写明系统版本 25.12 / 内核 6.18.64 / SNAPSHOT 口径 / 主题包版本',
    all(k in _rd for k in ('本仓编译出来的系统版本与内核','**OpenWrt 25.12**','**Linux 6.18.64**',
@@ -688,14 +688,14 @@ ck('㊱ 首页现行段写明系统版本 25.12 / 内核 6.18.64 / SNAPSHOT 口�
    and '光看包名就知道' in _rd)
 ck('㊱ 下载页汇总写明系统版本/内核/主题包与命名前缀',
    all(k in _sum for k in ('编译出来的系统版本与内核','OpenWrt 25.12','Linux 6.18.64','12.2-156 + LOW',
-      'v1.0.49','25.12-6.18.64-<轮次>')))
+      'v1.0.49','25.12-6.18.64-<批次时间>')))
 ck('㊱ 现行清单写明版本真值与 R216 命名口径（四处命名规则一致）',
    all(k in _cur for k in ('**系统版本**','**内核版本**','**R215 命名口径**','OpenWrt 25.12','Linux 6.18.64',
-      'vs010-25.12-6.18.64-','机型名 + 系统版本 + 内核版本 + 轮次 + 大小标识'))
+      'vs010-25.12-6.18.64-','机型名 + 系统版本 + 内核版本 + 生成批次时间 + 大小标识'))
    and all(k in y for k in ('<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip',)))
-ck('㊱ 命名 R217 + 253/253 + 主日志 ## R212 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊱ 命名 R217 + 258/258 + 主日志 ## R212 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊲ R211 / #48：回读步不得读尚未生成的 .config（顺序错位修复），防回归
@@ -720,9 +720,9 @@ ck('㊲ step 顺序：回读 < Download < Assemble < 编译（.config 只在 Ass
    (lambda st: st.index('关 IPv6 与 LED 回读（配置真值全由主题包落地）')
       < st.index('Download sources') < st.index('Assemble .config') < st.index('编译'))(
       [s['name'] for s in yaml.safe_load(y)['jobs']['build']['steps']]))
-ck('㊲ 命名 R217 + 253/253 + 主日志 ## R217 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊲ 命名 R217 + 258/258 + 主日志 ## R217 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊳ R212 / 全仓逐行逐句复核：四处现行口径一致，防表述歧义回归
@@ -731,7 +731,7 @@ _mh=_main[:12000]
 _yh=y[:12000]
 _su=_sum
 ck('㊳ 现行清单：R348 / 34 项映射 / 两处例外 / R211 顺序 / 第三节 / 无过时值',
-   all(k in _cur for k in ('R348','34 项映射','例外一','例外二','NWRT_DEVICE','第三节','253/253','25.12-6.18.64-R221'))
+   all(k in _cur for k in ('R348','34 项映射','例外一','例外二','NWRT_DEVICE','第三节','258/258','25.12-6.18.64-<批次>'))
    and all(k not in _cur for k in ('27 项映射','不写任何 `/etc/config` 配置','空密码 root','第四节「刷机后实际配置','从 `.config` 判机型')))
 ck('㊳ README 现行段：无第四节 / 无空密码免密 / 无唯一例外 / 34 项 / R218 轮次 / 本机型 2 份 BDF',
    all(k in _rd_r for k in ('34 项映射','例外一','例外二','第三节「刷机后实际配置与三模式清单」','第 R221 轮','本机型 **2 份**'))
@@ -744,17 +744,17 @@ ck('㊳ workflow 头注释：不写 UCI 配置 + 两处例外 + 第三节 + R212
    and '不写任何 /etc/config 配置' not in _yh)
 ck('㊳ 下载页汇总：指第三节 / R212 命名 / 满速件位置已按 R211 更正',
    '第三节「刷机后实际配置与三模式清单」' in _su
-   and '25.12-6.18.64-R221' in _su and 'NWRT_DEVICE 判机型' in _su and 'Assemble 步 4 项满速件' in _su
+   and '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in _su and 'NWRT_DEVICE 判机型' in _su and 'Assemble 步 4 项满速件' in _su
    and '回读步机型专属 BDF 与满速件双回读' not in _su)
 ck('㊳ 固定文件 README.wds-ap / UPSTREAM-SYNC 末尾带现行门禁指针（正文不改写）',
-   '253/253' in rd('README.wds-ap.md') and '现行' in rd('README.wds-ap.md')
-   and '253/253' in rd('UPSTREAM-SYNC.md') and '现行' in rd('UPSTREAM-SYNC.md'))
+   '258/258' in rd('README.wds-ap.md') and '现行' in rd('README.wds-ap.md')
+   and '258/258' in rd('UPSTREAM-SYNC.md') and '现行' in rd('UPSTREAM-SYNC.md'))
 ck('㊳ 四处统一 34 项映射（清单 / README 现行段 / workflow / 主日志头）',
    all('34 项映射' in s for s in (_cur,_rd_r,y,_mh))
    and '27 项映射' not in _cur and '27 项映射' not in _rd_r)
-ck('㊳ 命名 R217 + 253/253 + 主日志 ## R212 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊳ 命名 R217 + 258/258 + 主日志 ## R212 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊴ R213 / 刷机后无法开机 + IP 未写入：产物扩展名与出厂 IP 口径，防回归
@@ -766,7 +766,7 @@ ck('㊴ factory 按来源扩展名原样输出 .ubi（不再改名 factory.bin�
    and 'new="${TAG}-factory.bin"' not in _art213)
 ck('㊴ 汇总 / README 现行段 / 清单均写 factory.ubi 与 U-Boot 救援页 UBI 卷',
    all('factory.ubi' in s and 'U-Boot 救援页' in s and 'UBI 卷' in s for s in (_su,_rd_r,_cur))
-   and '<机型>-25.12-6.18.64-R221-factory.ubi' in _su
+   and '<机型>-25.12-6.18.64-${{ needs.meta.outputs.batch }}-factory.ubi' in _su
    and '不是 raw .bin' in _su)
 ck('㊴ 旧错口径已清（现行段/汇总不再写 U-Boot web / TTL+TFTP 用 factory.bin）',
    all(k not in s for s in (_su,_rd_r) for k in ('U-Boot web 首次刷','U-Boot + TTL + TFTP 用',
@@ -778,9 +778,9 @@ ck('㊴ R218 四处判据写明 R370 首刷直落 / lan_proto 仅显式改生效
    and all('set_ip_static_baseline()' in s for s in (_su,_rd_r,_cur))
    and '### 3.5' in _cur and 'lan_fallback_check' in _cur
    and 'R218 现行指针' in _rd_r and 'R218 现行指针' in _cur and 'uci-defaults' in _su)
-ck('㊴ 命名 R217 + 253/253 + 主日志 ## R217 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊴ 命名 R217 + 258/258 + 主日志 ## R217 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊵ R214 / Releases 页空修复：发布 job 与三处下载口径，防回归
@@ -789,10 +789,10 @@ _pub=_d['jobs'].get('publish',{})
 _pubrun='\n'.join(str(s.get('run','')) for s in _pub.get('steps',[]))
 _pubart='\n'.join(str(s.get('with',{})) for s in _pub.get('steps',[]) if 'download-artifact' in str(s.get('uses','')))
 ck('㊵ publish job 存在：needs build / 成功才发 / contents: write / 拉 3 套 R214 artifact',
-   'publish' in _d['jobs'] and _pub.get('needs')==['build']
+   'publish' in _d['jobs'] and _pub.get('needs')==['meta','build']
    and "needs.build.result == 'success'" in str(_pub.get('if',''))
    and str(_pub.get('permissions',{}).get('contents'))=='write'
-   and "*-25.12-6.18.64-R221" in _pubart and 'path: dist' in y)
+   and "*-25.12-6.18.64-${{ needs.meta.outputs.batch }}" in _pubart and 'path: dist' in y)
 ck('㊵ publish step 校验 6 份 + factory.ubi 的 UBI# 魔数 + sysupgrade.bin',
    all(k in _pubrun for k in ('vs010 rax3000q mr3000d-ci','-factory.ubi','-sysupgrade.bin',
       '55424923','实为 $N','缺 factory.ubi'))
@@ -802,13 +802,13 @@ ck('㊵ gh release 幂等发布链：view/create/upload --clobber + notes 真值
       '--clobber','OpenWrt 25.12','Linux 6.18.64','U-Boot 救援页','lan_proto=dhcp_fallback')))
 ck('㊵ keep-five 先发后清（needs 含 publish）+ 汇总写明 Releases 下载页',
    'publish' in str(_d['jobs']['keep-five'].get('needs')) and 'MODE: all' in y
-   and all(k in _sum for k in ('固件下载（Releases','releases/tag/25.12-6.18.64-R221','releases/latest',
+   and all(k in _sum for k in ('固件下载（Releases','releases/tag/25.12-6.18.64-${{ needs.meta.outputs.batch }}','releases/latest',
       '不是 Actions Artifacts','30 天过期'))
    and all(k in _rd_r for k in ('固件下载位置','publish','releases/latest','不是 Releases'))
    and '固件发布 / 长期下载页' in _cur and 'GITHUB_STEP_SUMMARY' in _cur)
-ck('㊵ 命名 R217 + 253/253 + 主日志 ## R217 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊵ 命名 R217 + 258/258 + 主日志 ## R217 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊶ R215 / 实机三症状：编译期运行期契约回读 + 三处诊断口径，防回归
@@ -831,9 +831,9 @@ ck('㊶ 固件仓不越界：未写 network / 不改 STRICT / 主件仍 R348',
    "ZTJM_STRICT: '1'" in y and '34 项装机映射' in _i
    and '[ ! -e files/etc/config/network ]' in _rb215
    and '不写 `/etc/config/network`' in _rd_r)
-ck('㊶ 命名 R217 + 253/253 + 主日志 ## R217 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊶ 命名 R217 + 258/258 + 主日志 ## R217 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊷ R216 / 测速能力：编译期放行 iperf3（主题包 speed_once 能力检测），防回归
@@ -851,9 +851,9 @@ ck('㊷ 放行只此一项，其余精简/死机红线不动',
 ck('㊷ 现行清单 / README / 主日志写明测速需 iperf3 且已编译期放行（对端需 iperf3 -s）',
    'iperf3' in _cur and 'iperf3' in _rd_r and '## R216' in _main
    and 'iperf3 -s' in _cur+' '+_rd_r)
-ck('㊷ 命名 R217 + 253/253 + 主日志 ## R217 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R216' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊷ 命名 R217 + 258/258 + 主日志 ## R217 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊸ R217 / 实机串口核：TTL 版本戳单行化 + 无线收敛链契约 + sysctl.d 补强，防回归
@@ -870,8 +870,8 @@ ck('㊸ 回读步 4 项无线收敛链只读断言齐（boot force / wireless_ap
 ck('㊸ 现行清单 3.8 / README / 主日志 ## R217 写明实机归因与联通页面歧义',
    '### 3.8' in _cur and '10010' in _cur and '## R217' in _main
    and '10010' in _rd_r and '不是本固件或主题包' in _cur)
-ck('㊸ 命名 R217 + 253/253 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '253/253' in _cur
+ck('㊸ 命名 R217 + 258/258 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '258/258' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
@@ -892,9 +892,9 @@ ck('㊹ 首刷直落 static / R370 双触发点现行指针在位（旧 dhcp_fal
    'set_ip_static_baseline()' in _rd and 'R218 现行指针' in _rd
    and 'R218 现行指针' in _cur and 'R218 现行指针' in _sum
    and 'uci-defaults' in _sum and 'hotplug' in _sum and '固件仓不越界' in y)
-ck('㊹ 命名 R218 + 253/253 + 主日志 ## R218 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R221' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊹ 命名 R218 + 258/258 + 主日志 ## R218 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R221' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊺ R218 下载页修复（对齐 5.4 仓「介绍页可点直链」体验），防回归
@@ -912,9 +912,9 @@ ck('㊺ publish job 调生成器并用 --notes-file 发介绍页 + 上传下载�
 ck('㊺ 汇总 / README / 清单写明下载页页内可点直链（对齐 5.4 仓体验）',
    all('make-release-page.py' in s for s in (_sum,_rd_r,_cur))
    and '固件下载页.html' in _sum and '可点直链' in _sum)
-ck('㊺ 命名 R218 + 253/253 + 主日志 ## R218 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R221' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+ck('㊺ 命名 R218 + 258/258 + 主日志 ## R218 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R221' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊻ R219 / 主题仓 R372 建议核验：4 网口全内网（编译期网口映射收敛），防回归
@@ -934,10 +934,10 @@ ck('㊻ MANIFEST 的 upstream/02_network sha 与现行快照一致',
 ck('㊻ 现行文档写明 4 网口全内网 / 无独立 wan 逻辑接口 / DTS 未动 / 三档消歧',
    all(k in _cur for k in ('4 网口','br-lan','02_network'))
    and all(k in _main for k in ('## R219','不生成独立','DTS 不动'))
-   and '25.12-6.18.64-R221' in _rd)
-ck('㊻ 命名 R219 + 253/253 + 主日志 ## R219 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R221' in _main
-   and '253/253' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and '25.12-6.18.64-<批次>' in _rd)
+ck('㊻ 命名 R219 + 258/258 + 主日志 ## R219 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R221' in _main
+   and '258/258' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
 # ㊼ R220 / 主题仓「拉的不是最新 / 混存老包」核验：权威清单 + 精确资产 + 三方强校验，防回归
@@ -957,9 +957,9 @@ ck('㊼ 现行文档口径不写死版本：权威清单 + 核验时 R373 / v1.0
    all('v1.0.49' in t for t in (_rd,_cur,_sum,_page))
    and 'latest-release.json' in _rd and 'latest-release.json' in _cur
    and 'v1.0.47' not in _cur and '不写死' in _rd and 'R373' in _page)
-ck('㊼ 命名 R220 + 253/253 + 主日志 ## R220 + 两件接线主件 sha 不变 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R221' in _main
-   and '253/253' in _cur
+ck('㊼ 命名 R220 + 258/258 + 主日志 ## R220 + 两件接线主件 sha 不变 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R221' in _main
+   and '258/258' in _cur
    and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
@@ -970,7 +970,7 @@ ck('㊽ publish 先 checkout 再下载产物（生成器路径存在且 dist 不
    _pub[0].get('uses')=='actions/checkout@v4' and 'download-artifact' in str(_pub[1].get('uses',''))
    and 'make-release-page.py' in str(_pub[2].get('run','')))
 ck('㊽ 生成下载页 step 有 env.TAG（set -eu 下不再 unbound variable）',
-   (_pub[2].get('env') or {}).get('TAG')=='25.12-6.18.64-R221'
+   (_pub[2].get('env') or {}).get('TAG')=='25.12-6.18.64-${{ needs.meta.outputs.batch }}'
    and '--tag "$TAG"' in str(_pub[2].get('run','')))
 ck('㊽ 每次编译强制最新：失败 fail-fast / 来源必须权威清单 / 拒回退旧链',
    all(k in y for k in ('拒绝回退旧三路链','latest-release.json+api-assets','拒绝降级/混存老包'))
@@ -981,9 +981,9 @@ ck('㊽ 旧主题安装文件已清空：nwrt/files / vendor 主题快照 / 未�
    and all(not (R/k).exists() for k in ('nwrt/scripts/ci/ztjm-preflight.sh','nwrt/scripts/ci/ztjm-fill-vendor.sh',
       'nwrt/scripts/ci/ztjm-entry.sh','nwrt/scripts/make-download-page.py'))
    and 'ztjm-prefetch-api.py' in rd('ci-gate.sh').split('SCR=')[1].split(']')[0])
-ck('㊽ 命名 R221 + 253/253 + 主日志 ## R221 + 两件接线主件 sha 不变 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in _cur and '## R221' in _main
-   and '253/253' in _cur
+ck('㊽ 命名 R221 + 258/258 + 主日志 ## R221 + 两件接线主件 sha 不变 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R221' in _main
+   and '258/258' in _cur
    and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
@@ -1004,9 +1004,9 @@ ck('㊾ B③ 两件 R348 接线主件 sha 一字未动（隔离靠环境变量�
    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
    and 'ZTJM_FILES' in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'))
-ck('㊾ B 三处现行口径 + 253/253 + 两份门禁/workflow 一致',
+ck('㊾ B 三处现行口径 + 258/258 + 两份门禁/workflow 一致',
    all(k in _cur for k in ('B（一次性）','no-cache','sha256sum -c','不缓存'))
-   and '253/253' in _cur and '## R221' in _main
+   and '258/258' in _cur and '## R221' in _main
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
@@ -1035,9 +1035,9 @@ ck('㊿ 86MB 旧兜底已移除且机制完好；固定契约文档保留并写�
    and 'stage-vendor-dl.sh' in y
    and all(ex(x) for x in ('主题仓对接约定-R190.md','nwrt/docs/主题仓发版契约-R179.md'))
    and all(k in rd('切勿删除-保留清单.md') for k in ('不是主题文件','R221-C','已移除')))
-ck('㊿ 现行清单 §3.13 + 主日志 ## R221-C + 253/253 + 两份门禁/workflow 一致',
+ck('㊿ 现行清单 §3.13 + 主日志 ## R221-C + 258/258 + 两份门禁/workflow 一致',
    'R221-C' in _cur and '§3.13' in _cur and '## R221-C' in _main
-   and '253/253' in _cur
+   and '258/258' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
@@ -1059,10 +1059,37 @@ ck('㊿ build.yml 收回单一可信源 + ZTJM_AUTH_SOURCE 交叉校验 + 拒其
    and '不是权威清单（拒绝降级/混存老包）' in y and 'ZTJM_AUTH_SOURCE' in y
    and '拒绝回退旧三路链' in y and 'unset ZTJM_LOCAL_PKG' not in y
    and '"api-assets(权威tag)"' not in y)
-ck('㊿ 两件 R348 主件 sha 不变 + 253/253 + 主日志 ## R221-C 修复轮 + 清单 §3.14 + 两份一致',
+ck('㊿ 两件 R348 主件 sha 不变 + 258/258 + 主日志 ## R221-C 修复轮 + 清单 §3.14 + 两份一致',
    hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
    and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
-   and '253/253' in _cur and '## R221-C 修复轮' in _main and '§3.14' in _cur
+   and '258/258' in _cur and '## R221-C 修复轮' in _main and '§3.14' in _cur
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
+
+# ㊿·生成时间命名轮：版本号改成生成的年月日几点，防回归
+ck('㊿·时间命名 meta 唯一时钟：outputs.batch + TZ=Asia/Shanghai date + GITHUB_OUTPUT',
+   d['jobs']['meta'].get('outputs',{}).get('batch')=='${{ steps.batch.outputs.batch }}'
+   and "TZ=Asia/Shanghai date '+%Y%m%d-%H%M'" in y
+   and 'echo "batch=$BATCH" >> "$GITHUB_OUTPUT"' in y
+   and any('生成本轮批次时间' in str(s.get('name','')) for s in d['jobs']['meta']['steps']))
+ck('㊿·时间命名 三 job 共用 meta.outputs.batch（不各跑 date）',
+   d['jobs']['build'].get('needs')=='meta'
+   and d['jobs']['summary'].get('needs')==['meta','build']
+   and d['jobs']['publish'].get('needs')==['meta','build']
+   and y.count('needs.meta.outputs.batch')>=8)
+ck('㊿·时间命名 产物/artifact/Release/下载页同一动态批次串 + 无写死迭代号',
+   'TAG="${DEV}-25.12-6.18.64-${{ needs.meta.outputs.batch }}"' in _art210
+   and '${{ matrix.device }}-25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y
+   and '*-25.12-6.18.64-${{ needs.meta.outputs.batch }}' in _pubart
+   and all((s.get('env') or {}).get('TAG')=='25.12-6.18.64-${{ needs.meta.outputs.batch }}' for s in d['jobs']['publish']['steps'] if '生成下载页' in str(s.get('name','')))
+   and '25.12-6.18.64-R221' not in y)
+ck('㊿·时间命名 系统版本 25.12 / 内核 6.18.64 仍保留在包名与首页/汇总',
+   '25.12-6.18.64-<批次时间>' in y and 'OpenWrt 25.12' in _sum and 'Linux 6.18.64' in _sum
+   and '25.12-6.18.64-<批次>' in _rd and '25.12-6.18.64-<批次>' in _cur
+   and 'R2xx 迭代号' in _cur)
+ck('㊿·时间命名 258/258 + 清单 §3.15 + 主日志章 + 两份门禁/workflow 一致',
+   '258/258' in _cur and '3.15 🔴 生成时间命名轮' in _cur
+   and '## 生成时间命名轮' in _main
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 

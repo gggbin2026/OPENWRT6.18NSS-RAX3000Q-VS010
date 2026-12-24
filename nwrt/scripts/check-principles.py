@@ -46,12 +46,12 @@ ck('④ 每次编译强制最新（权威清单 / fail-fast / 版本真值落地
       'ZTJM_PKG_TAG=$PKG_TAG','out/ztjm-version.txt','files/etc/ztjm-release'))
    and 'unset ZTJM_LOCAL_PKG' not in y)
 ck('⑤ publish 修复（先 checkout 再下载产物 / env.TAG / 生成器 / 6 份校验）',
-   'actions/checkout@v4' in y and 'TAG: 25.12-6.18.64-R221' in y
+   'actions/checkout@v4' in y and 'TAG: 25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y
    and 'make-release-page.py' in y and '--notes-file release/release-body.md' in y
    and '55424923' in y and '⬇ 下载' in page)
-ck('⑥ 命名 R221 + 门禁 253/253 + 主日志 ## R221 + 两份门禁/workflow 一致',
-   '25.12-6.18.64-R221' in y and '25.12-6.18.64-R221' in cur and '## R221' in main
-   and '253/253' in cur and gate == rd(R/'scripts/ci-gate.sh')
+ck('⑥ 命名 R221 + 门禁 258/258 + 主日志 ## R221 + 两份门禁/workflow 一致',
+   '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in cur and '## R221' in main
+   and '258/258' in cur and gate == rd(R/'scripts/ci-gate.sh')
    and y == rd(R/'.github/workflows/build.yml'))
 print('[principles] ' + ('✅ 6/6 PASS' if not F else '❌ %d 项未过' % len(F)))
 sys.exit(1 if F else 0)
