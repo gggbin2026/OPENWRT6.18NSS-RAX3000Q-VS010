@@ -1,5 +1,24 @@
 # VS010-6.18 · 三机型 WDS / AP 分固件
 
+> # 🔴 刷之前必看：本仓固件是 **64 位（aarch64 / ARM64）系统**
+>
+> **必须先下载本仓库 [`最新UBOOT-RAX3000Q-VS010X64/`](最新UBOOT-RAX3000Q-VS010X64/) 目录里的
+> 64 位 U-Boot（IPQ50XX-Uboot）并刷进路由器，再刷 Releases 里的固件。**
+> 只有这个新版 U-Boot 支持 64 位系统；**32 位原厂 U-Boot 引导不了 64 位内核**，
+> 固件刷进去会**启动不了**（卡 `Starting kernel ...` / 亮红灯 / 反复回 U-Boot），不是固件坏了、也不是编译失败。
+>
+> | 机型 | 要刷的 64 位 U-Boot |
+> |---|---|
+> | 联通 VS010 | `VS010/ipq5018_cucc_vs010.mbn`（+ 同目录 `-ram.uimg`，如带） |
+> | 移动 RAX3000Q | `RAX3000Q/ipq5018_cmcc_rax3000q.mbn`（+ 同目录 `-ram.uimg`，如带） |
+> | 移动 MR3000D-CI | `3000D-CI/` 下对应 `config@mp03.3-m1` 的 U-Boot，**不能与另两台混用**（该机无实机验证） |
+>
+> 刷法见目录内 `刷UBOOT教程.doc` 与 `中国移动 RAX3000Q - IPQ50XX-Uboot.pdf`；
+> 串口出现 `Jumping to AARCH64 kernel via monitor` 即已就位。
+> 完整说明（含上游「原厂 U-Boot 未验证」的精确口径、1.8V TTL、UBI 卷语义）见
+> [`nwrt/docs/64位U-Boot必读.md`](nwrt/docs/64位U-Boot必读.md)。
+> **顺序：先刷 64 位 U-Boot → 再刷 `factory.ubi` → 才会亮绿灯进系统。**
+
 > 新仓，以后只在这里修复、优化、编译。
 > 上游：[FlyFish-go/H3C-Magic-NSS](https://github.com/FlyFish-go/H3C-Magic-NSS)（OpenWrt 主线 + 内核 6.18 + Qualcomm NSS 卸载），本仓是它的 fork。
 > 命名：`VS010-6.18-Rxx-*`，与 5.4 老仓 `VS010-5.4-*` 区分。
@@ -37,6 +56,9 @@ R125 全仓重构后：定制层收在 **`nwrt/`**；根目录只放**交付层*
 
 ## 🔴 刷机前必读
 
+- 🔴 **第一件事：先刷 64 位 U-Boot**（见本页顶部红块）。本仓固件是 **64 位（aarch64 / ARM64）**，
+  只有本仓库 `最新UBOOT-RAX3000Q-VS010X64/` 里的新版 U-Boot 支持；32 位原厂 U-Boot 引导不了，
+  直接刷固件会**启动不了**。别把"卡 Starting kernel / 亮红灯"当成固件坏了反复重刷。
 - **本机不发 DHCP**：电脑「自动获取 IP」拿不到地址，会误以为「网口不通」。手动设 `172.10.10.x / 255.255.252.0` 才能 ping 通 `172.10.10.241`。四个 RJ45 平级，随便插。
 - **留另一个系统槽**作退路；首次刷 factory **别勾「保留配置」**；**别 `apk upgrade`**（会把固件搞坏）。
 - **VS010 TTL 是 1.8V**，3.3V 模块必须加电平转换，禁止直连。
@@ -186,6 +208,10 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 强制写编译树 + R186 三件套（`nwrt-led-wifi` initd / hotplug / `S98`）静态绿 +
 > 内核 `netdev` trigger 仅 WiFi 收发闪黄；主题包 `led_boot=green` 只是声明、不执行、不依赖。
 > 绿灯类问题只查本仓，不再给主题仓提建议。详见清单 §3.18 与 `nwrt/docs/LED行为.md`。
+> 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
+> `meta` 唯一时钟输出 `build_disp`/`build_epoch`，build job 落 `files/etc/nwrt-build-time`
+> 与 `S01nwrt-buildtime`（`USE_PROCD=0` 一次性设墙钟），零常驻、不写 UCI；
+> 下载页/汇总同钟显示。NTP 客户端若可达仍由主题包自行校时。详见清单 §3.19。
 光看包名就知道「系统 25.12、内核 6.18.64、第 R221 轮」，不用再翻日志猜。
 
 ### 编译与产物
@@ -211,7 +237,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `268/268`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `278/278`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；

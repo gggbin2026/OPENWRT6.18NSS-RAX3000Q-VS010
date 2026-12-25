@@ -90,16 +90,30 @@ jobs:
     #    避免三套 build / publish / summary 各自 date 导致名字差一分钟。
     outputs:
       batch: ${{ steps.batch.outputs.batch }}
+      # 🔴 R221-G 系统时间固化轮：同一个 meta 唯一时钟再输出「编译当天北京时间（精确到分）」
+      #   与对应 epoch，build job 用它们把设备开机墙钟设成本轮编译时间，不在各 job 各自 date。
+      build_min: ${{ steps.batch.outputs.build_min }}
+      build_epoch: ${{ steps.batch.outputs.build_epoch }}
+      build_disp: ${{ steps.batch.outputs.build_disp }}
     steps:
-      - name: 生成本轮批次时间（北京时间 年月日-几点 用于固件命名）
+      - name: 生成本轮批次时间（北京时间 年月日-几点 用于固件命名与系统时间）
         id: batch
         run: |
           set -eu
           BATCH="$(TZ=Asia/Shanghai date '+%Y%m%d-%H%M')"
+          # 精确到「年月日 时分」，秒归零；epoch 由同一分钟字符串换算，保证显示与墙钟同源
+          BUILD_MIN="$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:00')"
+          BUILD_EPOCH="$(TZ=Asia/Shanghai date -d "$BUILD_MIN" +%s)"
+          BUILD_DISP="$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M') CST"
           echo "batch=$BATCH" >> "$GITHUB_OUTPUT"
+          echo "build_min=$BUILD_MIN" >> "$GITHUB_OUTPUT"
+          echo "build_epoch=$BUILD_EPOCH" >> "$GITHUB_OUTPUT"
+          echo "build_disp=$BUILD_DISP" >> "$GITHUB_OUTPUT"
           echo "[meta] 本轮批次时间（Asia/Shanghai 年月日-几点）= $BATCH"
+          echo "[meta] 本轮系统时间（Asia/Shanghai 精确到分）= $BUILD_DISP / epoch=$BUILD_EPOCH"
           echo "### 本轮固件命名批次" >> "$GITHUB_STEP_SUMMARY"
           echo "\`<机型>-25.12-6.18.64-$BATCH-{factory.ubi,sysupgrade.bin}\`，一眼看出生成时间，不会下错包。" >> "$GITHUB_STEP_SUMMARY"
+          echo "本轮编译系统时间：\`$BUILD_DISP\`（精确到年月日时分，Asia/Shanghai）；开机墙钟由本仓 \`S01nwrt-buildtime\` 固化。" >> "$GITHUB_STEP_SUMMARY"
 
       # ★ 参考 5.4 仓 r29.65a：清理放第一个 job（总在跑、continue-on-error），
       #   publish/keep-five 失败被 skipped 也照样清理；KEEP-1 历史 + 当前 run = 页面共 5 条。
@@ -272,6 +286,45 @@ jobs:
           #   刷机后这些全部来自主题仓单包的 /etc/config/ztjm 与 uci-defaults，
           #   由 S96ztjm-role 开机收敛落到 uci；用户可在后台「配置」页改并保存。
           echo "[base] 仅关 IPv6 网络层 + TTL 紫色框 + TTYD 服务配置；IP/掩码/NTP/24h/主题/界面/切换全由主题包提供"
+
+      - name: 固化本轮编译系统时间（北京时间 · 精确到分 · 本仓 S01 一次性）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          BUILD_MIN: ${{ needs.meta.outputs.build_min }}
+          BUILD_EPOCH: ${{ needs.meta.outputs.build_epoch }}
+          BUILD_DISP: ${{ needs.meta.outputs.build_disp }}
+        run: |
+          set -eu
+          # 🔴 R221-G / 用户实机点名「系统时间不正确，之前是编译那一天的时间」：
+          #   R191 推倒收敛时把 nwrt/files 历史留档里的 SOURCE_DATE_EPOCH / S00sysfixtime /
+          #   S02 时间兜底一并清掉，编译期再无时间固化，设备墙钟退回上游文件 mtime 老日期。
+          #   现由本仓自己写 3 件：版本戳文本 + S01 一次性 init.d + rc.d 软链，
+          #   时钟源只用 meta 唯一时钟的 build_epoch（本轮编译当天 Asia/Shanghai 精确到分）。
+          #   不写任何 UCI 配置、不启常驻、不碰主题包资源、不改主题包 NTP 客户端口径。
+          [ -n "$BUILD_EPOCH" ] && [ -n "$BUILD_DISP" ] || { echo "::error::R221-G meta 编译时间输出为空"; exit 1; }
+          case "$BUILD_EPOCH" in ''|*[!0-9]*) echo "::error::R221-G build_epoch 非纯数字"; exit 1;; esac
+          mkdir -p files/etc/init.d files/etc/rc.d
+          printf '%s\n' "$BUILD_DISP" "epoch=$BUILD_EPOCH" "minute=$BUILD_MIN" > files/etc/nwrt-build-time
+          cat > files/etc/init.d/nwrt-buildtime <<'EOS'
+          #!/bin/sh /etc/rc.common
+          # R221-G · 一次性把开机墙钟设成本轮编译的北京时间（精确到分），USE_PROCD=0 跑完即退
+          START=01
+          USE_PROCD=0
+          BT=/etc/nwrt-build-time
+          boot() {
+            [ -s "$BT" ] || return 0
+            E="$(sed -n 's/^epoch=//p' "$BT" | head -1)"
+            case "$E" in ''|*[!0-9]*) return 0;; esac
+            date -s "@$E" >/dev/null 2>&1 || date -u -s "@$E" >/dev/null 2>&1 || true
+            # 有 RTC 才写硬件钟；无 RTC 设备跳过，不报错、不常驻
+            [ -e /dev/rtc0 ] && hwclock -w >/dev/null 2>&1 || true
+            echo "[buildtime] R221-G 墙钟已设为本轮编译时间（精确到分）"
+          }
+          start() { boot; }
+          EOS
+          chmod 755 files/etc/init.d/nwrt-buildtime
+          ln -sfn ../init.d/nwrt-buildtime files/etc/rc.d/S01nwrt-buildtime
+          echo "[buildtime] R221-G 本轮编译系统时间已固化：$BUILD_DISP（epoch=$BUILD_EPOCH），S01 一次性设墙钟、零常驻"
 
       - name: 板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）
         if: steps.gate.outputs.go == 'true'
@@ -516,6 +569,13 @@ jobs:
           fi
           echo "[readback] R217 无线收敛链契约 OK：boot force / wireless_ap disabled=0 / wifi reload / sysctl.d 副本齐"
 
+          # R221-G 编译时间固化回读（只读，不写文件）
+          for f in files/etc/nwrt-build-time files/etc/init.d/nwrt-buildtime files/etc/rc.d/S01nwrt-buildtime; do
+            [ -e "$f" ] || { echo "::error::R221-G 编译时间固化件被覆盖/丢失：$f"; exit 1; }
+          done
+          grep -q '^epoch=[0-9]' files/etc/nwrt-build-time || { echo "::error::R221-G 编译时间版本戳缺 epoch"; exit 1; }
+          grep -q 'USE_PROCD=0' files/etc/init.d/nwrt-buildtime || { echo "::error::R221-G S01 不是一次性"; exit 1; }
+          echo "[readback] R221-G 编译时间 3 件 OK（本轮编译当天 Asia/Shanghai 精确到分）"
           echo "[readback] PASS：关 IPv6 / LED 绿灯 3 件（本仓自管） / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 本机型 BDF 满格齐；IP/NTP/主题等配置真值以主题包为准，LED 绿灯不依赖主题包（.config 满速回读见 Assemble 步）"
 
       - name: Download sources
@@ -689,6 +749,12 @@ jobs:
         run: |
           {
             echo "## VS010-6.18 · 3 机型 = 3 套编译 / 每套自动出 UBOOT + SYS = 6 份固件"
+            echo "🔴 **刷之前必看：本仓固件是 64 位（aarch64 / ARM64）系统**。必须先下载本仓库 \`最新UBOOT-RAX3000Q-VS010X64/\` 目录里的"
+            echo "   **64 位 U-Boot（IPQ50XX-Uboot）**并刷进路由器，再刷本页固件；32 位原厂 U-Boot 引导不了 64 位内核，"
+            echo "   直接刷会**启动不了**（卡 \`Starting kernel ...\` / 亮红灯 / 反复回 U-Boot），不是固件坏了。"
+            echo "   VS010 用 \`VS010/ipq5018_cucc_vs010.mbn\`、RAX3000Q 用 \`RAX3000Q/ipq5018_cmcc_rax3000q.mbn\`，"
+            echo "   MR3000D-CI 的 mp03.3-m1 不能混用；教程见目录内 \`刷UBOOT教程.doc\` 与 PDF，完整说明见 \`nwrt/docs/64位U-Boot必读.md\`。"
+            echo "   仓库主页 README.md 标题正下方同款红块（R221-H）。"
             echo ""
             echo "### 🔴 编译出来的系统版本与内核（下载必读）"
             echo "| 项 | 真值 |"
@@ -715,6 +781,9 @@ jobs:
             echo "🔴 出厂 \`lan_proto=dhcp_fallback\` 键仍在，但 R370 首刷由 \`set_ip_static_baseline()\` 直落 static \`172.10.10.241/22\`；"
             echo "WDS 主/客固定 \`.241\`/\`.242\`；仅用户显式改 lan_proto 并走 apply() 时才做 DHCP 客户端/回落（上级有 DHCP 从租约或串口查）。"
             echo "开机绿灯（本仓 DTS/LED 三件套，不归主题仓）；**本机不发 DHCP**，电脑手动设同段 \`172.10.10.x/22\` 才 ping 得通。"
+            echo "🔴 **系统时间 = 本轮编译当天 \`${{ needs.meta.outputs.build_disp }}\`（Asia/Shanghai，精确到年月日时分）**："
+            echo "   由本仓 \`S01nwrt-buildtime\` 一次性设墙钟（\`files/etc/nwrt-build-time\` 存 epoch），零常驻、不写 UCI；"
+            echo "   主题包 NTP 客户端（服务端 \`172.10.10.254\`）若可达会自行校时，固件仓不改其口径。"
             echo ""
             echo "**选择模式后，SSID、DHCP、无线频段会随之变更或关闭**："
             echo ""
@@ -840,7 +909,7 @@ jobs:
             --out-dir out-all --release-dir release \
             --repo "${{ github.repository }}" --run-id "${{ github.run_id }}" \
             --tag "$TAG" \
-            --build-time "$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S CST')" \
+            --build-time "${{ needs.meta.outputs.build_disp }}" \
             --ztjm-version "$ZTJM"
           cat release/step-summary.md >> "$GITHUB_STEP_SUMMARY"
           echo "[page] ✅ 一个 Release 全找齐（卡片页 / Release 正文 / Summary 三处可点直链）"

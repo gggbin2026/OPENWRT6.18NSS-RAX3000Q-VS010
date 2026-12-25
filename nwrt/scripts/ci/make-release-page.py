@@ -280,7 +280,8 @@ def main():
     S = ['## ✅ 固件下载页已生成（一个 Release · %d 个机型 / %d 个直链）' % (len(devs), fw_count), '',
          '- Release tag：`%s` · [下载页 HTML](%s) · [全量校验和](%s)'
          % (a.tag, base + quote('固件下载页.html'), base + quote('sha256sums-all.txt')),
-         '- 主题包：编译期拉 `latest-release.json` 权威清单（核验时 v1.0.49，R221 强制最新不回退） · %s' % (a.build_time or ''), '',
+         '- 主题包：编译期拉 `latest-release.json` 权威清单（R221 强制最新不回退） · %s' % (a.build_time or ''), '',
+          '- **系统时间**：开机墙钟由本仓 `S01nwrt-buildtime` 设为本轮编译当天北京时间（精确到分，与上同钟）；主题包 NTP 客户端若可达自行校时。', '',
          '| 机型 | UBOOT 首次刷 | SYS 系统内升级 |', '|---|---|---|']
     for d in (devs or ORDER):
         def cell(k):
