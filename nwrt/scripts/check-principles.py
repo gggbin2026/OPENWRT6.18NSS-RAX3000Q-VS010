@@ -35,10 +35,10 @@ ck('② 旧主题安装文件已清空（147 份）',
    and all(not (R/k).exists() for k in ('scripts/ci/ztjm-preflight.sh','scripts/ci/ztjm-fill-vendor.sh',
       'scripts/ci/ztjm-entry.sh','scripts/make-download-page.py'))
 )
-ck('③ 装机唯一来源 = 主题仓 ztjm-suite 单包（两件 R348 接线主件 sha 不变）',
+ck('③ 装机唯一来源 = 主题仓 ztjm-suite 单包（主件 R221-K 同步 R384 副本 / 转发版不变）',
    'ZTJM_STRICT: \'1\'' in y and 'ztjm-fetch-apk.sh' in y and 'ztjm-install-suite.sh' in y
    and hashlib.sha256(rd(R/'scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()
-       =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
+       =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f'
    and hashlib.sha256(rd(R/'scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()
        =='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('④ 每次编译强制最新（权威清单 / fail-fast / 版本真值落地 / 拒回退）',
@@ -49,9 +49,9 @@ ck('⑤ publish 修复（先 checkout 再下载产物 / env.TAG / 生成器 / 6 
    'actions/checkout@v4' in y and 'TAG: 25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y
    and 'make-release-page.py' in y and '--notes-file release/release-body.md' in y
    and '55424923' in y and '⬇ 下载' in page)
-ck('⑥ 命名 R221 + 门禁 288/288 + 主日志 ## R221 + 两份门禁/workflow 一致',
+ck('⑥ 命名 R221 + 门禁 293/293 + 主日志 ## R221 + 两份门禁/workflow 一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in cur and '## R221' in main
-   and '288/288' in cur and gate == rd(R/'scripts/ci-gate.sh')
+   and '293/293' in cur and gate == rd(R/'scripts/ci-gate.sh')
    and y == rd(R/'.github/workflows/build.yml'))
 print('[principles] ' + ('✅ 6/6 PASS' if not F else '❌ %d 项未过' % len(F)))
 sys.exit(1 if F else 0)

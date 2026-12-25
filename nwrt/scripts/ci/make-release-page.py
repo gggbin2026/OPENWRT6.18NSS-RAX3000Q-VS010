@@ -71,33 +71,35 @@ ul{margin:8px 0 0 18px;padding:0}li{margin:5px 0}
 @media(max-width:600px){.critical{font-size:13.5px;padding:13px 14px}.critical .big{font-size:17px}}
 '''
 
-MODE_TABLE = '''| 模式 | 管理 IP | 5G SSID / 形态 | 2.4G | 本机 DHCP 服务端 | STP |
-|---|---|---|---|---|---|
-| WDS 主 `master` | `172.10.10.241` | `WDS_AP` / AP+WDS 4addr (`wds=1`, HE160, 11axa) | 关 | 关 | 开（R370 双路径防环） |
-| WDS 客 `client` | `172.10.10.242` | `WDS_AP` / STA+WDS（可锁 bssid/信道） | 关 | 关 | 开（R370） |
-| AP `ap`（默认） | `172.10.10.241` | `AP` / 纯 AP (HE160, 11axa) | `AP` / HE40 (11axg) | 关 | **关**（R370 角色自适应，AP 单上行） |
+MODE_TABLE = '''| 模式 | 管理 IP | 5G SSID / 密码 / 加密 / 形态 | 2.4G | 主机名 | 本机 DHCP 服务端 | STP |
+|---|---|---|---|---|---|---|
+| WDS 主 `master` | `172.10.10.241/22` | `WDS-Z` / `WDS123456` / `psk2+ccmp` / `ap`+`wds 1` 4addr (HE160) | 整段关 | `WDS-Z` | 关 | 开（R370 双路径防环） |
+| WDS 客 `client` | `172.10.10.242/22` | 连 `WDS-Z` / `WDS123456` / `psk2+ccmp` / `sta`+`wds 1`（可锁 bssid/信道） | 整段关 | `WDS-K` | 关 | 开（R370） |
+| AP `ap`（默认） | `172.10.10.241/22` | `AP_WIFI` / `12345678` / `psk2+ccmp` / 纯 `ap` (HE160) | `AP_WIFI` / `12345678`，HE40 | `AP` | 关 | **关**（R370 角色自适应，AP 单上行） |
 '''
 
 MODE_TABLE_HTML = '''<h2>🔴 选模式后哪些配置会变</h2>
-<p class="sub">模式由主题包界面切换，<b>不是两套固件</b>；三模式 DHCP 服务端恒定关闭。
-首刷只落 LAN 基线、不下发无线，<b>在系统后台选 AP / WDS 模式 → 保存重启 → 才进对应模式界面</b>。
-逐项真值见仓库 <code>VS010-6.18-配置清单-R179.md</code> 第三节。</p>
-<table><tr><th>模式</th><th>管理 IP</th><th>5G SSID / 形态</th><th>2.4G</th><th>本机 DHCP 服务端</th><th>STP</th></tr>
-<tr><td>WDS 主</td><td><code>172.10.10.241</code></td><td><code>WDS_AP</code> / AP+WDS 4addr (HE160)</td><td>关</td><td>关</td><td>开（R370）</td></tr>
-<tr><td>WDS 客</td><td><code>172.10.10.242</code></td><td><code>WDS_AP</code> / STA+WDS</td><td>关</td><td>关</td><td>开（R370）</td></tr>
-<tr><td>AP（默认）</td><td><code>172.10.10.241</code></td><td><code>AP</code> / 纯 AP (HE160)</td><td><code>AP</code> / HE40</td><td>关</td><td><b>STP 关</b>（R370 角色自适应，AP 单上行）</td></tr></table>'''
+<p class="sub">模式由主题包系统后台切换，<b>不是两套固件</b>；三模式 DHCP 服务端恒定关闭。
+R384 现行：<b>输 IP 默认就是 AP 模式及界面</b>（按 <code>/etc/ztjm/role</code> 真值分流），去系统后台自行切 AP / WDS 主 / WDS 客，主客切换 IP 随之切换；首刷即 <code>role=ap</code> + <code>apply ap force=1</code> 一次落齐双频无线，不停在上游 <code>OpenWrt</code> 默认。
+逐项真值见仓库 <code>VS010-6.18-配置清单-R179.md</code> §3.23。</p>
+<table><tr><th>模式</th><th>管理 IP</th><th>5G SSID / 密码 / 形态</th><th>2.4G</th><th>主机名</th><th>本机 DHCP 服务端</th><th>STP</th></tr>
+<tr><td>WDS 主</td><td><code>172.10.10.241/22</code></td><td><code>WDS-Z</code> / <code>WDS123456</code> / AP+WDS 4addr (HE160)</td><td>整段关</td><td><code>WDS-Z</code></td><td>关</td><td>开（R370）</td></tr>
+<tr><td>WDS 客</td><td><code>172.10.10.242/22</code></td><td>连 <code>WDS-Z</code> / <code>WDS123456</code> / STA+WDS</td><td>整段关</td><td><code>WDS-K</code></td><td>关</td><td>开（R370）</td></tr>
+<tr><td>AP（默认）</td><td><code>172.10.10.241/22</code></td><td><code>AP_WIFI</code> / <code>12345678</code> / 纯 AP (HE160)</td><td><code>AP_WIFI</code> / HE40</td><td><code>AP</code></td><td>关</td><td><b>STP 关</b>（R370 角色自适应，AP 单上行）</td></tr></table>
+<p class="sub">三模式共同（R384 备份真值）：加密 <code>psk2+ccmp</code>（WPA2-PSK 强制 AES）、<code>network.lan.proto=static</code>、28dBm / 自动信道 / 只 AX、NTP 客户端服务端 <code>172.10.10.254</code> / 24h；5G <code>HE160</code>、2.4G <code>HE40</code> 按驱动族归一，radio 能力上限按 R353 如实降级。</p>'''
 
-IP_HTML = '''<h2>🔴 刷机后实际 IP 与配置（R370 / v1.0.49 现行口径）</h2>
+IP_HTML = '''<h2>🔴 刷机后实际 IP 与配置（R221-K / 主题仓 R384 现行口径）</h2>
 <div class="notice"><b>固件仓不写</b> <code>/etc/config/network</code> / <code>/etc/config/system</code>；
 管理 IP / 掩码 / NTP / SSID / 密码 / DHCP / 模式配置 <b>100% 由主题仓 <code>ztjm-suite</code> 单包</b>
 <code>/etc/config/ztjm</code> 决定，开机由 uci-defaults 直调 <code>ztjm-role boot</code> + hotplug 第二触发点 +
 <code>lan_baseline_selfcheck()</code> 兜底收敛。<br>
 <b>首刷直接落 static <code>172.10.10.241/22</code></b>（WDS 客 <code>.242</code>、掩码 <code>255.255.252.0</code>）：
-R370 <code>set_ip_static_baseline()</code> 直落，不经「先切 dhcp 再回落」；出厂键
-<code>lan_proto=dhcp_fallback</code> 仍在，仅用户日后显式改配置并走 <code>apply()</code> 时生效。<br>
+R384 出厂 <code>lan_proto='static'</code> 三态全静态，<code>role=ap</code> + <code>apply ap force=1</code> 一次落齐；
+旧 <code>dhcp_fallback</code> 已作废，仅用户显式改回并走 <code>apply()</code> 时生效。<br>
 NTP <b>服务端 <code>172.10.10.254</code>、客户端模式、24h</b>（用户定调）；附加管理别名 <code>.254</code>；
 <b>本机不发 DHCP 服务端</b>，电脑手动设同段 <code>172.10.10.x / 255.255.252.0</code> 才 ping 得通。<br>
-<b>首次输 IP → 登录界面 → 系统后台 → 选模式 → 保存重启 → 才进 ap.htm / wds.htm</b>；
+<b>输 IP 默认就是 AP 模式及界面</b>（裸根 IP 按 <code>/etc/ztjm/role</code> 分流，不登录不选模式）；
+点「系统后台」登录 → <code>admin.htm</code> 选 AP / WDS 主 / WDS 客，切到 WDS 客管理 IP 变 <code>.242/22</code>；
 <code>http://192.168.1.1</code> 出现「网上营业厅 / 10010 / SK-D740-C」不是本固件页面，是同网段其它设备或浏览器缓存。</div>'''
 
 ABILITY_HTML = '''<h2>性能底线与随固件能力</h2>
@@ -250,20 +252,21 @@ def main():
     M += ['', '每份文件名、大小、完整 SHA256 见 [`固件下载页.html`](%s)（卡片页，页内按钮可直接下载）'
           ' 与 [`sha256sums-all.txt`](%s)；下载后 `sha256sum -c sha256sums-all.txt` 逐字节核对。'
           % (base + quote('固件下载页.html'), base + quote('sha256sums-all.txt')), '',
-          '### 🔴 刷机后实际 IP 与配置（R370 / v1.0.49 现行口径）', '',
+          '### 🔴 刷机后实际 IP 与配置（主题仓 R384 现行口径）', '',
           '固件仓**只出精简固件**，不写 `/etc/config/network` / `/etc/config/system`；'
           '管理 IP / 掩码 / NTP / SSID / DHCP / 模式配置 **100% 由主题仓 `ztjm-suite` 单包 `/etc/config/ztjm` 决定**。'
           'R370 起开机收敛为 uci-defaults 直调 `ztjm-role boot` + hotplug 第二触发点 + `lan_baseline_selfcheck()` 兜底；'
           '首刷 `set_ip_static_baseline()` **直接落 static `172.10.10.241/22`**（WDS 客 `.242`、掩码 `255.255.252.0`），'
-          '出厂键 `lan_proto=dhcp_fallback` 仅在用户显式改配置并走 `apply()` 时生效。',
+          'R384 出厂 `lan_proto=static` 三态全静态；旧 `dhcp_fallback` 已作废，仅用户显式改回并走 `apply()` 时生效。',
           'NTP **服务端 `172.10.10.254`、客户端模式、24h**（用户定调）；附加管理别名 `.254`；'
           '**本机不发 DHCP 服务端**，电脑手动设同段 `172.10.10.x/22` 才 ping 得通。'
-          '**首次输 IP → 登录界面 → 系统后台 → 选 AP/WDS 模式 → 保存重启 → 才进对应模式界面**；'
+          '**输 IP 默认就是 AP 模式及界面**（裸根按 `/etc/ztjm/role` 分流）；点「系统后台」登录 → `admin.htm` 切 AP/WDS 主/WDS 客，主客切换 IP 随之切换（客 `.242/22`）；'
           '`http://192.168.1.1` 出现「网上营业厅 / 10010 / SK-D740-C」不是本固件页面。', '',
           '### 🔴 选模式后哪些配置会变', '',
           '**SSID、2.4G 开关、WDS、主机名、IP（仅 WDS 客）、STP 随模式变；本机 DHCP 服务端三模式恒关。**'
-          '主题仓 R370 `stp_eff()` 角色自适应：**AP/首刷关 STP**（AP 单上行），WDS 主/客双路径开。', '', MODE_TABLE,
-          '三模式共同（主题包出厂配置）：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h /', '',
+          'R384 现行真值：AP 双频 `AP_WIFI`/`12345678`，WDS 组 `WDS-Z`/`WDS123456`，加密 `psk2+ccmp`，'
+          '主机名 `AP`/`WDS-Z`/`WDS-K`；主题仓 R370 `stp_eff()` 角色自适应：**AP/首刷关 STP**，WDS 主/客双路径开。', '', MODE_TABLE,
+          '三模式共同（R384 主题包出厂配置）：`network.lan.proto=static` / `psk2+ccmp` / 仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端服务端 `172.10.10.254` / 24h /', '',
           '**PPP / VPN / 隧道类根本不拉取**：51 条 `is not set`，`=y`/`=m` 都停编；文件传输用 `luci-app-filebrowser`（纯 ucode 页面、上传、零常驻）；'
           '除点名插件只留系统必要件；满速/满格/长稳/丝滑/桥接长稳需实机验收（编译期只锁 NSS 12.2+LOW 等护栏）。', '',
           '**所有网口都是 LAN 口**：4 个 RJ45 全在 `br-lan`（`lan1~lan4`），无独立 `wan` 逻辑接口；'

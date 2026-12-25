@@ -34,7 +34,7 @@
 | 一次编译 | `device=both / profile=both` → **3 机型 × 2 用途 = 6 个包**，12 个直链、6 份日志合并 |
 | 内核 | 6.18（随上游同步）+ **NSS 12.2-156 + LOW**（256MB 不死机红线，绝不升 12.5） |
 | 界面 | **概览 / 常用设置 / 运行状态** 三页统一导航条互访 + LuCI 系统后台，全站一套 UBNT 深色主题；WDS 包只带网桥设置页，AP 包只带 AP 设置页 |
-| 出厂无线 | `CN · 28dBm`（802.11ax）；5G `WDS-Z` / `AP-WIFI` **自动信道 + HE160（160MHz）**；2.4G **自动信道 + HE40（40MHz）**；WDS 2.4G 彻底关（不启动） |
+| 出厂无线（**主题仓 R384 现行真值**） | `CN · 28dBm`（仅 802.11ax）；AP 双频 **`AP_WIFI`** / `12345678`，WDS 组 5G **`WDS-Z`** / `WDS123456`，加密 **`psk2+ccmp`**；5G 自动信道 + `HE160`（160MHz）、2.4G 自动信道 + `HE40`（40MHz，按驱动族归一）；WDS 2.4G 整段关；主机名 `AP`/`WDS-Z`/`WDS-K`（详见清单 §3.23） |
 | 管理地址 | `http://172.10.10.241/cgi-bin/luci/`，`root / admin` |
 
 R125 全仓重构后：定制层收在 **`nwrt/`**；根目录只放**交付层**——两份 README、`UPSTREAM-SYNC.md`、`CHECKSUMS.sha256`、唯一现行清单、全仓文件清单，以及刷机必留的 `最新UBOOT-RAX3000Q-VS010X64/`。层次地图见 [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md) 第 2 节。
@@ -216,6 +216,16 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > `=y`/`=m` 都被 Assemble 回读硬停编拦住（`=m` 也会让 `make download` 拉源码）；
 > 文件传输用官方 **`luci-app-filebrowser`**（纯 ucode 页面、`form.FileUpload` 上传、零常驻）；
 > 三机型 4 个 RJ45 全是 LAN、`&gmac0` 也不再叫 WAN。除点名插件只留系统必要件，详见清单 §3.22。
+> 🔴 **现行口径权威速查 · R221-K（主题仓 R384 备份真值对齐）**：出厂 `lan_proto=static`
+> 三态全静态（AP/主 `.241/22`、客 `.242/22`）；SSID **`AP_WIFI`**（AP 双频）/ **`WDS-Z`**（WDS 组）、
+> 密码 `12345678` / `WDS123456`、加密 **`psk2+ccmp`**、主机名 **`AP`/`WDS-Z`/`WDS-K`**；
+> **输 IP 默认就是 AP 模式及界面**（按 `/etc/ztjm/role` 分流），点「系统后台」登录切 AP/WDS 主/WDS 客，
+> 主客切换 IP 随之切换；首刷 `role=ap` + `apply ap force=1` 一次落齐 IP/主机名/双频无线/加密，
+> 无线不会停在上游 `OpenWrt` 默认。旧指针「第三节「刷机后实际配置与三模式清单」」为历史叫法；
+> 旧值 `WDS_AP`/`AP`/`AP-WIFI`/`dhcp_fallback` **一律作废**，
+> 前面各段带 R213/R218/R370 标注的推导是历史留痕，现行判据只认 **清单 §3.23**。
+> 主件 `ztjm-install-suite.sh` 已同步 R384 副本（sha `28e2f720…`），15 处门禁锚点同步，
+> **这是本轮编译不报红的必要动作**，其余编译链零改动。
 > 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
 > `meta` 唯一时钟输出 `build_disp`/`build_epoch`，build job 落 `files/etc/nwrt-build-time`
 > 与 `S01nwrt-buildtime`（`USE_PROCD=0` 一次性设墙钟），零常驻、不写 UCI；
@@ -245,7 +255,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `288/288`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `293/293`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；
@@ -287,6 +297,10 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 首刷由 `set_ip_static_baseline()` 直落 static `172.10.10.241/22`；`stp_eff()` 角色自适应（AP/首刷关 STP、WDS 双路径开）；
 > 登录闸 / `ui-entry-pending→chosen` / `encryption=psk2` / `board.json` 型号回退均已发版。
 > **刷机请用本次编译拉到的 v1.0.49 口径包**；固件仓编译链与两件接线主件 sha 未变（R370 刻意不动）。
+> 🔴 **R221-K 勘误（主题仓 R384）**：上面这段是 **R370/v1.0.49 时点指针**。R384 起出厂
+> `lan_proto=static`、SSID `AP_WIFI`/`WDS-Z`、加密 `psk2+ccmp`、主机名 `AP`/`WDS-Z`/`WDS-K`，
+> 输 IP 默认 AP 界面、首刷即下发无线；**主件 sha 已同步 `28e2f720…`（不再是 `9f937a9f…`）**。
+> 现行口径见上方 R221-K 速查与清单 §3.23；本段保留仅供旧包排查。
 
 ### 🔴 测速能力：编译期带 iperf3（R216）
 
@@ -329,22 +343,24 @@ cat /tmp/sysinfo/model               # 看型号源；ls -l /etc/rc.d/S96ztjm-ro
 
 出厂基线：管理 IP `172.10.10.241`（WDS 客为 `.242`）、掩码 `255.255.252.0`、网关 `.241`、
 附加管理 IP 别名 `.254`；NTP **客户端模式**（当前主题仓服务端 `172.10.10.254`）、24 小时制；
-🔴 **出厂 `lan_proto=dhcp_fallback` 键仍在，但首刷不走它（R370 现行口径）**：主题仓 R370 的 `set_ip_static_baseline()` / `apply_lan_baseline()` 在首刷基线与自检路径**直接写 static `172.10.10.241/22`**，不经「先切 dhcp 再回落」；`lan_proto=dhcp_fallback` 只在用户日后显式改配置并走 `apply()` 时生效（上游有 DHCP 保留租约地址、无 DHCP 由 `lan_fallback_check()` 回落 `.241/22`）；WDS 主/客固定 `.241`/`.242`。
+🔴 **出厂 `lan_proto=static` 三态全静态（R384 现行口径，清单 §3.23）**：首刷 `role=ap` + `apply ap force=1` 一次落齐 IP/主机名/双频无线/加密，**直接 static `172.10.10.241/22`**，不经「先切 dhcp 再回落」；WDS 主固定 `.241`、客 `.242`（主客切换 IP 随之切换）。旧 `dhcp_fallback` 出厂值已作废，仅用户日后显式 `uci set ztjm.global.lan_proto=dhcp_fallback` 并走 `apply()` 时生效（无 DHCP 由 `lan_fallback_check()` 回落 `.241/22`）。
 **所以首刷实际管理地址就是 `172.10.10.241`**（WDS 客 `.242`）；本机不发 DHCP，电脑手动设同段 `172.10.10.x/22` 才 ping 得通管理页。
-**本机不发 DHCP**（服务端 `dnsmasq`/`odhcpd` 停且 `dhcp.lan.ignore=1`），这与"AP 做 DHCP 客户端获得地址"是两件事，不矛盾。
+**本机不发 DHCP**（服务端 `dnsmasq`/`odhcpd` 停且 `dhcp.lan.ignore=1`）；R384 起设备自己也不做 DHCP 客户端（`lan_proto=static`），两者口径一致不矛盾。
 
 **在界面选择模式后，SSID、DHCP、无线频段会随之变更或关闭**（不是编进固件的两套固件）：
 
 | 模式（角色） | 管理 IP | 5G SSID / 形态 | 2.4G | DHCP 服务端 | 防火墙 | 其它 |
 |---|---|---|---|---|---|---|
-| WDS 主 `master` | `172.10.10.241` | `WDS_AP` / AP+WDS 4addr (`wds=1`, HE160, 11axa) | **关闭** | **关闭**（dnsmasq/odhcpd 停） | 关 | STP 开（R370 双路径防环）；5G 为 trusted 上行，不下发 DHCP 拦截 |
-| WDS 客 `client` | `172.10.10.242` | `WDS_AP` / STA+WDS (`wds=1`，可锁 bssid/信道) | **关闭** | **关闭** | 关 | STP 开（R370 双路径防环）；下挂终端从上级 DHCP 正常拿 IP |
-| AP `ap`（无 legacy 标记时默认） | `172.10.10.241` | `AP` / 纯 AP (HE160, 11axa) | `AP` / HE40 (11axg) | **关闭** | 关 | **STP 关**（R370 角色自适应：AP 单上行）；**下发无线侧 DHCP Offer 拦截**（防私开 DHCP） |
+| WDS 主 `master` | `172.10.10.241/22` | **`WDS-Z`** / `WDS123456` / `psk2+ccmp` / AP+WDS 4addr (`wds=1`, HE160) | **整段关** | **关闭**（dnsmasq/odhcpd 停） | 关 | STP 开（R370）；主机名 **`WDS-Z`**；5G trusted 上行，不下发 DHCP 拦截 |
+| WDS 客 `client` | **`172.10.10.242/22`** | 连 **`WDS-Z`** / `WDS123456` / STA+WDS (`wds=1`，可锁 bssid/信道) | **整段关** | **关闭** | 关 | STP 开（R370）；主机名 **`WDS-K`**；下挂终端从上级 DHCP 正常拿 IP；主客切换 IP 随切 |
+| AP `ap`（默认） | `172.10.10.241/22` | **`AP_WIFI`** / `12345678` / `psk2+ccmp` / 纯 AP (HE160) | **`AP_WIFI`** / `12345678`，HE40 | **关闭** | 关 | **STP 关**（R370 角色自适应：AP 单上行）；主机名 **`AP`**；**下发无线侧 DHCP Offer 拦截**（防私开 DHCP） |
 
-三模式共同：仅 802.11ax、28dBm、自动信道、IPv6 关、NTP 客户端、24h、开机绿灯、
+三模式共同（**R384 现行真值**）：`network.lan.proto=static`、`psk2+ccmp`、仅 802.11ax、28dBm、自动信道、
+IPv6 关、NTP 客户端服务端 `172.10.10.254`、24h、开机绿灯、
 `dhcp_snooping=1`、失联回滚 30s、切换只 `wifi reload`（动 IP 才 network reload）。
-逐项真值与"哪个键管哪一项"见 `VS010-6.18-配置清单-R179.md` 第三节「刷机后实际配置与三模式清单」；
-下载页（Actions 汇总）同样列出该表，刷前请对照。
+**输 IP 默认按 `/etc/ztjm/role` 分流进 AP/WDS 界面**，去系统后台登录切模式、主客切换 IP 随之切换（清单 §3.23）。
+逐项真值与"哪个键管哪一项"见 `VS010-6.18-配置清单-R179.md` §3.23（唯一现行判据）；
+下载页（Actions 汇总）与 Release 正文同样列出该表，刷前请对照。
 
 ### TTL 串口（能正常显示、能操作）
 

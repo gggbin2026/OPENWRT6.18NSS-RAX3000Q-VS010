@@ -222,7 +222,7 @@ grep -qF -- '--uf-bg:#20242b' "$FILES/www/luci-static/ztjm/css/cascade.css" 2>/d
 grep -qF "var API = '/cgi-bin/ztjm-data'" "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || { say "❌ 不是 R324 双路径取数"; MISS=$((MISS+1)); }
 grep -qF 'data-icon=' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ 侧栏图标缺失"; MISS=$((MISS+1)); }
 # R326 出厂配置口径硬断言（装进固件的单包必须是新口径，不是旧 vendor 皮）
-grep -qF "option ssid_5g 'WDS_AP'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 出厂配置未生效（WDS_AP）"; MISS=$((MISS+1)); }
+grep -qF "option ssid_5g 'WDS-Z'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R384 出厂配置未生效（WDS-Z）"; MISS=$((MISS+1)); }
 grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326/R335 NTP 服务端未生效（现行 .254）"; MISS=$((MISS+1)); }
 grep -qF "option htmode_5g 'HE160'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 5G 160M 未生效"; MISS=$((MISS+1)); }
 grep -qF "option ntp_mode 'client'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 NTP 客户端模式未生效"; MISS=$((MISS+1)); }
@@ -247,13 +247,13 @@ grep -q 'ztjm-role enable' "$FILES/etc/uci-defaults/30_ztjm-role" 2>/dev/null ||
 grep -q 'ztjm-role refresh' "$FILES/etc/init.d/ztjm-role" 2>/dev/null || { say "❌ R332 无线晚起防护重下发缺失"; MISS=$((MISS+1)); }
 # R335：NTP 服务端 .254 勘误 / AP+MAC 主机名 / 有 DHCP 自动获得无 DHCP 回退 .241 硬断言
 grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 NTP 服务端未回正 .254"; MISS=$((MISS+1)); }
-grep -qF "option lan_proto 'dhcp_fallback'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R333 LAN DHCP 回退口径缺失"; MISS=$((MISS+1)); }
-grep -q 'AP-\$mid' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R333 AP+MAC 主机名缺失"; MISS=$((MISS+1)); }
+grep -qF "option lan_proto 'static'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R384 LAN static 口径缺失"; MISS=$((MISS+1)); }
+grep -qF 'hn="AP" ;;' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R384 AP 主机名缺失"; MISS=$((MISS+1)); }
 grep -q 'lan_fallback_check()' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R333 无 DHCP 回退逻辑缺失"; MISS=$((MISS+1)); }
 grep -q 'ztjm-role refresh' "$FILES/etc/hotplug.d/iface/99-ztjm-lan-fallback" 2>/dev/null || { say "❌ R333 hotplug 快速响应缺失"; MISS=$((MISS+1)); }
 # R334：WDS_Z/WDS_C 主机名、界面按钮分层、160MHz 表述自动匹配硬断言
-grep -q 'WDS_Z-\$mid' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R334 WDS_Z 主主机名缺失"; MISS=$((MISS+1)); }
-grep -q 'WDS_C-\$mid' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R334 WDS_C 客主机名缺失"; MISS=$((MISS+1)); }
+grep -qF 'hn="WDS-Z" ;;' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R384 WDS-Z 主主机名缺失"; MISS=$((MISS+1)); }
+grep -qF 'hn="WDS-K" ;;' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R384 WDS-K 客主机名缺失"; MISS=$((MISS+1)); }
 grep -q 'htmode_alias()' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R334 htmode 自动匹配引擎缺失"; MISS=$((MISS+1)); }
 grep -q '^htmode|5.4|' "$FILES/etc/ztjm/version-adapt-matrix.conf" 2>/dev/null || { say "❌ R334 5.4 HT160 矩阵行缺失"; MISS=$((MISS+1)); }
 grep -rql 'WDS 主客切换（不切 AP）' "$FILES/www/luci-static/ztjm" 2>/dev/null || { say "❌ R334 WDS 界面主客按钮分层缺失"; MISS=$((MISS+1)); }
