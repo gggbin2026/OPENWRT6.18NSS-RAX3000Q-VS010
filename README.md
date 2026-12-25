@@ -179,6 +179,13 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 🔴 R221-D / #56 复盘：编译 3 套全过、发布步 `exit 123` 是「扫 dist 全树 xargs 批量上传」
 > 把 3 个同名 `ztjm-version.txt` 当资产 → 422 重名 → xargs 123；现改为按已校验的 `F/S`
 > 显式逐份上传 6 份固件 + 页面文件单独传，元数据不进 Release。详见清单 §3.16。
+> 🔴 R221-E / 现行：`publish` 已完全对齐 5.4 仓 `release` job —— `merge-multiple: true`
+> 合一棵扁平树，**一条 `gh release create`** 把 6 份固件 + 3 份页面文件全作为位置参数发布，
+> 不再有 `view`/`upload`/`xargs`/`clobber`，123 的结构性根因消失。详见清单 §3.17。
+> 🔴 **LED 绿灯全部由本仓自己解决，主题仓不再管**：三份 DTS 绿灯存档经 `inject-dts.sh`
+> 强制写编译树 + R186 三件套（`nwrt-led-wifi` initd / hotplug / `S98`）静态绿 +
+> 内核 `netdev` trigger 仅 WiFi 收发闪黄；主题包 `led_boot=green` 只是声明、不执行、不依赖。
+> 绿灯类问题只查本仓，不再给主题仓提建议。详见清单 §3.18 与 `nwrt/docs/LED行为.md`。
 光看包名就知道「系统 25.12、内核 6.18.64、第 R221 轮」，不用再翻日志猜。
 
 ### 编译与产物
@@ -204,7 +211,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `263/263`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `268/268`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；

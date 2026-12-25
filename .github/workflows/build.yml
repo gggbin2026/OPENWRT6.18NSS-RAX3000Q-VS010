@@ -228,7 +228,7 @@ jobs:
           ./scripts/feeds update -a 2>&1 | tail -30 || echo "::warning::feeds update 报错，继续"
           ./scripts/feeds install -a 2>&1 | tail -20 || echo "::warning::feeds install 报错，继续"
 
-      - name: 仅关 IPv6 网络层（其余配置全由主题包 ztjm-suite 解决）
+      - name: 仅关 IPv6 网络层（LED 绿灯本仓自管 · 其余配置由主题包 ztjm-suite 解决）
         if: steps.gate.outputs.go == 'true'
         run: |
           set -e
@@ -415,7 +415,7 @@ jobs:
           cp "$STAMP" "$GITHUB_WORKSPACE/out/ztjm-version.txt"
           echo "[ztjm-pre] 版本真值已写进 files/etc/ztjm-release 与 out/ztjm-version.txt：$PKG_TAG"
 
-      - name: 关 IPv6 与 LED 回读（配置真值全由主题包落地）
+      - name: 关 IPv6 与 LED 回读（LED 绿灯本仓自管 · 配置真值由主题包落地）
         if: steps.gate.outputs.go == 'true'
         env:
           NWRT_DEVICE: ${{ matrix.device }}
@@ -516,7 +516,7 @@ jobs:
           fi
           echo "[readback] R217 无线收敛链契约 OK：boot force / wireless_ap disabled=0 / wifi reload / sysctl.d 副本齐"
 
-          echo "[readback] PASS：关 IPv6 / LED 3 件 / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 本机型 BDF 满格齐；配置真值以主题包为准（.config 满速回读见 Assemble 步）"
+          echo "[readback] PASS：关 IPv6 / LED 绿灯 3 件（本仓自管） / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 本机型 BDF 满格齐；IP/NTP/主题等配置真值以主题包为准，LED 绿灯不依赖主题包（.config 满速回读见 Assemble 步）"
 
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
@@ -714,7 +714,7 @@ jobs:
             echo "附加管理 IP \`.254\`；NTP 客户端模式（当前主题仓服务端 \`172.10.10.254\`）、24 小时制；"
             echo "🔴 出厂 \`lan_proto=dhcp_fallback\` 键仍在，但 R370 首刷由 \`set_ip_static_baseline()\` 直落 static \`172.10.10.241/22\`；"
             echo "WDS 主/客固定 \`.241\`/\`.242\`；仅用户显式改 lan_proto 并走 apply() 时才做 DHCP 客户端/回落（上级有 DHCP 从租约或串口查）。"
-            echo "开机绿灯；**本机不发 DHCP**，电脑手动设同段 \`172.10.10.x/22\` 才 ping 得通。"
+            echo "开机绿灯（本仓 DTS/LED 三件套，不归主题仓）；**本机不发 DHCP**，电脑手动设同段 \`172.10.10.x/22\` 才 ping 得通。"
             echo ""
             echo "**选择模式后，SSID、DHCP、无线频段会随之变更或关闭**："
             echo ""
@@ -724,7 +724,10 @@ jobs:
             echo "| WDS 客 client | .242 | WDS_AP / STA+WDS（可锁 bssid/信道） | 关闭 | 关闭 | 关 | STP 开（R370）；下挂终端从上级 DHCP 拿 IP |"
             echo "| AP ap（默认） | .241 | AP / 纯 AP (HE160) | AP / HE40 | 关闭 | 关 | STP 关（R370 角色自适应）；下发无线侧 DHCP Offer 拦截 |"
             echo ""
-            echo "三模式共同：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h / led_boot=green / dhcp_snooping=1 / 失联回滚 30s。"
+            echo "三模式共同（主题包出厂配置）：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h / dhcp_snooping=1 / 失联回滚 30s。"
+            echo "🔴 **LED 绿灯全部由本固件仓自己解决，主题仓不再管**：开机静态绿由本仓三份 DTS 存档（led-boot/led-running 指绿 + default-state=on）"
+            echo "   经 inject-dts.sh 强制写编译树，运行期由本仓 R186 三件套（nwrt-led-wifi initd / hotplug / S98）静态绿 + 内核 netdev trigger 仅 WiFi 收发闪黄；"
+            echo "   主题包 \`ztjm.global.led_boot=green\` 只是口径声明、不执行、不依赖；LED 问题不要往主题仓提。"
             echo "🔴 **性能底线（用户 R209 点名）**：无线信号**满格**（本机型专属 BDF 逐字节注入）、"
             echo "无线速率**满速**与有线数据**满速**（NSS 12.2+LOW / nss-tools-dwmac / ath11k 双固件 / 无线 offload）；"
             echo "编译期 6.6 段 12 项 A 级硬校验 + 回读步机型专属 BDF（NWRT_DEVICE 判机型）+ Assemble 步 4 项满速件/12.5 红线回读，掉档即停编。"
@@ -811,15 +814,19 @@ jobs:
     steps:
       # R221：publish job 原本没有 checkout，$GITHUB_WORKSPACE/nwrt/scripts/ci/make-release-page.py
       #   必然不存在 → 生成下载页 step exit 1（run 51555808854 的 1 error）。
-      #   必须放在下载产物之前：checkout 默认 clean=true，放后面会把 dist 清掉。
+      #   必须放在下载产物之前：checkout 默认 clean=true，放后面会把 out-all 清掉。
       - name: Checkout 本仓（取下载页生成器）
         uses: actions/checkout@v4
-      - name: 下载本轮 3 套产物
+      # 🔴 R221-E：完全对齐 5.4 仓 release job 的「合并三机型产物」——
+      #   `merge-multiple: true` 把 3 套 artifact 合到一棵扁平树 out-all/，
+      #   同名 ztjm-version.txt 自动覆盖成 1 份；不再有 dist/<机型>/ 三层子目录，
+      #   也就不再有「3 个同名元数据 + xargs 批量上传 → 422 → 123」的结构性根因。
+      - name: 合并三机型产物（5.4 式 · 一棵扁平树 · 介绍页可点直链）
         uses: actions/download-artifact@v4
         with:
           pattern: '*-25.12-6.18.64-${{ needs.meta.outputs.batch }}'
-          path: dist
-          merge-multiple: false
+          path: out-all
+          merge-multiple: true
       - name: 生成下载页（HTML / Release 正文 / Summary 三处可点直链）
         id: page
         env:
@@ -827,70 +834,54 @@ jobs:
         run: |
           set -eu
           # R218 下载页修复：对齐 5.4 仓 tools/make-download-page.py 的「介绍页可点直链」体验。
-          # 生成器按 dist/ 里真实存在的 6 份固件出直链，缺产物如实标「本次未产出，不提供假链接」。
-          ZTJM="$(grep -h '^ZTJM_TAG=' dist/*/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
+          # 生成器按 out-all/ 里真实存在的 6 份固件出直链，缺产物如实标「本次未产出，不提供假链接」。
+          ZTJM="$(grep -h '^ZTJM_TAG=' out-all/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
           python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/make-release-page.py" \
-            --out-dir dist --release-dir release \
+            --out-dir out-all --release-dir release \
             --repo "${{ github.repository }}" --run-id "${{ github.run_id }}" \
             --tag "$TAG" \
             --build-time "$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S CST')" \
             --ztjm-version "$ZTJM"
           cat release/step-summary.md >> "$GITHUB_STEP_SUMMARY"
           echo "[page] ✅ 一个 Release 全找齐（卡片页 / Release 正文 / Summary 三处可点直链）"
-      - name: 创建/更新 Release 并上传 6 份固件 + 下载页
+      - name: 发布 Release（5.4 式 · 一次 create 带上全部资产 · 介绍页里直接点下载）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           TAG: 25.12-6.18.64-${{ needs.meta.outputs.batch }}
         run: |
           set -eu
-          # 🔴 R214 / Releases 页空根因修复：推倒收敛时「发布到 Releases」的 job 丢了，
-          #   产物只到 upload-artifact（Actions 页 Artifacts，30 天过期），
-          #   而 keep-five.sh 的 MODE=all 仍在清理 Release（只留 5 条）→ /releases 永远空。
-          #   旧 tag fw-6.18NSS-*-split 是那套旧发版留下的孤立 tag，不是 Release。
-          #   现 build 成功后把 3 套 artifact 的 6 份固件发成一个 Release，keep-five 只留最近 5 个。
-          # Release 正文由 make-release-page.py 生成（release/release-body.md）：含 OpenWrt 25.12 /
-          #   Linux 6.18.64 / U-Boot 救援页 UBI 卷语义 / lan_proto=dhcp_fallback 现行口径 /
-          #   [⬇ 下载] 直链表、选模式配置表、性能底线与校验说明，介绍页里直接点下载。
+          # 🔴 R221-E / 完全参考 5.4 仓 build.yml 的 release job：
+          #   5.4 从来不「先 view/create 空 Release，再 gh release upload --clobber」，
+          #   而是 `gh release create "$TAG" --notes-file ... out-all/out/*.ubi release/...`
+          #   —— 一条命令、一次调用、资产全部作为位置参数，天然没有重名/二次上传/123。
+          #   本轮把 6.18 发布链也收敛成同款：不再有 view、upload、xargs、clobber、dist 三层子目录。
           TAGX="$TAG"
+          ASSETS=()
           N=0
           for dev in vs010 rax3000q mr3000d-ci; do
-            D="dist/${dev}-${TAGX}"
-            F="$D/${dev}-${TAGX}-factory.ubi"
-            S="$D/${dev}-${TAGX}-sysupgrade.bin"
-            [ -s "$F" ] || { echo "::error::R214 缺 factory.ubi：$F（U-Boot 救援页 UBI 卷镜像）"; exit 1; }
-            [ -s "$S" ] || { echo "::error::R214 缺 sysupgrade.bin：$S"; exit 1; }
+            F="$(find out-all -type f -name "${dev}-${TAGX}-factory.ubi" -print -quit)"
+            S="$(find out-all -type f -name "${dev}-${TAGX}-sysupgrade.bin" -print -quit)"
+            [ -n "$F" ] && [ -s "$F" ] || { echo "::error::R214 缺 factory.ubi：$dev（U-Boot 救援页 UBI 卷镜像）"; exit 1; }
+            [ -n "$S" ] && [ -s "$S" ] || { echo "::error::R214 缺 sysupgrade.bin：$dev"; exit 1; }
             # UBI 卷镜像以 EC header magic "UBI#" 起头；不是 raw .bin（R213 刷机复盘口径）
             M=$(head -c 4 "$F" | od -An -tx1 | tr -d ' \n')
             [ "$M" = "55424923" ] || { echo "::error::R214 $F 不是 UBI 卷镜像（头 $M ≠ UBI# 55424923）"; exit 1; }
+            ASSETS+=("$F" "$S")
             N=$((N + 2))
             echo "[release] ✅ $dev：factory.ubi $(du -h "$F" | cut -f1) + sysupgrade.bin $(du -h "$S" | cut -f1)"
           done
           [ "$N" = 6 ] || { echo "::error::R214 固件数应为 6，实为 $N"; exit 1; }
-          if gh release view "$TAGX" --repo "$REPO" >/dev/null 2>&1; then
-            echo "[release] $TAGX 已存在，覆盖同名资产"
-          else
-            gh release create "$TAGX" --repo "$REPO" \
-              --title "VS010-6.18 · OpenWrt 25.12 / Linux 6.18.64 · ${TAGX}" \
-              --notes-file release/release-body.md \
-              release/固件下载页.html release/sha256sums-all.txt
-            echo "[release] 已创建 $TAGX（介绍页与下载页直链已发布）"
-          fi
-          # 🔴 R221-D / #56 复盘：旧发布步用「扫 dist 全树 + xargs 批量上传」会把 3 套
-          #   artifact 里的 `dist/*/ztjm-version.txt`（3 个同名元数据）也当成资产上传，
-          #   gh 同批遇重名 422 already_exists → xargs 返回 123 → 发布 step 判红（编译其实全过）。
-          #   现只按上面已校验过的 F/S 显式逐份上传 6 份固件，页面文件单独上传，不扫 dist 全树。
-          for dev in vs010 rax3000q mr3000d-ci; do
-            D="dist/${dev}-${TAGX}"
-            for f in "$D/${dev}-${TAGX}-factory.ubi" "$D/${dev}-${TAGX}-sysupgrade.bin"; do
-              gh release upload "$TAGX" --repo "$REPO" --clobber "$f" \
-                || { echo "::error::R221-D 上传 $f 失败（不吞错误、不靠 xargs 批量）"; exit 1; }
-            done
-          done
-          gh release upload "$TAGX" --repo "$REPO" --clobber \
-            release/固件下载页.html release/sha256sums-all.txt release/download-summary.json \
-            || { echo "::error::R221-D 下载页/校验和上传失败"; exit 1; }
-          echo "[release] ✅ 已上传 6 份固件 + 下载页到 https://github.com/$REPO/releases/tag/$TAGX（无同名元数据资产、无 xargs 123）"
+          ASSETS+=(release/固件下载页.html release/sha256sums-all.txt release/download-summary.json)
+          # 5.4 同款：一次 gh release create 把 6 份固件 + 3 份页面文件全部作为位置参数上传；
+          #   Release 正文由 make-release-page.py 生成的 release-body.md 提供：OpenWrt 25.12 /
+          #   Linux 6.18.64 / U-Boot 救援页 UBI 卷语义 / lan_proto=dhcp_fallback 现行口径 /
+          #   [⬇ 下载] 直链表、选模式配置表、性能底线与校验说明，介绍页里直接点下载。
+          gh release create "$TAGX" --repo "$REPO" \
+            --title "VS010-6.18 · OpenWrt 25.12 / Linux 6.18.64 · ${TAGX}" \
+            --notes-file release/release-body.md \
+            "${ASSETS[@]}"
+          echo "[release] ✅ $TAGX 已发布 6 份固件 + 下载页到 https://github.com/$REPO/releases/tag/$TAGX（5.4 式一次 create，无二次上传/无 123）"
   keep-five:
     needs: [build, publish]
     if: ${{ always() && needs.build.result == 'success' }}

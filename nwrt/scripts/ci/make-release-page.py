@@ -102,7 +102,7 @@ NTP <b>服务端 <code>172.10.10.254</code>、客户端模式、24h</b>（用户
 
 ABILITY_HTML = '''<h2>性能底线与随固件能力</h2>
 <ul>
-<li><b>无线满格</b>：机型专属 2 份 BDF 逐字节强制注入（三机型共 6 份，魔数 <code>QCA-ATH11K-BOARD</code>）；<b>开机绿灯</b>由本仓 DTS/LED 状态机执行。</li>
+<li><b>无线满格</b>：机型专属 2 份 BDF 逐字节强制注入（三机型共 6 份，魔数 <code>QCA-ATH11K-BOARD</code>）；<b>开机绿灯</b>由本仓 DTS/LED 三件套全权执行（主题仓不再管、本仓不依赖主题包声明键）。</li>
 <li><b>无线 / 有线满速</b>：NSS 12.2-156 + LOW（256MB 不死机红线）、<code>nss-tools-dwmac</code> / <code>nss-firmware</code> / ath11k 双固件 / 无线 offload；编译期 12 项 A 级硬校验 + 双回读，掉档即停编。</li>
 <li><b>桥接链路测速</b>：编译期 <code>CONFIG_PACKAGE_iperf3=y</code>；点测速需<b>对端跑 <code>iperf3 -s</code></b>，测的是桥接吞吐不是外网宽带；别在刷机后 <code>apk add iperf3</code>（离线无索引）。</li>
 <li><b>TTYD 网页终端</b>：<code>:7681</code>（LuCI → 服务 → 终端），<code>/bin/login</code> 官方认证、不绑 interface；出厂 <code>/etc/shadow</code> 固化 <code>admin</code> hash，紫色框提示改密。</li>
@@ -263,7 +263,8 @@ def main():
           '### 🔴 选模式后哪些配置会变', '',
           '**SSID、2.4G 开关、WDS、主机名、IP（仅 WDS 客）、STP 随模式变；本机 DHCP 服务端三模式恒关。**'
           '主题仓 R370 `stp_eff()` 角色自适应：**AP/首刷关 STP**（AP 单上行），WDS 主/客双路径开。', '', MODE_TABLE,
-          '三模式共同：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h / 开机绿灯 /'
+          '三模式共同（主题包出厂配置）：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h /', '',
+          '**LED 绿灯全部由固件仓自己解决（DTS 绿灯 + R186 三件套 + 内核 netdev trigger），主题仓不再管** /'
           ' `dhcp_snooping=1` / 失联回滚 30s。逐项真值与「哪个键管哪一项」见仓库'
           ' [`VS010-6.18-配置清单-R179.md`](https://github.com/%s/blob/h3c-magic/VS010-6.18-配置清单-R179.md) 第三节。' % a.repo, '',
           '### 性能底线与随固件能力', '',
