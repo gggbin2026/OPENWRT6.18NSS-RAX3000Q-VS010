@@ -876,10 +876,21 @@ jobs:
               release/固件下载页.html release/sha256sums-all.txt
             echo "[release] 已创建 $TAGX（介绍页与下载页直链已发布）"
           fi
-          find dist -type f -print0 | xargs -0 gh release upload "$TAGX" --repo "$REPO" --clobber
+          # 🔴 R221-D / #56 复盘：旧发布步用「扫 dist 全树 + xargs 批量上传」会把 3 套
+          #   artifact 里的 `dist/*/ztjm-version.txt`（3 个同名元数据）也当成资产上传，
+          #   gh 同批遇重名 422 already_exists → xargs 返回 123 → 发布 step 判红（编译其实全过）。
+          #   现只按上面已校验过的 F/S 显式逐份上传 6 份固件，页面文件单独上传，不扫 dist 全树。
+          for dev in vs010 rax3000q mr3000d-ci; do
+            D="dist/${dev}-${TAGX}"
+            for f in "$D/${dev}-${TAGX}-factory.ubi" "$D/${dev}-${TAGX}-sysupgrade.bin"; do
+              gh release upload "$TAGX" --repo "$REPO" --clobber "$f" \
+                || { echo "::error::R221-D 上传 $f 失败（不吞错误、不靠 xargs 批量）"; exit 1; }
+            done
+          done
           gh release upload "$TAGX" --repo "$REPO" --clobber \
-            release/固件下载页.html release/sha256sums-all.txt release/download-summary.json
-          echo "[release] ✅ 已上传 $N 份固件 + 下载页到 https://github.com/$REPO/releases/tag/$TAGX"
+            release/固件下载页.html release/sha256sums-all.txt release/download-summary.json \
+            || { echo "::error::R221-D 下载页/校验和上传失败"; exit 1; }
+          echo "[release] ✅ 已上传 6 份固件 + 下载页到 https://github.com/$REPO/releases/tag/$TAGX（无同名元数据资产、无 xargs 123）"
   keep-five:
     needs: [build, publish]
     if: ${{ always() && needs.build.result == 'success' }}

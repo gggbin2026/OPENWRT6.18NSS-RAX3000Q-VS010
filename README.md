@@ -176,6 +176,9 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > `meta` job 一次算好后经 `outputs.batch` 传给三套 `build` / `publish` / `summary`，
 > 同一轮所有固件、artifact、Release tag、下载页直链完全一致；时间天然有序，一眼看出新旧，不会下错包。
 > `25.12`（OpenWrt 系统版本）与 `6.18.64`（Linux 内核）保留在包名与首页，不因换时间而丢失。
+> 🔴 R221-D / #56 复盘：编译 3 套全过、发布步 `exit 123` 是「扫 dist 全树 xargs 批量上传」
+> 把 3 个同名 `ztjm-version.txt` 当资产 → 422 重名 → xargs 123；现改为按已校验的 `F/S`
+> 显式逐份上传 6 份固件 + 页面文件单独传，元数据不进 Release。详见清单 §3.16。
 光看包名就知道「系统 25.12、内核 6.18.64、第 R221 轮」，不用再翻日志猜。
 
 ### 编译与产物
@@ -201,7 +204,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `258/258`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `263/263`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；
