@@ -283,7 +283,10 @@ if [ "$BASE" = "flyfish-6.18-nss" ]; then
            kmod-qca-nss-drv-pppoe dumpimage luci-app-upnp luci-app-ddns \
            luci-app-wol luci-app-sqm luci-proto-wireguard luci-app-openclash \
            luci-app-passwall htop nano wpad-basic-mbedtls kmod-usb3 e2fsprogs \
-           losetup kmod-fs-ext4 uboot-envtools; do
+           losetup kmod-fs-ext4 uboot-envtools ppp ppp-mod-pppoe wireguard-tools \
+           kmod-wireguard openvpn-mbedtls luci-app-openvpn luci-app-wireguard \
+           strongswan tailscale zerotier vpnc openfortivpn kmod-gre kmod-vxlan \
+           kmod-ipip kmod-ip6-tunnel luci-proto-gre luci-proto-vxlan; do
     if grep -q "^CONFIG_PACKAGE_$p=y" "$OUT"; then
       echo "::error::插件/包 $p 又被依赖拉回 .config=y（用户要求剔除）"; BAD=1
     fi
@@ -320,15 +323,23 @@ fi
 
 # 7) 硬校验：luci-app-* 白名单（R201 / #44 · 参考 5.4 好仓 r29.26 口径）
 #   旧写法按「计数 ≤1」判，遇到 luci 元包依赖链 select 回 2 个 luci-app 就误停编，
-#   且打印不出是哪两个。改为白名单：唯一允许 luci-app-ttyd，其余逐项报名字并停编
+#   且打印不出是哪两个。改为白名单：R221-J 起允许 luci-app-ttyd（网页终端）与
+#   luci-app-filebrowser（用户点名的文件传输/上传插件），其余逐项报名字并停编
 #   （不放宽，插件精简口径不变）。元包已在 seed 断链，此处只做最后一道兜底。
 APPS=$(grep '^CONFIG_PACKAGE_luci-app-' "$OUT" 2>/dev/null | sed 's/^CONFIG_PACKAGE_//; s/=.*//' || true)
 BAD=''
 for a in $APPS; do
-  [ "$a" = 'luci-app-ttyd' ] || BAD="$BAD $a"
+  [ "$a" = 'luci-app-ttyd' ] || [ "$a" = 'luci-app-filebrowser' ] || BAD="$BAD $a"
 done
 [ -z "$BAD" ] || { echo "::error::luci-app 白名单外出现:$BAD（luci 元包依赖链被拉回？断元包见 5.4 r29.26）"; exit 1; }
-grep -qxF 'CONFIG_PACKAGE_luci-app-ttyd=y' "$OUT" || { echo "::error::唯一允许的 luci-app-ttyd 丢失（TTYD 后台会没入口）"; exit 1; }
+grep -qxF 'CONFIG_PACKAGE_luci-app-ttyd=y' "$OUT" || { echo "::error::白名单内 luci-app-ttyd 丢失（TTYD 后台会没入口）"; exit 1; }
+# R221-J：用户点名的文件传输插件必须在（纯 ucode 页面 + form.FileUpload，零常驻）
+grep -qxF 'CONFIG_PACKAGE_luci-app-filebrowser=y' "$OUT" || { echo "::error::R221-J luci-app-filebrowser 未进 .config（上传文件入口会没有）"; exit 1; }
+echo "[gen-config] R221-J 文件传输 OK：luci-app-filebrowser=y（仅 LuCI 页面，无常驻）"
+# R221-J：PPP/VPN/隧道类根本不拉取——=y 或 =m 都会让 make download 拉源码，一律停编
+VPN=$(grep -E '^CONFIG_PACKAGE_(ppp|ppp-|pppossh|rp-pppoe|pptpd|xl2tpd|luci-proto-ppp|luci-proto-pppossh|luci-app-rp-pppoe-server|kmod-ppp|kmod-pptp|kmod-pppol2tp|kmod-l2tp|wireguard-tools|kmod-wireguard|luci-app-wireguard|luci-proto-wireguard|openvpn-|luci-app-openvpn|strongswan|vpnc|luci-proto-vpnc|openfortivpn|luci-proto-openfortivpn|softethervpn|tailscale|zerotier|chaosvpn|stunnel|tunneldigger|uanytun|hev-socks5-tunnel|kmod-tun|kmod-gre|kmod-vxlan|kmod-ipip|kmod-ip6-tunnel|luci-proto-gre|luci-proto-ipip|luci-proto-vxlan)[a-z0-9-]*=[ym]$' "$OUT" 2>/dev/null || true)
+[ -z "$VPN" ] || { echo "::error::R221-J PPP/VPN/隧道类包仍被选中（=y/=m 都会拉源码）："; echo "$VPN"; exit 1; }
+echo "[gen-config] R221-J PPP/VPN/隧道类零选中（根本不拉取）OK"
 grep -qxF '# CONFIG_PACKAGE_luci is not set' "$OUT" || echo "[gen-config] ::warning::luci 元包未显式关闭（defconfig 可能拉回依赖链）"
 echo "[gen-config] luci-app 白名单 OK：$APPS（仅 ttyd，元包断链）"
 grep -q '^CONFIG_PACKAGE_dropbear=y' "$OUT" || { echo "::error::SSH 丢失"; exit 1; }

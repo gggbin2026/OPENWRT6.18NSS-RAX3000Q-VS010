@@ -9,7 +9,8 @@ ipq50xx_setup_interfaces()
 	case $board in
 	cucc,vs010)
 		# R219：本机型 4 个 RJ45（lan4/lan1/lan2/lan3，QCA8337 switch port@1..4）全部是内网口，
-		#   DTS 的 &gmac0 另有 label="wan"（GE PHY 直连、实机 NO-CARRIER），不是第 5 个内网口。
+		#   DTS 的 &gmac0 是 GMAC0 直连 GE PHY 的 netdev（实机 NO-CARRIER），不是第 5 个内网口；
+		#   R221-J 起连它的 label 也从 "wan" 改为 "gmac0"（用户：不要 WAN），仍不在 br-lan。
 		#   原 ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "wan" 会额外生成
 		#   config interface 'wan'（proto dhcp，netifd 反复起 udhcpc）→ 与「4 网口都是内网」
 		#   口径不符。现只设 lan，不生成任何 WAN 逻辑接口；桥成员仍是 4 个，主题仓 R372
@@ -46,9 +47,16 @@ ipq50xx_setup_interfaces()
 	glinet,gl-x2000)
 		ucidef_set_interfaces_lan_wan "lan" "wan"
 		;;
-	avm,fritzbox-4050|\
 	cmcc,mr3000d-ci|\
-	cmcc,rax3000q|\
+	cmcc,rax3000q)
+		# R221-I（用户定调「所有网口都是 LAN 口」）：两机 QCA8337 的第 4 个 RJ45 口
+		#   原 label="wan" 已由本仓 DTS 存档改为 label="lan4"（rax port@1 / mr port@4），
+		#   故 4 个物理口全是 lan1~lan4，统一进 br-lan；不再生成 config interface 'wan'
+		#   （proto dhcp 会反复起 udhcpc）。固件仓不写 /etc/config/network 的 ipaddr/netmask，
+		#   仍由主题包 set_ip_static_baseline() 收敛到 .241/22。mr3000d-ci 无实机验证。
+		ucidef_set_interface_lan "lan1 lan2 lan3 lan4" "static"
+		;;
+	avm,fritzbox-4050|\
 	h3c,magic-bx54-eu|\
 	h3c,magic-nx30|\
 	h3c,magic-nx54|\

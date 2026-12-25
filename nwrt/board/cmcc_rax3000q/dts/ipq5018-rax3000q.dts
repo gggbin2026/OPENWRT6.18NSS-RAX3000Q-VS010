@@ -265,7 +265,10 @@
 
 			ethernet-port@1 {
 				reg = <1>;
-				label = "wan";
+				/* R221-I 用户定调「所有网口都是 LAN 口」：原 label="wan" 的 QCA8337
+				 * ethernet-port@1 改为 lan4，与 lan1/lan2/lan3 一起由 02_network 全进 br-lan。
+				 */
+				label = "lan4";
 				phy-handle = <&qca8337_0>;
 
 				nvmem-cells = <&macaddr_art_0 (0)>;

@@ -623,6 +623,13 @@ jobs:
             echo "::error::R211 NSS 12.5/MEDIUM 被选中（256MB 会 OOM，稳定红线失守）"; exit 1
           fi
           echo "[assemble] R211 满速：NSS 元包/固件/ath11k 双件在 + 12.2/LOW 红线未破 ✅"
+          # 🔴 R221-J 用户定调「卸载（根本就不拉取）PPP、VPN 等这些插件」：
+          #   =y 进镜像、=m 不进镜像但 make download 仍拉源码编译，两者都禁止。
+          #   三份配置源已整批写 is not set，这里对最终 .config（含二次 defconfig）再钉一次。
+          BADVPN=$(grep -E '^CONFIG_PACKAGE_(ppp|ppp-|pppossh|rp-pppoe|pptpd|xl2tpd|luci-proto-ppp|luci-proto-pppossh|luci-app-rp-pppoe-server|kmod-ppp|kmod-pptp|kmod-pppol2tp|kmod-l2tp|wireguard-tools|kmod-wireguard|luci-app-wireguard|luci-proto-wireguard|openvpn-|luci-app-openvpn|strongswan|vpnc|luci-proto-vpnc|openfortivpn|luci-proto-openfortivpn|softethervpn|tailscale|zerotier|chaosvpn|stunnel|tunneldigger|uanytun|hev-socks5-tunnel|kmod-tun|kmod-gre|kmod-vxlan|kmod-ipip|kmod-ip6-tunnel|luci-proto-gre|luci-proto-ipip|luci-proto-vxlan)[a-z0-9-]*=[ym]$' .config 2>/dev/null || true)
+          [ -z "$BADVPN" ] || { echo "::error::R221-J PPP/VPN/隧道类包仍被选中（会拉源码/进镜像）："; echo "$BADVPN"; exit 1; }
+          grep -qxF 'CONFIG_PACKAGE_luci-app-filebrowser=y' .config || { echo "::error::R221-J 文件传输插件 luci-app-filebrowser 未进 .config"; exit 1; }
+          echo "[assemble] R221-J 禁拉：PPP/VPN/隧道类 0 个（=y/=m 均无） + 文件传输 luci-app-filebrowser 在 ✅"
 
       - name: 编译
         if: steps.gate.outputs.go == 'true'
@@ -780,6 +787,13 @@ jobs:
             echo "附加管理 IP \`.254\`；NTP 客户端模式（当前主题仓服务端 \`172.10.10.254\`）、24 小时制；"
             echo "🔴 出厂 \`lan_proto=dhcp_fallback\` 键仍在，但 R370 首刷由 \`set_ip_static_baseline()\` 直落 static \`172.10.10.241/22\`；"
             echo "WDS 主/客固定 \`.241\`/\`.242\`；仅用户显式改 lan_proto 并走 apply() 时才做 DHCP 客户端/回落（上级有 DHCP 从租约或串口查）。"
+            echo "🔴 **PPP / VPN / 隧道类根本不拉取**（R221-J）：51 条 \`is not set\` 三源同口径，\`=y\`/\`=m\` 都被 Assemble 回读硬停编；"
+            echo "   **文件传输插件** \`luci-app-filebrowser\`（纯 ucode 页面、\`form.FileUpload\` 上传、零常驻）；"
+            echo "   三机型 4 个 RJ45 全是 LAN，\`&gmac0\` 也已不叫 WAN；除点名插件只留系统必要件（清单 §3.22）。"
+            echo "   满速/满格/长稳/UI 丝滑/桥接长稳是**实机测量值**，编译期只锁 NSS 12.2+LOW / 单机型 / 零常驻护栏，不打包票。"
+            echo "🔴 **所有网口都是 LAN 口**（R221-I）：三机型 4 个 RJ45 全在 \`br-lan\`（\`lan1~lan4\`），不生成独立 \`wan\` 逻辑接口；"
+            echo "   **防火墙 / DNS 已卸载**（编译期 \`firewall4\`/\`firewall\`/\`odhcpd\`/\`dnsmasq\` 全 \`is not set\`），"
+            echo "   **DHCP 已关闭**（主题包 \`dhcpd=0\` + \`dhcp.lan.ignore=1\`）；\`nftables-nojson\`/\`kmod-nft-bridge\` 是二层 DHCP Snooping 通道，不是防火墙，保留。"
             echo "开机绿灯（本仓 DTS/LED 三件套，不归主题仓）；**本机不发 DHCP**，电脑手动设同段 \`172.10.10.x/22\` 才 ping 得通。"
             echo "🔴 **系统时间 = 本轮编译当天 \`${{ needs.meta.outputs.build_disp }}\`（Asia/Shanghai，精确到年月日时分）**："
             echo "   由本仓 \`S01nwrt-buildtime\` 一次性设墙钟（\`files/etc/nwrt-build-time\` 存 epoch），零常驻、不写 UCI；"

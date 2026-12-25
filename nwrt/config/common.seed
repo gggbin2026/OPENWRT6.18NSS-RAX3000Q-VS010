@@ -45,9 +45,13 @@ CONFIG_PACKAGE_uci=y
 #    nojson 不带 jansson，占用更低，正合本仓口径。
 CONFIG_PACKAGE_nftables-nojson=y
 CONFIG_PACKAGE_kmod-nft-bridge=y
-# 老仓 r29.7 对齐：AP 可选本机 DHCP。默认 dhcp.lan.ignore=1 + disable，
-# 不开启时零常驻、不占运行内存；WDS 模式硬禁。不是 luci-app-* 插件。
-CONFIG_PACKAGE_dnsmasq=y
+# 🔴 R221-I（用户定调「卸载防火墙 / DNS，关闭 DHCP」）：dnsmasq 不再编进固件。
+#   历史口径「老仓 r29.7 对齐：AP 可选本机 DHCP，默认 dhcp.lan.ignore=1 + disable」
+#   只做到「停用」没做到「卸载」；现显式 is not set，包体不进镜像、无 /etc/init.d/dnsmasq、
+#   无 DNS/DHCP 服务端常驻。DHCP 关闭由主题包 ztjm.global.dhcpd=0 + dhcp.lan.ignore=1 落地，
+#   主题包 apply_system_policy 用 [ -x /etc/init.d/$svc ] 容错，缺 init.d 不报错（已核 main 引擎）。
+#   ⚠ nftables-nojson / kmod-nft-bridge 是二层 DHCP Snooping 通道（R50 锁定），不是防火墙，保留。
+# CONFIG_PACKAGE_dnsmasq is not set
 
 # ── OPTIONAL（feed 里可能没有，gen-config.sh 逐个探测后删除）──
 OPTIONAL:CONFIG_PACKAGE_luci-app-ttyd=y
@@ -80,8 +84,72 @@ CONFIG_PACKAGE_iperf3=y
 # R48：主题要仿 UBNT，不要 Aurora（尾注必须独立成行，否则 gen-config 不转发）
 # CONFIG_PACKAGE_luci-theme-aurora is not set
 # CONFIG_PACKAGE_block-mount is not set
-# CONFIG_PACKAGE_luci-app-filetransfer is not set
+# 🔴 R221-J 文件传输插件（用户点名「添加一个文件传输插件，便于上传文件」）：
+#   25.12 luci feed 已无 luci-app-filetransfer（旧 Lua 包移除），官方替代
+#   applications/luci-app-filebrowser：LUCI_DEPENDS:=+luci-base，
+#   htdocs/.../view/system/filebrowser.js 用 form.FileUpload + enable_upload=true，
+#   纯 ucode/JS 页面、零常驻进程、不拉 openssh/ftp 服务，符合「插件少 / 资源低」。
+CONFIG_PACKAGE_luci-app-filebrowser=y
 
+# ── R221-J 用户定调「卸载（根本就不拉取）PPP、VPN 等这些插件」──────────────
+#   上游 ci-kmods-extra.config 把 kmod-wireguard/tun/gre/vxlan/l2tp 写成 =m，
+#   =m 不进固件但 make download 仍会拉源码编译 → 不是「根本不拉取」。
+#   下面整批 # CONFIG_X is not set 在 common.seed / flyfish seed / wds-ap.fragment
+#   三处同口径（last-fragment-wins），并由 build.yml Assemble 回读对
+#   ^CONFIG_PACKAGE_<类>=[ym] 硬停编，保证 dl/ 里没有这些包源码。
+#   包名按 openwrt/packages @ openwrt-25.12 net/ 与 openwrt/luci protocols/ 实目录核过；
+#   kmod-qca-nss-drv-pppoe 是 NSS 配套驱动（非拨号插件）已由 flyfish seed 单独关。
+# CONFIG_PACKAGE_ppp is not set
+# CONFIG_PACKAGE_ppp-mod-pppoe is not set
+# CONFIG_PACKAGE_ppp-mod-pptp is not set
+# CONFIG_PACKAGE_ppp-mod-pppol2tp is not set
+# CONFIG_PACKAGE_pppossh is not set
+# CONFIG_PACKAGE_rp-pppoe is not set
+# CONFIG_PACKAGE_rp-pppoe-server is not set
+# CONFIG_PACKAGE_pptpd is not set
+# CONFIG_PACKAGE_xl2tpd is not set
+# CONFIG_PACKAGE_luci-proto-ppp is not set
+# CONFIG_PACKAGE_luci-proto-pppossh is not set
+# CONFIG_PACKAGE_luci-app-rp-pppoe-server is not set
+# CONFIG_PACKAGE_kmod-ppp is not set
+# CONFIG_PACKAGE_kmod-pppoe is not set
+# CONFIG_PACKAGE_kmod-pptp is not set
+# CONFIG_PACKAGE_kmod-pppol2tp is not set
+# CONFIG_PACKAGE_kmod-l2tp is not set
+# CONFIG_PACKAGE_kmod-l2tp-eth is not set
+# CONFIG_PACKAGE_kmod-l2tp-ip is not set
+# CONFIG_PACKAGE_wireguard-tools is not set
+# CONFIG_PACKAGE_kmod-wireguard is not set
+# CONFIG_PACKAGE_luci-app-wireguard is not set
+# CONFIG_PACKAGE_luci-proto-wireguard is not set
+# CONFIG_PACKAGE_openvpn-openssl is not set
+# CONFIG_PACKAGE_openvpn-mbedtls is not set
+# CONFIG_PACKAGE_openvpn-wolfssl is not set
+# CONFIG_PACKAGE_luci-app-openvpn is not set
+# CONFIG_PACKAGE_strongswan is not set
+# CONFIG_PACKAGE_vpnc is not set
+# CONFIG_PACKAGE_vpnc-scripts is not set
+# CONFIG_PACKAGE_luci-proto-vpnc is not set
+# CONFIG_PACKAGE_openfortivpn is not set
+# CONFIG_PACKAGE_luci-proto-openfortivpn is not set
+# CONFIG_PACKAGE_softethervpn is not set
+# CONFIG_PACKAGE_softethervpn5 is not set
+# CONFIG_PACKAGE_tailscale is not set
+# CONFIG_PACKAGE_zerotier is not set
+# CONFIG_PACKAGE_chaosvpn is not set
+# CONFIG_PACKAGE_stunnel is not set
+# CONFIG_PACKAGE_tunneldigger is not set
+# CONFIG_PACKAGE_uanytun is not set
+# CONFIG_PACKAGE_hev-socks5-tunnel is not set
+# CONFIG_PACKAGE_kmod-tun is not set
+# CONFIG_PACKAGE_kmod-gre is not set
+# CONFIG_PACKAGE_kmod-gre6 is not set
+# CONFIG_PACKAGE_kmod-vxlan is not set
+# CONFIG_PACKAGE_kmod-ipip is not set
+# CONFIG_PACKAGE_kmod-ip6-tunnel is not set
+# CONFIG_PACKAGE_luci-proto-gre is not set
+# CONFIG_PACKAGE_luci-proto-ipip is not set
+# CONFIG_PACKAGE_luci-proto-vxlan is not set
 # ── 裁剪清单（只参考 5.4 老仓的「不编什么」意图，取值按本仓 6.18 主线 feed 复核）──
 # 🔴 上面这些 is-not-set 在 R46 前被 gen-config 当注释跳过、从未生效。
 #    现在由 gen-config.sh 第 2) 段转发进 .config，才真正关掉。

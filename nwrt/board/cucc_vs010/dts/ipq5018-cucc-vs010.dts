@@ -200,7 +200,11 @@
 &gmac0 {
 	status = "okay";
 
-	label = "wan";
+	/* R221-J 用户定调「所有机型都是 LAN 口，不要 WAN」：本 gmac 是 GMAC0 直连
+	 * GE PHY 的 netdev（实机 NO-CARRIER），不是 4 个 RJ45 之一、不在 br-lan。
+	 * 原 label="wan" 已去掉 WAN 名，改 label="gmac0"；label-mac-device = &gmac0
+	 * 是 phandle 引用不受影响，绿灯/LED/caldata/BDF 一律不动。 */
+	label = "gmac0";
 
 	nvmem-cells = <&hw_mac_gmac0>;
 	nvmem-cell-names = "mac-address";

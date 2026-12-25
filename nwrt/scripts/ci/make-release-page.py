@@ -264,6 +264,11 @@ def main():
           '**SSID、2.4G 开关、WDS、主机名、IP（仅 WDS 客）、STP 随模式变；本机 DHCP 服务端三模式恒关。**'
           '主题仓 R370 `stp_eff()` 角色自适应：**AP/首刷关 STP**（AP 单上行），WDS 主/客双路径开。', '', MODE_TABLE,
           '三模式共同（主题包出厂配置）：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h /', '',
+          '**PPP / VPN / 隧道类根本不拉取**：51 条 `is not set`，`=y`/`=m` 都停编；文件传输用 `luci-app-filebrowser`（纯 ucode 页面、上传、零常驻）；'
+          '除点名插件只留系统必要件；满速/满格/长稳/丝滑/桥接长稳需实机验收（编译期只锁 NSS 12.2+LOW 等护栏）。', '',
+          '**所有网口都是 LAN 口**：4 个 RJ45 全在 `br-lan`（`lan1~lan4`），无独立 `wan` 逻辑接口；'
+          '**防火墙 / DNS 已卸载**（编译期 `firewall4`/`firewall`/`odhcpd`/`dnsmasq` 全 `is not set`），'
+          '**DHCP 已关闭**（`dhcpd=0` + `dhcp.lan.ignore=1`）；`nftables-nojson`/`kmod-nft-bridge` 是 DHCP Snooping 通道，不是防火墙。', '',
           '**LED 绿灯全部由固件仓自己解决（DTS 绿灯 + R186 三件套 + 内核 netdev trigger），主题仓不再管** /'
           ' `dhcp_snooping=1` / 失联回滚 30s。逐项真值与「哪个键管哪一项」见仓库'
           ' [`VS010-6.18-配置清单-R179.md`](https://github.com/%s/blob/h3c-magic/VS010-6.18-配置清单-R179.md) 第三节。' % a.repo, '',

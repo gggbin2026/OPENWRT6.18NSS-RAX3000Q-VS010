@@ -208,6 +208,14 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 强制写编译树 + R186 三件套（`nwrt-led-wifi` initd / hotplug / `S98`）静态绿 +
 > 内核 `netdev` trigger 仅 WiFi 收发闪黄；主题包 `led_boot=green` 只是声明、不执行、不依赖。
 > 绿灯类问题只查本仓，不再给主题仓提建议。详见清单 §3.18 与 `nwrt/docs/LED行为.md`。
+> 🔴 **所有网口都是 LAN 口（R221-I）**：三机型 4 个 RJ45 全在 `br-lan`（`lan1~lan4`），
+> 02_network 不生成独立 `wan` 逻辑接口；**防火墙 / DNS 已卸载**（编译期 `firewall4`/`firewall`/
+> `odhcpd`/`dnsmasq` 全 `is not set`），**DHCP 已关闭**（主题包 `dhcpd=0` + `dhcp.lan.ignore=1`）；
+> `nftables-nojson`/`kmod-nft-bridge` 是二层 DHCP Snooping 通道，不是防火墙，保留。详见清单 §3.21。
+> 🔴 **PPP / VPN / 隧道类插件根本不拉取（R221-J）**：三份配置源整批 51 条 `is not set`，
+> `=y`/`=m` 都被 Assemble 回读硬停编拦住（`=m` 也会让 `make download` 拉源码）；
+> 文件传输用官方 **`luci-app-filebrowser`**（纯 ucode 页面、`form.FileUpload` 上传、零常驻）；
+> 三机型 4 个 RJ45 全是 LAN、`&gmac0` 也不再叫 WAN。除点名插件只留系统必要件，详见清单 §3.22。
 > 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
 > `meta` 唯一时钟输出 `build_disp`/`build_epoch`，build job 落 `files/etc/nwrt-build-time`
 > 与 `S01nwrt-buildtime`（`USE_PROCD=0` 一次性设墙钟），零常驻、不写 UCI；
@@ -237,7 +245,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `278/278`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `288/288`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；

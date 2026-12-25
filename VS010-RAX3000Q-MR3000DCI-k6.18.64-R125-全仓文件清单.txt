@@ -6,17 +6,17 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
 字段       : 字节数  sha256前16位  相对路径
 
 ── 逐文件 ──
-     76065  aade1285c9e3aa30  .github/workflows/build.yml
+     78534  335b07be83d6579f  .github/workflows/build.yml
       1119  128c1ec419604e7f  .r87_changed
        217  9117e7d2cc15af6e  6.18系统备份文件/5.4-6.18仓库地址.txt
-     34630  9d9588b7e6b2a15a  README.md
-      4970  bfd10decb3720cde  README.wds-ap.md
-      5869  a26cc900372286bd  UPSTREAM-SYNC.md
-     75184  43399917ca7feb58  VS010-6.18-配置清单-R179.md
+     35541  ce661e12f3e8fe50  README.md
+      4970  b2fdb77d36fd8047  README.wds-ap.md
+      5869  1927abc57092cfc7  UPSTREAM-SYNC.md
+     85549  da8668d3ff782695  VS010-6.18-配置清单-R179.md
     134578  465ac3b2229b6f45  VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md
       7384  7e6b8d5b070c9680  VS010-RAX3000Q-MR3000DCI-k6.18.64-R152-配置清单.md
-     98639  ef29c850d97baaef  ci-gate.sh
-     76065  aade1285c9e3aa30  nwrt/.github/workflows/build.yml
+    104554  e517aa50c0549a18  ci-gate.sh
+     78534  335b07be83d6579f  nwrt/.github/workflows/build.yml
        157  682684b68ff7bbfa  nwrt/.gitignore
      10665  3ea1da9a08828479  nwrt/README.home.md
       4307  8e5b1000c19285cf  nwrt/README.md
@@ -26,10 +26,10 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       9619  d95c5c8b6b9342ef  nwrt/board/CHECKSUMS.sha256
      11070  675463a085292338  nwrt/board/README.md
       4614  856c4be551e2acc7  nwrt/board/baselines/README.md
-      2578  3124804d9f53a4d2  nwrt/board/baselines/flyfish-6.18-nss/MANIFEST.sha256
+      2578  bd50298cdd5140c8  nwrt/board/baselines/flyfish-6.18-nss/MANIFEST.sha256
       2468  a1b0150e44fac5b1  nwrt/board/baselines/flyfish-6.18-nss/layout.env
        989  3c6c28118d927f62  nwrt/board/baselines/flyfish-6.18-nss/refs.allow
-      7249  a6ceed7b52e8d668  nwrt/board/baselines/flyfish-6.18-nss/upstream/02_network
+      7912  d685db24bda78c95  nwrt/board/baselines/flyfish-6.18-nss/upstream/02_network
      14185  e220c589517817e0  nwrt/board/baselines/flyfish-6.18-nss/upstream/11-ath11k-caldata
       5195  128ff341a73ef180  nwrt/board/baselines/flyfish-6.18-nss/upstream/438-DS35M1GA-spinand.patch
      72722  156199a885fc01a0  nwrt/board/baselines/flyfish-6.18-nss/upstream/README.ipq50xx.md
@@ -85,35 +85,35 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
        876  075db31870630080  nwrt/board/baselines/qosmio-25.12-nss/target/linux/qualcommax/ipq50xx/base-files/etc/board.d/02_network
     131188  61d81cce410dcc11  nwrt/board/cmcc_mr3000d-ci/bdf/board-cmcc_mr3000d-ci.ipq5018
     131188  8f810c5ee16afe84  nwrt/board/cmcc_mr3000d-ci/bdf/board-cmcc_mr3000d-ci.qcn6122
-      8947  c27a85ccd48d1fd3  nwrt/board/cmcc_mr3000d-ci/dts/ipq5018-mr3000d-ci.dts
+      9201  0c457e762969377d  nwrt/board/cmcc_mr3000d-ci/dts/ipq5018-mr3000d-ci.dts
       1898  0df8b94ed079f5ef  nwrt/board/cmcc_mr3000d-ci/板级摘要.md
     131244  c092b58fb5159fdc  nwrt/board/cmcc_rax3000q/bdf/board-cmcc_rax3000q.ipq5018
     131244  c6bb2e414c8d2d6b  nwrt/board/cmcc_rax3000q/bdf/board-cmcc_rax3000q.qcn6122
-      7911  4a1581d80954aef9  nwrt/board/cmcc_rax3000q/dts/ipq5018-rax3000q.dts
+      8103  9b7a5da2d3a74d91  nwrt/board/cmcc_rax3000q/dts/ipq5018-rax3000q.dts
       2075  7c1109dc51424c5e  nwrt/board/cmcc_rax3000q/板级摘要.md
     131240  7cb91e9d899dc94c  nwrt/board/cucc_vs010/bdf/board-cucc_vs010.ipq5018
     131240  79ac5367ad7f125d  nwrt/board/cucc_vs010/bdf/board-cucc_vs010.qcn6122
-      8509  59eda92e7a85eb34  nwrt/board/cucc_vs010/dts/ipq5018-cucc-vs010.dts
+      8864  7dd52f04203be48e  nwrt/board/cucc_vs010/dts/ipq5018-cucc-vs010.dts
       1816  f492295b63e866c3  nwrt/board/cucc_vs010/板级摘要.md
       6844  538a121ffb38c750  nwrt/board/ipq5018-rax3000q.6.12.dts
       6963  6810d6db1cb6b465  nwrt/board/ipq5018-vs010.6.12.dts
       2350  262c637b36db6193  nwrt/board/ipq50xx.device.inc
-      7249  a6ceed7b52e8d668  nwrt/board/shared/02_network.txt
+      7912  d685db24bda78c95  nwrt/board/shared/02_network.txt
      14185  e220c589517817e0  nwrt/board/shared/11-ath11k-caldata.txt
       2039  dc0473ae8242b95b  nwrt/board/shared/dtsi/ipq5018-ess.dtsi
       3039  0dc1e8b6a51d3947  nwrt/board/shared/dtsi/ipq5018-nss.dtsi
       8340  0c2cc129c56cf7aa  nwrt/board/shared/dtsi/ipq5018-qcn6122.dtsi
        451  049b9a59a1806e15  nwrt/board/shared/ipq-wifi-Makefile-三机型条目.txt
       1275  af1ba0362277b09f  nwrt/board/shared/ipq50xx-三机型Device.mk.txt
-      5590  36da5883dbb577dd  nwrt/config/common.seed
-      6875  f531841837e1ae17  nwrt/config/flyfish-6.18-nss.seed
-     21819  cfa7193ca98d696c  nwrt/config/gen-config.sh
-      1696  1161daae38d891cf  nwrt/config/plugin-manifest.conf
+      9402  0349c8f15b755655  nwrt/config/common.seed
+     10231  4ecd8383961e0b22  nwrt/config/flyfish-6.18-nss.seed
+     23477  1864bb73dbb01fed  nwrt/config/gen-config.sh
+      2140  cf787da4cef29edb  nwrt/config/plugin-manifest.conf
        838  89b6829c6d848954  nwrt/config/shadow.default
      14427  9a74e7f6531e3e4d  nwrt/config/small-assets.manifest
       5478  b4e27492b90df3a7  nwrt/config/ttl-login.sh
       2392  3419e0c5be6cd39e  nwrt/config/ttyd.config
-     13297  3757f903ef3cdda1  nwrt/config/wds-ap.fragment
+     17088  b872ba9c11c5dfb8  nwrt/config/wds-ap.fragment
      11532  b70b83485d37af25  nwrt/docs/6.18NSS稳定性对齐.md
       5912  15425d6f1f81ec61  nwrt/docs/64位U-Boot必读.md
       6259  6549f0fd71d6aded  nwrt/docs/BDF与无线修复.md
@@ -121,7 +121,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       7503  3d9a422711500ac0  nwrt/docs/LED行为.md
       4270  b86954e4354354a3  nwrt/docs/VS010-6.18-修改大原则.md
       9958  78b47993dfb44952  nwrt/docs/主题仓发版契约-R179.md
-    672056  1350fb0ebb03b27d  nwrt/docs/修复日志-全量合并-R1-R179.md
+    677543  710a7be8cb626ca9  nwrt/docs/修复日志-全量合并-R1-R179.md
       1288  0a8330192d26540f  nwrt/docs/免责声明与使用说明.txt
      16325  5904dd4a5a80ada3  nwrt/docs/刷机与验收.md
      13532  577717d7eff6bf6b  nwrt/docs/固件下载页-示例.html
@@ -141,14 +141,14 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
      17124  a0bf957e49d3f4c5  nwrt/scripts/board-sync.py
       2422  649e4aab71f3b09f  nwrt/scripts/check-bdf.py
       5507  2e75e0fa14f40489  nwrt/scripts/check-luci-controller.py
-      3889  96bc5af08ea9d22b  nwrt/scripts/check-principles.py
+      3889  24185ddd6d48ed36  nwrt/scripts/check-principles.py
       5625  d8746878aeb38508  nwrt/scripts/check-upstream-fixes.py
       1006  aa8305395a1ab127  nwrt/scripts/check-upstream.sh
       5106  ea4a8ab38afc4bbd  nwrt/scripts/check-watchdog-residue.py
       4736  f044c8bdf91bb547  nwrt/scripts/check-workflow-expr-len.py
       6669  9949eaeba1830a5c  nwrt/scripts/check-workflow-paths.py
       6711  dd4ed12d1f2a2957  nwrt/scripts/check-workflow-vars.py
-     98639  ef29c850d97baaef  nwrt/scripts/ci-gate.sh
+    104554  e517aa50c0549a18  nwrt/scripts/ci-gate.sh
       9332  bc0ce980c604836a  nwrt/scripts/ci/assemble-config.sh
       3701  0e5770c14c660b81  nwrt/scripts/ci/inject-bdf.sh
       4560  0cdc2e66fc8c28da  nwrt/scripts/ci/inject-dts.sh
@@ -159,7 +159,7 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
       2898  16173a2f076b17db  nwrt/scripts/ci/keep-five.sh
       1699  1347a626a0975437  nwrt/scripts/ci/led-wifi.hotplug
       3662  00801a858bb55569  nwrt/scripts/ci/led-wifi.initd
-     25616  12c1ae115fa9f2c3  nwrt/scripts/ci/make-release-page.py
+     26358  4f5809fea65c88b7  nwrt/scripts/ci/make-release-page.py
       1227  2294fd9e63d945e2  nwrt/scripts/ci/make-vendor-dl-manifest.sh
       2780  c5ec66c2f0043c38  nwrt/scripts/ci/stage-vendor-dl.sh
       6540  5380c00b6c5c933e  nwrt/scripts/ci/verify-runtime-contract.sh
@@ -219,4 +219,4 @@ VS010-RAX3000Q-MR3000DCI-k6.18.64-R125 · 全仓文件清单（逐文件带大�
     626444  21d3a43853198d8c  最新UBOOT-RAX3000Q-VS010X64/VS010/ipq5018_cucc_vs010.mbn
     622910  bf64ec830cfe9473  最新UBOOT-RAX3000Q-VS010X64/中国移动 RAX3000Q - IPQ50XX-Uboot.pdf
      25088  bf8fb8009678daad  最新UBOOT-RAX3000Q-VS010X64/刷UBOOT教程.doc
-原始总大小: 12,133,061 B / 11848.7 KiB / 11.57 MiB
+原始总大小: 12,182,522 B / 11897.0 KiB / 11.62 MiB
