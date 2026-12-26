@@ -226,6 +226,17 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 前面各段带 R213/R218/R370 标注的推导是历史留痕，现行判据只认 **清单 §3.23**。
 > 主件 `ztjm-install-suite.sh` 已同步 R384 副本（sha `28e2f720…`），15 处门禁锚点同步，
 > **这是本轮编译不报红的必要动作**，其余编译链零改动。
+> 🔴 **R221-L 编译失败修复（run 51872645838 · Step 15 `Assemble .config`）**：
+> `nss-tools-dwmac` → `kmod-qca-nss-ecm` 的 DEPENDS 含 `+kmod-ppp` + `+kmod-pppoe`，
+> defconfig 的 `select` 强制写回这两个 `=y`，撞上 R221-J 禁拉硬停编（3 个 build job 同处挂）。
+> **仅这两个内核模块 =y 放行**（源码在 linux 树内、不拉外部源码、不启 pppd、不生成 WAN）；
+> `ppp`/`ppp-mod-pppoe`/`luci-proto-ppp`/`kmod-qca-nss-drv-pppoe` 仍全关，其余 PPP/VPN/隧道 `=y/=m` 仍停编。
+> 51 条 off 行 = 49 条真禁拉 + 2 条 NSS ECM 豁免；主件 sha 与编译链其余零改动，详见清单 §3.24。
+> 🔴 **R221-M 满速保证**：只要放行这两个 =y，编译期就强制回读
+> `CONFIG_PACKAGE_kmod-qca-nss-ecm=y`（ECM 是 NSS 加速核心，6.6 段 12 项与 R211 四项原本查不到它），
+> 且 `kmod-qca-nss-drv-pppoe` 仍不得被拉回；A 级 12 项 MUST、R211 四项满速件、
+> 12.2/LOW 红线、25 快照/6 BDF/3 DTS 全部一个不松。编译期只锁「不掉档的必要条件」，
+> 实机满速按清单 §3.22 ⑤ 用 iperf3 + NSS 规则命中验收，本仓不编造数值，详见 §3.25。
 > 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
 > `meta` 唯一时钟输出 `build_disp`/`build_epoch`，build job 落 `files/etc/nwrt-build-time`
 > 与 `S01nwrt-buildtime`（`USE_PROCD=0` 一次性设墙钟），零常驻、不写 UCI；
@@ -255,7 +266,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `293/293`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `303/303`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；

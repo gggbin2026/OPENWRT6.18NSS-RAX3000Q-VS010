@@ -150,6 +150,15 @@ CONFIG_PACKAGE_luci-app-filebrowser=y
 # CONFIG_PACKAGE_luci-proto-gre is not set
 # CONFIG_PACKAGE_luci-proto-ipip is not set
 # CONFIG_PACKAGE_luci-proto-vxlan is not set
+# 🔴 R221-L 消歧（编译失败修复，2 条豁免 / 不改包开关）：
+#   上面 51 条里有 `# CONFIG_PACKAGE_kmod-ppp is not set` 与 `... kmod-pppoe ...`，
+#   实际编译进 .config 会被 kconfig select 强制回 =y —— 因为 nss-packages 的
+#   qca-nss-ecm/Makefile 写了 `DEPENDS:= ... +kmod-ppp +kmod-pppoe`，而
+#   nss-tools-dwmac（满速必在）拉起 ECM。这两个是内核模块（源码在 linux 树内，
+#   不触发 make download 拉外部源码、不启服务），不是 ppp 用户态 / ppp-mod-pppoe /
+#   luci-proto-ppp 拨号插件；关 ECM 才能关它们，但会砸掉 NSS 满速红线。
+#   ⇒ gen-config 第 7 段与 build.yml Assemble 对这两个 =y 单独放行，
+#     其余 PPP/VPN/隧道类 =y/=m 仍一律停编；51 条 off 行保留不删，意图不松动。
 # ── 裁剪清单（只参考 5.4 老仓的「不编什么」意图，取值按本仓 6.18 主线 feed 复核）──
 # 🔴 上面这些 is-not-set 在 R46 前被 gen-config 当注释跳过、从未生效。
 #    现在由 gen-config.sh 第 2) 段转发进 .config，才真正关掉。

@@ -337,8 +337,25 @@ grep -qxF 'CONFIG_PACKAGE_luci-app-ttyd=y' "$OUT" || { echo "::error::白名单�
 grep -qxF 'CONFIG_PACKAGE_luci-app-filebrowser=y' "$OUT" || { echo "::error::R221-J luci-app-filebrowser 未进 .config（上传文件入口会没有）"; exit 1; }
 echo "[gen-config] R221-J 文件传输 OK：luci-app-filebrowser=y（仅 LuCI 页面，无常驻）"
 # R221-J：PPP/VPN/隧道类根本不拉取——=y 或 =m 都会让 make download 拉源码，一律停编
-VPN=$(grep -E '^CONFIG_PACKAGE_(ppp|ppp-|pppossh|rp-pppoe|pptpd|xl2tpd|luci-proto-ppp|luci-proto-pppossh|luci-app-rp-pppoe-server|kmod-ppp|kmod-pptp|kmod-pppol2tp|kmod-l2tp|wireguard-tools|kmod-wireguard|luci-app-wireguard|luci-proto-wireguard|openvpn-|luci-app-openvpn|strongswan|vpnc|luci-proto-vpnc|openfortivpn|luci-proto-openfortivpn|softethervpn|tailscale|zerotier|chaosvpn|stunnel|tunneldigger|uanytun|hev-socks5-tunnel|kmod-tun|kmod-gre|kmod-vxlan|kmod-ipip|kmod-ip6-tunnel|luci-proto-gre|luci-proto-ipip|luci-proto-vxlan)[a-z0-9-]*=[ym]$' "$OUT" 2>/dev/null || true)
+# 🔴 R221-L 编译失败修复：NSS ECM 硬依赖豁免（只 2 个内核模块，不是 PPP 插件）
+#   nss-packages @ ipq50xx-rebase 的 qca-nss-ecm/Makefile 实证：
+#     DEPENDS:= ... +kmod-ppp +kmod-pppoe
+#   nss-tools-dwmac（A 级 MUST）拉起 ECM → kconfig select 强制把这两个写成 =y，
+#   我们在三份 seed/fragment 里写的 `# ... is not set` 覆盖不了 select。
+#   它们是内核模块（源码在 linux 树内，不触发 make download 拉外部源码），
+#   不是 ppp 用户态 / ppp-mod-pppoe / luci-proto-ppp 拨号插件，也不启任何服务；
+#   关掉 ECM 才能关它们，但那样会砸掉 NSS 满速加速（用户红线）。
+#   ⇒ 仅对这两个 =y 放行，其余 PPP/VPN/隧道类 =y/=m 仍一律停编。
+VPN=$(grep -E '^CONFIG_PACKAGE_(ppp|ppp-|pppossh|rp-pppoe|pptpd|xl2tpd|luci-proto-ppp|luci-proto-pppossh|luci-app-rp-pppoe-server|kmod-ppp|kmod-pptp|kmod-pppol2tp|kmod-l2tp|wireguard-tools|kmod-wireguard|luci-app-wireguard|luci-proto-wireguard|openvpn-|luci-app-openvpn|strongswan|vpnc|luci-proto-vpnc|openfortivpn|luci-proto-openfortivpn|softethervpn|tailscale|zerotier|chaosvpn|stunnel|tunneldigger|uanytun|hev-socks5-tunnel|kmod-tun|kmod-gre|kmod-vxlan|kmod-ipip|kmod-ip6-tunnel|luci-proto-gre|luci-proto-ipip|luci-proto-vxlan)[a-z0-9-]*=[ym]$' "$OUT" 2>/dev/null \
+     | grep -vE '^CONFIG_PACKAGE_kmod-ppp=y$|^CONFIG_PACKAGE_kmod-pppoe=y$' || true)
 [ -z "$VPN" ] || { echo "::error::R221-J PPP/VPN/隧道类包仍被选中（=y/=m 都会拉源码）："; echo "$VPN"; exit 1; }
+# 🔴 R221-M 满速保证：两个豁免件只允许由 NSS ECM 依赖链产生，不许变成"悄悄关了 ECM 还放行"
+#   （ECM 是 NSS 加速核心；它若被 defconfig 丢掉，6.6 段 A 级 12 项与 R211 四项都查不到）。
+if grep -qxF 'CONFIG_PACKAGE_kmod-ppp=y' "$OUT" || grep -qxF 'CONFIG_PACKAGE_kmod-pppoe=y' "$OUT"; then
+  grep -qxF 'CONFIG_PACKAGE_kmod-qca-nss-ecm=y' "$OUT" || { echo "::error::R221-M 豁免了 ECM 依赖件但 kmod-qca-nss-ecm 不在 .config（NSS 加速掉档，豁免无依据）"; exit 1; }
+  grep -qxF 'CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe=y' "$OUT" && { echo "::error::R221-M NSS PPPoE 配套驱动被拉回（不属豁免，剔除循环已管）"; exit 1; }
+  echo "[gen-config] R221-M 满速链 OK：豁免件来源是 kmod-qca-nss-ecm=y（ECM 在、加速不掉档）"
+fi
 echo "[gen-config] R221-J PPP/VPN/隧道类零选中（根本不拉取）OK"
 grep -qxF '# CONFIG_PACKAGE_luci is not set' "$OUT" || echo "[gen-config] ::warning::luci 元包未显式关闭（defconfig 可能拉回依赖链）"
 echo "[gen-config] luci-app 白名单 OK：$APPS（仅 ttyd，元包断链）"
