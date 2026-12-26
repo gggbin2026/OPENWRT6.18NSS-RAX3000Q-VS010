@@ -237,6 +237,11 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 且 `kmod-qca-nss-drv-pppoe` 仍不得被拉回；A 级 12 项 MUST、R211 四项满速件、
 > 12.2/LOW 红线、25 快照/6 BDF/3 DTS 全部一个不松。编译期只锁「不掉档的必要条件」，
 > 实机满速按清单 §3.22 ⑤ 用 iperf3 + NSS 规则命中验收，本仓不编造数值，详见 §3.25。
+> 🔴 **R221-N（#61 两仓核验）**：线上 `06ac68e` 与本包逐字节一致、主题仓
+> `v1.0.55` 的 6.18 主件 sha 同为 `28e2f720…` → **主题仓零责任、零改动**。
+> 再次挂同一处是因 R221-L 放行只认 `=y`，而 defconfig 的 tristate `select` 可落 `=m`；
+> 现仅对 `kmod-ppp`/`kmod-pppoe` 的 `=y/=m` 放行，命中项打进 `::error::R221-N 实际命中项：`
+> 单行（annotation 直接可见具体包名，不用登录看日志）。满速护栏一个不松，详见 §3.26。
 > 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
 > `meta` 唯一时钟输出 `build_disp`/`build_epoch`，build job 落 `files/etc/nwrt-build-time`
 > 与 `S01nwrt-buildtime`（`USE_PROCD=0` 一次性设墙钟），零常驻、不写 UCI；
@@ -266,7 +271,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `303/303`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `308/308`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；

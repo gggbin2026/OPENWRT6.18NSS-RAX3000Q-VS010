@@ -267,8 +267,10 @@ CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci="-wpad-b
 #   nss-tools-dwmac（满速必在）拉起 ECM。这两个是内核模块（源码在 linux 树内，
 #   不触发 make download 拉外部源码、不启服务），不是 ppp 用户态 / ppp-mod-pppoe /
 #   luci-proto-ppp 拨号插件；关 ECM 才能关它们，但会砸掉 NSS 满速红线。
-#   ⇒ gen-config 第 7 段与 build.yml Assemble 对这两个 =y 单独放行，
+#   ⇒ gen-config 第 7 段与 build.yml Assemble 对这两个的 =y 或 =m 单独放行
+#     （#61 实证 defconfig 的 tristate select 可能落 =m，只放行 =y 会再次停编）；
 #     其余 PPP/VPN/隧道类 =y/=m 仍一律停编；51 条 off 行保留不删，意图不松动。
+#   ⇒ 命中项同时打进 ::error:: 单行（R221-N），annotation 直接显示具体包名，不再凭标题猜。
 # 🔴 R221-J 文件传输插件（用户点名「添加一个文件传输插件，便于上传文件」）：
 #   25.12 luci feed 已无 luci-app-filetransfer（旧 Lua 包移除），官方替代
 #   applications/luci-app-filebrowser：LUCI_DEPENDS:=+luci-base，
