@@ -280,6 +280,11 @@ CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci="-wpad-b
 #   htdocs/.../view/system/filebrowser.js 用 form.FileUpload + enable_upload=true，
 #   纯 ucode/JS 页面、零常驻进程、不拉 openssh/ftp 服务，符合「插件少 / 资源低」。
 CONFIG_PACKAGE_luci-app-filebrowser=y
+# 🔴 R221-R 实机：主题仓 ztjm-role 的 check_syspass() 明确 `command -v openssl`
+#   + `openssl passwd -1 -stdin -salt` 校验 /etc/shadow（后台保存/扫描加入时的系统密码）。
+#   精简固件此前无任何 openssl CLI 的 =y → 该路径必报「系统密码不正确或无法校验」。
+#   openssl-util 是系统必要件（零常驻、不启服务），只影响编译期开关，不进 luci-app 白名单。
+CONFIG_PACKAGE_openssl-util=y
 # ── ⑧.6 文件传输插件已落（见上，last-wins 不再被任何后段覆盖） ──
 
 # ── ⑨ 不碰的红线 ──

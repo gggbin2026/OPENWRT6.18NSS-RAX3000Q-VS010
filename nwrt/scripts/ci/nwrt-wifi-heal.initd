@@ -1,0 +1,30 @@
+#!/bin/sh /etc/rc.common
+# R221-R · 无线开机自愈（本仓编译期落的开机脚本，START=97 在 S96ztjm-role 之后、ath11k probe 之后）
+# 🔴 实机 #1733 串口实证：ath11k c000000.wifi / b00a040.wifi 双射频 probe + q6wcss up +
+#   NSS 12.2 + ECM 全起，但 `ip a` 无 wlan* 接口 → 无线 VAP 没起。
+#   根因：固件仓与主题包都不带 /etc/config/wireless，开机没人跑 `wifi config` →
+#   无 wifi-device(radio) 段；主题仓 wireless_ap() 用 uci set wireless.default_radio1.*
+#   建段时没有 device 可绑；apply() R370 口径「能走 network reload 就只走它」
+#   (reload_network 默认 1) → 不跑 wifi reload → 配置写了也不生成 VAP。
+#   本仓按「配置真值 100% 由主题包决定」原则：不写 SSID/密码/加密/模式，
+#   只补【驱动探测产物】wifi-device 段 + 在已有 iface 段但无 VAP 时重载一次。
+START=97
+USE_PROCD=0
+CONF=/etc/config/wireless
+boot() {
+  [ -x /sbin/wifi ] || { echo "[wifi-heal] R221-R /sbin/wifi 不存在，跳过"; return 0; }
+  # ① 无 radio 段 → 跑 wifi config 生成驱动探测产物（不覆盖已有 wifi-iface 业务段）
+  if ! grep -q '^config[[:space:]]*wifi-device' "$CONF" 2>/dev/null; then
+    /sbin/wifi config >/dev/null 2>&1 || true
+    echo "[wifi-heal] R221-R 已补 wifi-device(radio) 探测段"
+  fi
+  # ② 有 wifi-iface 段但无 wlan* 接口 → 一次 wifi reload 让 VAP 落地
+  if grep -q '^config[[:space:]]*wifi-iface' "$CONF" 2>/dev/null \
+     && ! ip -o link show 2>/dev/null | grep -qE ': (wlan|phy[0-9]+-ap)[0-9]*:'; then
+    /sbin/wifi reload >/dev/null 2>&1 || /sbin/wifi up >/dev/null 2>&1 || true
+    echo "[wifi-heal] R221-R 已 wifi reload（有 iface 段但无 VAP）"
+  else
+    echo "[wifi-heal] R221-R 无线态已正常或缺 iface 段（由主题包 wireless_ap 负责），无需改动"
+  fi
+}
+start() { boot; }

@@ -331,6 +331,14 @@ jobs:
           chmod 755 files/etc/init.d/nwrt-entry-heal
           ln -sfn ../init.d/nwrt-entry-heal files/etc/rc.d/S02nwrt-entry-heal
           echo "[entry-heal] R221-Q S02 开机自愈已固化：模板来自主题包 /usr/lib/ztjm/ztjm-entry-index.html，每次 boot 幂等回正"
+          # ── R221-R · 无线开机自愈（S97，在 S96ztjm-role 与 ath11k probe 之后）──
+          # 实体脚本在 nwrt/scripts/ci/nwrt-wifi-heal.initd；只补 wifi-device 探测段 + VAP 兜底，
+          # 不写 SSID/密码/加密/模式（业务真值仍 100% 由主题包 /etc/config/ztjm + wireless_ap 决定）。
+          cp ../nwrt/scripts/ci/nwrt-wifi-heal.initd files/etc/init.d/nwrt-wifi-heal
+          chmod 755 files/etc/init.d/nwrt-wifi-heal
+          ln -sfn ../init.d/nwrt-wifi-heal files/etc/rc.d/S97nwrt-wifi-heal
+          echo "[wifi-heal] R221-R S97 无线自愈已固化：只补 radio 探测段 + 无 VAP 时 wifi reload"
+
 
 
       - name: 板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）
@@ -643,6 +651,7 @@ jobs:
                    | grep -vE '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox)=[ym]$|^CONFIG_PACKAGE_(ppp|ppp-mod-pppoe)=m$' || true)
           [ -z "$BADVPN" ] || { echo "::error::R221-J PPP/VPN/隧道类包仍被选中（会拉源码/进镜像）："; echo "$BADVPN"; echo "::error::R221-N 实际命中项：$(printf '%s' "$BADVPN" | tr '\n' ' ')"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_luci-app-filebrowser=y' .config || { echo "::error::R221-J 文件传输插件 luci-app-filebrowser 未进 .config"; exit 1; }
+          grep -qxF 'CONFIG_PACKAGE_openssl-util=y' .config || { echo "::error::R221-R openssl-util 未进 .config（主题仓 check_syspass 依赖 openssl passwd，会提示密码错误）"; exit 1; }
           # 🔴 R221-M 满速保证（R221-O 扩到整链）：R211 四项 + 6.6 段 12 项都查不到 ECM，
           #   故对"豁免生效"追加必要条件——kmod-qca-nss-ecm 必须在，且
           #   kmod-qca-nss-drv-pppoe 仍不得被拉回、用户态 ppp 不得落 =y。
@@ -703,6 +712,15 @@ jobs:
             done
             grep -q 'ztjm-entry' "$ROOT/www/index.html" || { echo "::error::R221-Q 产物 rootfs 的 /www/index.html 未指向分流 CGI"; exit 1; }
             echo "[rootfs] R221-Q 产物层实证：34 项关键件 + ztjm-entry 根入口 + S02 自愈都在固件里 ✅"
+          # R221-R：openssl-util（主题仓 check_syspass 强依赖）+ 文件传输页 + S97 自愈
+          for q in usr/bin/openssl etc/init.d/nwrt-wifi-heal; do
+            [ -s "$ROOT/$q" ] || echo "::warning::R221-R 产物 rootfs 缺 $q（请核 openssl-util / S97 落地）"
+          done
+          if [ -d "$ROOT/usr/share/luci/menu.d" ] && grep -rq 'filebrowser' "$ROOT/usr/share/luci/menu.d" 2>/dev/null; then
+            echo "[rootfs] R221-R 文件传输 luci-app-filebrowser 菜单在固件里 ✅"
+          else
+            echo "::warning::R221-R 产物 rootfs 未见 filebrowser 菜单（入口仍可走 /cgi-bin/luci/admin/system/filebrowser）"
+          fi
           else
             echo "::warning::R221-Q 未定位到 build_dir/root-*（上游目录布局变化），跳过产物层断言；编译期 files/ 回读仍全绿"
           fi
@@ -815,6 +833,10 @@ jobs:
             echo "🔴 **下载页资产统一叫 \`default.html\`**（R221-P）：Release 正文/本汇总/卡片页都链它，中文别名 \`固件下载页.html\` 内容逐字相同；别再找不存在的中文资产链接。"
             echo "🔴 **刷完没界面已一次性修好**（R221-Q）：本仓 \`S02nwrt-entry-heal\` 每次 boot 从主题包模板恢复根入口、幂等回正 \`uhttpd.main.index_page=index.html\`；"
             echo "   编译成功后还会对产物 rootfs 验 8 件 + ztjm-entry 才发版；保留配置/旧 overlay 盖回也能自愈。"
+            echo "🔴 **R221-R 实机四问题**（#1733 串口实证）：无线没起→本仓 \`S97nwrt-wifi-heal\` 补 radio 探测段 + VAP 兜底；"
+            echo "   后台密码提示错→本仓补 \`openssl-util=y\`（主题包 check_syspass 依赖 openssl passwd）；"
+            echo "   无文件传输→入口 \`http://<管理IP>/cgi-bin/luci/admin/system/filebrowser\`（主题仓 admin.htm 建议加按钮）；"
+            echo "   AP 界面卡→无线未起致 CGI 探测阻塞，修无线即缓解。64 位引导/4 口全 LAN/.241 静态/NSS 12.2+LOW 实机全绿。"
             echo "| 维度 | 取值 |"
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"

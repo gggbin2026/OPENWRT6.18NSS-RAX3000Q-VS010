@@ -191,6 +191,11 @@ CONFIG_PACKAGE_iperf3=y
 #   htdocs/.../view/system/filebrowser.js 用 form.FileUpload + enable_upload=true，
 #   纯 ucode/JS 页面、零常驻进程、不拉 openssh/ftp 服务，符合「插件少 / 资源低」。
 CONFIG_PACKAGE_luci-app-filebrowser=y
+# 🔴 R221-R 实机：主题仓 ztjm-role 的 check_syspass() 明确 `command -v openssl`
+#   + `openssl passwd -1 -stdin -salt` 校验 /etc/shadow（后台保存/扫描加入时的系统密码）。
+#   精简固件此前无任何 openssl CLI 的 =y → 该路径必报「系统密码不正确或无法校验」。
+#   openssl-util 是系统必要件（零常驻、不启服务），只影响编译期开关，不进 luci-app 白名单。
+CONFIG_PACKAGE_openssl-util=y
 # ── ⑥ 不碰的红线（写了会砸掉无线 / 加速 / 启动） ──
 #  · 不写 CONFIG_ATH11K_MEM_PROFILE_256M：上游 DTS 用
 #    qcom,ath11k-fw-memory-mode = <2> 按 RAM 运行期选档（256m.config 注释实证）

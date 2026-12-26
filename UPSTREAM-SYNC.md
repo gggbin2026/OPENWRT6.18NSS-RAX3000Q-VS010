@@ -87,7 +87,7 @@ make defconfig && make -j$(nproc)
 ---
 
 > 🔴 R215 现行指针：本页「门禁 178/178」为历史口径，正文按固定文件原则不改写。
-> 现行门禁 **323/323**、命名与判据以 `VS010-6.18-配置清单-R179.md` 为准；
+> 现行门禁 **328/328**、命名与判据以 `VS010-6.18-配置清单-R179.md` 为准；
 > 上游 checkout 留空仍锁本仓 PIN `1ccf836…`，三机型 DTS/BDF/dtsi 一律强制读本仓存档（R194 原则不变）。
 
 > 〔R221-C 勘误〕本文涉及 `nwrt/files*`、`theme-ztjm.fragment`、`ztjm.feed.snippet`、

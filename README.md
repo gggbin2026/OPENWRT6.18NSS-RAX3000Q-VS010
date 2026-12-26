@@ -259,6 +259,13 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 本仓新增 `S02nwrt-entry-heal`（每次 boot 从主题包模板恢复入口 + 幂等回正 index_page，不写界面实体），
 > 并在编译成功后加 **产物 rootfs 层硬断言**（8 件 + ztjm-entry，缺一停编），不再让用户刷完才发现。
 > 主题仓零动作；验 `logread | grep entry-heal`、`uci get uhttpd.main.index_page`。详见 §3.29。
+> 🔴 **R221-R（#1733 实机串口实证）**：64 位引导/UBI 写槽/`lan1~lan4` 全 LAN/
+> `172.10.10.241/22`/ath11k 双射频/NSS 12.2+LOW/ECM 全绿，主题包确实进镜像了。
+> 四问题归仓：无线没起 → 无 radio 段 + `apply()` 只 network reload（本仓加 `S97nwrt-wifi-heal`
+> 补 `wifi config` 探测段 + VAP 兜底，主题仓需修引擎 `device=` 绑定）；后台密码提示错 →
+> 主题仓 `check_syspass()` 依赖 `openssl passwd`，本仓三源补 `openssl-util=y`；
+> 无文件传输 → LuCI 页入口（主题仓 `admin.htm` 加按钮）；界面卡 → 无线未起致 CGI 探测阻塞。
+> 详见 §3.30 与「给主题仓的可粘贴建议」。
 > 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
 > `meta` 唯一时钟输出 `build_disp`/`build_epoch`，build job 落 `files/etc/nwrt-build-time`
 > 与 `S01nwrt-buildtime`（`USE_PROCD=0` 一次性设墙钟），零常驻、不写 UCI；
@@ -288,7 +295,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `323/323`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `328/328`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；
