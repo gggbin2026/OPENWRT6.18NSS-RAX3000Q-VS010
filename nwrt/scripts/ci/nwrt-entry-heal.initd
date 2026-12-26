@@ -1,0 +1,28 @@
+#!/bin/sh /etc/rc.common
+# R221-Q · 根入口自愈（本仓编译期落的开机脚本，每次 boot 都跑，USE_PROCD=0 跑完即退）
+# 🔴 根因：主题包 34_ztjm-entry-guard 是 etc/uci-defaults，只在首次干净开机执行一次后自删；
+#   一旦「保留配置 / 旧槽启动 / uci-defaults 已执行完」，/www/index.html 与
+#   uhttpd.main.index_page 被旧 overlay 盖回 → 表现为「刷完没有主题和界面」，且再无自愈机会。
+#   本仓按「界面文件由主题包提供、本仓只做入口自愈」原则：不写 /www 实体、不写 UCI 配置文件，
+#   只从【主题包自带模板】恢复入口 + 幂等回正 index_page，不编造任何界面内容。
+START=02
+USE_PROCD=0
+TPL=/usr/lib/ztjm/ztjm-entry-index.html
+boot() {
+  # ① 根入口页被旧 overlay 盖回时，用主题包自愈模板恢复
+  if [ ! -s /www/index.html ] || ! grep -q 'ztjm-entry' /www/index.html; then
+    [ -s "$TPL" ] || { echo "[entry-heal] R221-Q 主题包自愈模板缺失，无法恢复根入口"; return 0; }
+    mkdir -p /www; cp -f "$TPL" /www/index.html
+    echo "[entry-heal] R221-Q /www/index.html 已由 ztjm 模板恢复（ztjm-entry）"
+  fi
+  # ② uhttpd 根入口幂等回正；值已对就不 commit，避免每次开机写 flash
+  [ -s /etc/config/uhttpd ] || return 0
+  CUR="$(uci -q get uhttpd.main.index_page)"
+  if [ "$CUR" != "index.html" ]; then
+    uci -q set uhttpd.main.index_page=index.html && uci -q commit uhttpd
+    echo "[entry-heal] R221-Q uhttpd.main.index_page: ${CUR:-空} -> index.html"
+  else
+    echo "[entry-heal] R221-Q 根入口已正常（index.html），无需改动"
+  fi
+}
+start() { boot; }

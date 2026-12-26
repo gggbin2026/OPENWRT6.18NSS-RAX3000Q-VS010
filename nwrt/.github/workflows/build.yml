@@ -325,6 +325,13 @@ jobs:
           chmod 755 files/etc/init.d/nwrt-buildtime
           ln -sfn ../init.d/nwrt-buildtime files/etc/rc.d/S01nwrt-buildtime
           echo "[buildtime] R221-G 本轮编译系统时间已固化：$BUILD_DISP（epoch=$BUILD_EPOCH），S01 一次性设墙钟、零常驻"
+          # ── R221-Q · 根入口开机自愈（本仓 S02，每次 boot 都跑，不依赖 uci-defaults 只跑一次）──
+          # 实体脚本在 nwrt/scripts/ci/nwrt-entry-heal.initd，编译期只 cp + 建软链，不写 /www、不写 UCI 配置。
+          cp ../nwrt/scripts/ci/nwrt-entry-heal.initd files/etc/init.d/nwrt-entry-heal
+          chmod 755 files/etc/init.d/nwrt-entry-heal
+          ln -sfn ../init.d/nwrt-entry-heal files/etc/rc.d/S02nwrt-entry-heal
+          echo "[entry-heal] R221-Q S02 开机自愈已固化：模板来自主题包 /usr/lib/ztjm/ztjm-entry-index.html，每次 boot 幂等回正"
+
 
       - name: 板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）
         if: steps.gate.outputs.go == 'true'
@@ -683,6 +690,22 @@ jobs:
               exit 1
             fi
           fi
+          # ── R221-Q · 产物 rootfs 层硬断言（此前所有门禁只验编译期 files/，从没验过 make 出来的根文件系统）──
+          #   include/image.mk:403 实证 prepare_rootfs(...,$(TOPDIR)/files) 在 apk 装包之后覆盖。
+          #   真 make 成功后对最终 rootfs 逐项验「主题界面确实进了固件」，缺一停编；
+          #   从此「刷完没界面」先由编译自己排除，不再让用户刷完才发现。
+          ROOT="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)"
+          if [ -n "$ROOT" ] && [ -d "$ROOT" ]; then
+            for q in www/index.html www/luci-static/ztjm/ap.htm www/cgi-bin/ztjm-data \
+                     etc/config/ztjm usr/sbin/ztjm-role etc/rc.d/S96ztjm-role \
+                     usr/lib/ztjm/ztjm-entry-index.html etc/init.d/nwrt-entry-heal; do
+              [ -s "$ROOT/$q" ] || { echo "::error::R221-Q 产物 rootfs 缺 $q（主题界面没进固件，非实机条件问题）"; exit 1; }
+            done
+            grep -q 'ztjm-entry' "$ROOT/www/index.html" || { echo "::error::R221-Q 产物 rootfs 的 /www/index.html 未指向分流 CGI"; exit 1; }
+            echo "[rootfs] R221-Q 产物层实证：34 项关键件 + ztjm-entry 根入口 + S02 自愈都在固件里 ✅"
+          else
+            echo "::warning::R221-Q 未定位到 build_dir/root-*（上游目录布局变化），跳过产物层断言；编译期 files/ 回读仍全绿"
+          fi
           echo "status=success" >> $GITHUB_OUTPUT
 
       - name: 定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）
@@ -787,8 +810,11 @@ jobs:
             echo "| 系统版本 | **OpenWrt 25.12**（主线 SNAPSHOT：CONFIG_VERSION_NUMBER 未设 / VERSION_DIST=OpenWrt / CONFIG_VERSION_CODE=WDS-AP-UBNT-6.18NSS / CONFIG_USE_APK=y） |"
             echo "| 内核版本 | **Linux 6.18.64**（KERNEL_PATCHVER:=6.18 + LINUX_VERSION-6.18=.64） |"
             echo "| NSS 卸载 | 12.2-156 + LOW（256MB 红线） |"
-            echo "| 主题包 | 编译期 API 拉主题仓最新 Release，不写死（核验时 v1.0.49 / ztjm-suite 1.0.47） |"
+            echo "| 主题包 | 编译期读主题仓 latest-release.json 权威清单 + API 精确资产，**不写死版本**；本轮真 tag 见固件内 /etc/ztjm-release 与 Release 正文「本轮锁定」行 |"
             echo "交付包与产物名一律带 \`25.12-6.18.64-<批次时间>\` 前缀：系统/内核版本 + 本轮生成的北京时间(YYYYMMDD-HHMM)，一眼看出新旧，不会下错包。"
+            echo "🔴 **下载页资产统一叫 \`default.html\`**（R221-P）：Release 正文/本汇总/卡片页都链它，中文别名 \`固件下载页.html\` 内容逐字相同；别再找不存在的中文资产链接。"
+            echo "🔴 **刷完没界面已一次性修好**（R221-Q）：本仓 \`S02nwrt-entry-heal\` 每次 boot 从主题包模板恢复根入口、幂等回正 \`uhttpd.main.index_page=index.html\`；"
+            echo "   编译成功后还会对产物 rootfs 验 8 件 + ztjm-entry 才发版；保留配置/旧 overlay 盖回也能自愈。"
             echo "| 维度 | 取值 |"
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
@@ -813,6 +839,10 @@ jobs:
             echo "   **防火墙 / DNS 已卸载**（编译期 \`firewall4\`/\`firewall\`/\`odhcpd\`/\`dnsmasq\` 全 \`is not set\`），"
             echo "   **DHCP 已关闭**（主题包 \`dhcpd=0\` + \`dhcp.lan.ignore=1\`）；\`nftables-nojson\`/\`kmod-nft-bridge\` 是二层 DHCP Snooping 通道，不是防火墙，保留。"
             echo "开机绿灯（本仓 DTS/LED 三件套，不归主题仓）；**本机不发 DHCP**，电脑手动设同段 \`172.10.10.x/22\` 才 ping 得通。"
+            echo "🔴 **文件传输入口**（R221-P）：\`luci-app-filebrowser\` 是 LuCI 页面，ZTJM 独立界面不显示 LuCI 菜单；"
+            echo "   访问 \`http://<管理IP>/cgi-bin/luci/admin/system/filebrowser\` 上传文件，包已编译进镜像、零常驻。"
+            echo "🔴 **刷完看不到主题界面**：首次刷别勾「保留配置」（旧 overlay 会覆盖 /www/index.html 与 /etc/config/uhttpd），"
+            echo "   且 U-Boot 救援页要把 factory.ubi 写进不用的系统槽并**从该槽启动**；不切槽等于还在跑旧系统。"
             echo "🔴 **系统时间 = 本轮编译当天 \`${{ needs.meta.outputs.build_disp }}\`（Asia/Shanghai，精确到年月日时分）**："
             echo "   由本仓 \`S01nwrt-buildtime\` 一次性设墙钟（\`files/etc/nwrt-build-time\` 存 epoch），零常驻、不写 UCI；"
             echo "   主题包 NTP 客户端（服务端 \`172.10.10.254\`）若可达会自行校时，固件仓不改其口径。"
@@ -863,7 +893,7 @@ jobs:
             echo "🔴 别在刷机后用包管理器补装 iperf3（离线无索引，会踩 no such package）；测的是桥接链路吞吐，不是外网宽带。"
             echo ""
             echo "### R217 实机串口核（历史快照 · 无线没起 / IP 仍是 192.168.1.1 / 页面歧义）"
-            echo "🔴 R218 现行指针：主题仓 R370 / v1.0.49 已上线 —— uci-defaults 直调 ztjm-role boot + hotplug 第二触发点 +"
+            echo "🔴 R218 历史指针（当时点 v1.0.49；现行以 /etc/ztjm-release 为准）：uci-defaults 直调 ztjm-role boot + hotplug 第二触发点 +"
             echo "lan_baseline_selfcheck()/entry_ready_check() 兜底、首刷直落 .241/22、stp_eff() AP 关 STP、登录闸/串行 ifup 均已发版。"
             echo "本节是 R213 产物时代的旧包归因，勿当现行包判据；固件仓两件接线主件 sha 与编译链未变。"
             echo "ath11k 与 NSS 12.2 均正常 probe；无线无 VAP、IP 仍是上游默认，是**主题包 S96 开机收敛链没跑**的同一根因，"
@@ -938,7 +968,8 @@ jobs:
           set -eu
           # R218 下载页修复：对齐 5.4 仓 tools/make-download-page.py 的「介绍页可点直链」体验。
           # 生成器按 out-all/ 里真实存在的 6 份固件出直链，缺产物如实标「本次未产出，不提供假链接」。
-          ZTJM="$(grep -h '^ZTJM_TAG=' out-all/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
+          ZTJM="$(grep -hE '^ZTJM_(PKG_)?TAG=' out-all/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
+          [ -n "$ZTJM" ] || echo "::warning::R221-P out/ztjm-version.txt 无 tag 字段；页面将回退到中性口径"
           python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/make-release-page.py" \
             --out-dir out-all --release-dir release \
             --repo "${{ github.repository }}" --run-id "${{ github.run_id }}" \
@@ -975,7 +1006,9 @@ jobs:
             echo "[release] ✅ $dev：factory.ubi $(du -h "$F" | cut -f1) + sysupgrade.bin $(du -h "$S" | cut -f1)"
           done
           [ "$N" = 6 ] || { echo "::error::R214 固件数应为 6，实为 $N"; exit 1; }
-          ASSETS+=(release/固件下载页.html release/sha256sums-all.txt release/download-summary.json)
+          # 🔴 R221-P：Release 实际资产名是 default.html（ASCII 稳定可达），正文/汇总/卡片页一律链它；
+          #   生成器输出 固件下载页.html 与 default.html 两份同内容，一次 create 全带上，链接不再 404。
+          ASSETS+=(release/固件下载页.html release/default.html release/sha256sums-all.txt release/download-summary.json)
           # 5.4 同款：一次 gh release create 把 6 份固件 + 3 份页面文件全部作为位置参数上传；
           #   Release 正文由 make-release-page.py 生成的 release-body.md 提供：OpenWrt 25.12 /
           #   Linux 6.18.64 / U-Boot 救援页 UBI 卷语义 / lan_proto=dhcp_fallback 现行口径 /

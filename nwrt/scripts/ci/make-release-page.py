@@ -185,7 +185,7 @@ def main():
          '<span>机型 <b>%d</b></span><span>固件直链 <b>%d 个</b></span>'
          '<span>Release <b>%s</b></span><span>主题包 <b>%s</b></span>'
          '<span>主题仓口径 <b>R370</b></span></div>'
-         % (len(devs), fw_count, html.escape(a.tag), html.escape(a.ztjm_version or 'v1.0.49（编译期拉 latest-release.json 权威清单）')),
+         % (len(devs), fw_count, html.escape(a.tag), html.escape(a.ztjm_version or '以固件内 /etc/ztjm-release 为准')),
          '<h2>⬇ 按机型下载（每机型 factory.ubi + sysupgrade.bin 两份）</h2>', '<div class="grid">']
     if not fw:
         H.append('<div class="card"><div class="miss">⚠ 没有发现任何固件产物（如实提示，不提供假链接）</div></div>')
@@ -223,7 +223,11 @@ def main():
           % (html.escape('https://github.com/%s/blob/h3c-magic/VS010-6.18-配置清单-R179.md' % a.repo),
              html.escape(DISCLAIMER)),
           '</div></body></html>']
-    (rel / '固件下载页.html').write_text('\n'.join(H) + '\n', encoding='utf-8')
+    HTML = '\n'.join(H) + '\n'
+    (rel / '固件下载页.html').write_text(HTML, encoding='utf-8')
+    # 🔴 R221-P：GitHub Release 资产实际名为 default.html（ASCII 稳定可达），
+    #   正文/汇总/卡片页一律链 default.html；两份同内容，避免中文名规范化造成 404。
+    (rel / 'default.html').write_text(HTML, encoding='utf-8')
 
     # ③ Release 介绍页正文（表格里 [⬇ 下载](直链) 可点）
     M = ['## VS010-6.18 · 3 机型各 factory + sysupgrade 两份 · 本次产出 %d 份固件' % fw_count, '',
@@ -249,9 +253,9 @@ def main():
             '[⬇ 下载](%s)' % sy[0]['url'] if sy else '⚠ 本次未产出',
             human(ub[0]['size']) if ub else '—',
             '`%s…`' % ub[0]['sha256'][:16] if ub else '—'))
-    M += ['', '每份文件名、大小、完整 SHA256 见 [`固件下载页.html`](%s)（卡片页，页内按钮可直接下载）'
+    M += ['', '每份文件名、大小、完整 SHA256 见 [`默认下载页 default.html`](%s)（卡片页，页内按钮可直接下载）'
           ' 与 [`sha256sums-all.txt`](%s)；下载后 `sha256sum -c sha256sums-all.txt` 逐字节核对。'
-          % (base + quote('固件下载页.html'), base + quote('sha256sums-all.txt')), '',
+          % (base + quote('default.html'), base + quote('sha256sums-all.txt')), '',
           '### 🔴 刷机后实际 IP 与配置（主题仓 R384 现行口径）', '',
           '固件仓**只出精简固件**，不写 `/etc/config/network` / `/etc/config/system`；'
           '管理 IP / 掩码 / NTP / SSID / DHCP / 模式配置 **100% 由主题仓 `ztjm-suite` 单包 `/etc/config/ztjm` 决定**。'
@@ -279,7 +283,19 @@ def main():
           '- 无线**满格**：机型专属 2 份 BDF 逐字节强制注入；无线/有线**满速**：NSS 12.2 + LOW / `nss-tools-dwmac` / ath11k 双固件 / 无线 offload；编译期 12 项 A 级硬校验，掉档即停编。',
           '- 桥接链路测速：编译期 `CONFIG_PACKAGE_iperf3=y`，**对端需跑 `iperf3 -s`**；别在刷机后 `apk add iperf3`（离线无索引）。',
           '- TTYD 网页终端 `:7681`（`/bin/login` 官方认证、不绑 interface），出厂 `/etc/shadow` 固化 `admin` hash，TTL 紫色框提示改密。', '',
-          '> 主题包版本戳见固件内 `/etc/ztjm-release`；编译期读主题仓 `/releases/latest/download/latest-release.json` 权威清单 + API 精确资产（核验时 **v1.0.49 / R373**）；R221 起来源非权威清单直接拒编。'
+          '> 主题包版本戳见固件内 `/etc/ztjm-release`；编译期读主题仓 `/releases/latest/download/latest-release.json` 权威清单 + API 精确资产（**本轮锁定 %s**，来源非权威清单直接拒编）；刷机后 `grep ZTJM_PKG /etc/ztjm-release` 可逐字核对，别按本页旧字符串判断新旧。' % html.escape(a.ztjm_version or '以固件内版本戳为准'),
+          '',
+          '### 🔴 刷完看不到界面 / 文件传输？先核这四处（R221-P 实机验收）',
+          '',
+          '| 现象 | 先核 | 说明 |',
+          '|---|---|---|',
+          '| 输 IP 不是主题界面 | `ls -l /www/index.html /www/luci-static/ztjm/`、`uci get uhttpd.main.index_page`、`cat /etc/ztjm-release` | 根入口由主题包 `34_ztjm-entry-guard` 单写；**首次刷别勾「保留配置」**，旧 overlay 会覆盖新 rootfs 的 `/www/index.html` 与 `/etc/config/uhttpd` |',
+          '| 刷完像没变 / 还是老界面 | U-Boot 救援页确认写进**不用的系统槽**、且已从该槽启动 | 双槽机型另一个槽留退路；没切槽启动等于还在跑旧系统 |',
+          '| 没有文件传输 | `http://<管理IP>/cgi-bin/luci/admin/system/filebrowser` | `luci-app-filebrowser` 是 **LuCI 页面**，ZTJM 独立界面不显示 LuCI 菜单；包已编译进镜像，入口不在 ZTJM 首页 |',
+          '| 主题包没落地 | TTL 跑 `ztjm-role boot; uci show ztjm; wifi status` | 编译期 34 项映射 + S96 开机链已由 CI 回读实证，若仍异常先查保留配置与启动槽 |',
+          '| 入口被旧 overlay 盖回 | `logread \\| grep entry-heal`、`uci get uhttpd.main.index_page` | **R221-Q 已一次性修好**：本仓 `S02nwrt-entry-heal` 每次 boot 从主题包模板恢复 `/www/index.html` 并幂等回正 `index_page`；编译期还会对产物 rootfs 验 8 件 + ztjm-entry 才发版 |',
+          '',
+          '🔴 **首次刷机顺序**：先刷 64 位 U-Boot → U-Boot 救援页把 `factory.ubi` **写进不用的系统槽（UBI 卷，不是 raw .bin）** → 不勾保留配置 → 从该槽启动 → 电脑手动设 `172.10.10.x/22` → 输 `http://172.10.10.241` 进主题界面。'
           '构建批次 %s · Run `%s` · Release `%s`。' % (a.build_time or '—', a.run_id, a.tag), '',
           '> %s' % DISCLAIMER]
     (rel / 'release-body.md').write_text('\n'.join(M) + '\n', encoding='utf-8')
@@ -287,7 +303,7 @@ def main():
     # ④ Actions 汇总页（表格里 [⬇ 下载](直链) 可点）
     S = ['## ✅ 固件下载页已生成（一个 Release · %d 个机型 / %d 个直链）' % (len(devs), fw_count), '',
          '- Release tag：`%s` · [下载页 HTML](%s) · [全量校验和](%s)'
-         % (a.tag, base + quote('固件下载页.html'), base + quote('sha256sums-all.txt')),
+         % (a.tag, base + quote('default.html'), base + quote('sha256sums-all.txt')),
          '- 主题包：编译期拉 `latest-release.json` 权威清单（R221 强制最新不回退） · %s' % (a.build_time or ''), '',
           '- **系统时间**：开机墙钟由本仓 `S01nwrt-buildtime` 设为本轮编译当天北京时间（精确到分，与上同钟）；主题包 NTP 客户端若可达自行校时。', '',
          '| 机型 | UBOOT 首次刷 | SYS 系统内升级 |', '|---|---|---|']

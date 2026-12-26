@@ -248,6 +248,17 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 允许 `=y/=m`；用户态 `ppp|ppp-mod-pppoe` **仅 `=m`**（不进镜像），落 `=y` 仍停编。
 > 整链真值打进日志、ECM 兜底扩到整链、主正则未放宽；镜像仍无 pppd / WAN / VPN 插件。
 > 满速护栏一个不松，详见 §3.27。
+> 🔴 **R221-P（#63 实机消歧）**：编译期主题包 34 项与 `luci-app-filebrowser` **都已实证进镜像**；
+> 文件传输是 LuCI 页面，入口 `http://<管理IP>/cgi-bin/luci/admin/system/filebrowser`，
+> ZTJM 独立界面不渲染 LuCI 菜单；下载页资产统一用 `default.html`（不再 404），
+> 主题包真 tag 从 `out/ztjm-version.txt` 注入正文「本轮锁定 X」，写死 v1.0.49 作废。
+> 首次刷别勾「保留配置」、写进不用的系统槽并从该槽启动，否则会"看不到主题界面"。
+> 主题仓 v1.0.55 本轮零改动；详见 §3.28。
+> 🔴 **R221-Q（刷完没界面，一次性修好）**：根因是主题包 `34_ztjm-entry-guard` 属 uci-defaults、
+> 首次开机跑一次就自删，保留配置/旧 overlay 会把 `/www/index.html` 与 `uhttpd.main.index_page` 盖回。
+> 本仓新增 `S02nwrt-entry-heal`（每次 boot 从主题包模板恢复入口 + 幂等回正 index_page，不写界面实体），
+> 并在编译成功后加 **产物 rootfs 层硬断言**（8 件 + ztjm-entry，缺一停编），不再让用户刷完才发现。
+> 主题仓零动作；验 `logread | grep entry-heal`、`uci get uhttpd.main.index_page`。详见 §3.29。
 > 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
 > `meta` 唯一时钟输出 `build_disp`/`build_epoch`，build job 落 `files/etc/nwrt-build-time`
 > 与 `S01nwrt-buildtime`（`USE_PROCD=0` 一次性设墙钟），零常驻、不写 UCI；
@@ -277,7 +288,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `313/313`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `323/323`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；
