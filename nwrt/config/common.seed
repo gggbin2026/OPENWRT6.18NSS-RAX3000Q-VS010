@@ -157,10 +157,13 @@ CONFIG_PACKAGE_luci-app-filebrowser=y
 #   nss-tools-dwmac（满速必在）拉起 ECM。这两个是内核模块（源码在 linux 树内，
 #   不触发 make download 拉外部源码、不启服务），不是 ppp 用户态 / ppp-mod-pppoe /
 #   luci-proto-ppp 拨号插件；关 ECM 才能关它们，但会砸掉 NSS 满速红线。
-#   ⇒ gen-config 第 7 段与 build.yml Assemble 对这两个的 =y 或 =m 单独放行
-#     （#61 实证 defconfig 的 tristate select 可能落 =m，只放行 =y 会再次停编）；
+#   ⇒ R221-O 整链一次列全（#62 annotation 实证 kmod-pppox=y / ppp=m / ppp-mod-pppoe=m）：
+#     kmod-pppoe → +kmod-pppox +kmod-ppp；ppp-mod-pppoe → ppp +kmod-pppoe。
+#     gen-config 第 7 段与 build.yml Assemble 对 5 个符号单独放行：
+#       内核件 kmod-ppp|kmod-pppoe|kmod-pppox 允许 =y/=m；
+#       用户态 ppp|ppp-mod-pppoe 只允许 =m（编包不进镜像）=y 仍停编。
 #     其余 PPP/VPN/隧道类 =y/=m 仍一律停编；51 条 off 行保留不删，意图不松动。
-#   ⇒ 命中项同时打进 ::error:: 单行（R221-N），annotation 直接显示具体包名，不再凭标题猜。
+#   ⇒ 命中项打进 ::error:: 单行（R221-N）+ 整链真值诊断（R221-O），不再逐包打地鼠。
 # ── 裁剪清单（只参考 5.4 老仓的「不编什么」意图，取值按本仓 6.18 主线 feed 复核）──
 # 🔴 上面这些 is-not-set 在 R46 前被 gen-config 当注释跳过、从未生效。
 #    现在由 gen-config.sh 第 2) 段转发进 .config，才真正关掉。

@@ -628,19 +628,23 @@ jobs:
           # 🔴 R221-J 用户定调「卸载（根本就不拉取）PPP、VPN 等这些插件」：
           #   =y 进镜像、=m 不进镜像但 make download 仍拉源码编译，两者都禁止。
           #   三份配置源已整批写 is not set，这里对最终 .config（含二次 defconfig）再钉一次。
-          # 🔴 R221-L：kmod-ppp / kmod-pppoe 是 qca-nss-ecm 的 DEPENDS 硬依赖（内核模块、非拨号插件），
-          #   defconfig select 可落 =y 或 =m（#61 实证），内核件不拉外部源码、不启服务；仅这两个 =y/=m 放行。
+          # 🔴 R221-O：整条 ECM→PPPoE 依赖链一次列全（#62 annotation 实证）：
+          #   kmod-pppoe → +kmod-pppox +kmod-ppp；ppp-mod-pppoe → ppp +kmod-pppoe。
+          #   内核件 kmod-ppp|kmod-pppoe|kmod-pppox 放行 =y/=m（linux 树内、不拉外部源码）；
+          #   用户态 ppp|ppp-mod-pppoe 只放行 =m（不进镜像、不启 pppd、不生成 WAN）；=y 仍停编。
           BADVPN=$(grep -E '^CONFIG_PACKAGE_(ppp|ppp-|pppossh|rp-pppoe|pptpd|xl2tpd|luci-proto-ppp|luci-proto-pppossh|luci-app-rp-pppoe-server|kmod-ppp|kmod-pptp|kmod-pppol2tp|kmod-l2tp|wireguard-tools|kmod-wireguard|luci-app-wireguard|luci-proto-wireguard|openvpn-|luci-app-openvpn|strongswan|vpnc|luci-proto-vpnc|openfortivpn|luci-proto-openfortivpn|softethervpn|tailscale|zerotier|chaosvpn|stunnel|tunneldigger|uanytun|hev-socks5-tunnel|kmod-tun|kmod-gre|kmod-vxlan|kmod-ipip|kmod-ip6-tunnel|luci-proto-gre|luci-proto-ipip|luci-proto-vxlan)[a-z0-9-]*=[ym]$' .config 2>/dev/null \
-                   | grep -vE '^CONFIG_PACKAGE_kmod-ppp=[ym]$|^CONFIG_PACKAGE_kmod-pppoe=[ym]$' || true)
+                   | grep -vE '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox)=[ym]$|^CONFIG_PACKAGE_(ppp|ppp-mod-pppoe)=m$' || true)
           [ -z "$BADVPN" ] || { echo "::error::R221-J PPP/VPN/隧道类包仍被选中（会拉源码/进镜像）："; echo "$BADVPN"; echo "::error::R221-N 实际命中项：$(printf '%s' "$BADVPN" | tr '\n' ' ')"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_luci-app-filebrowser=y' .config || { echo "::error::R221-J 文件传输插件 luci-app-filebrowser 未进 .config"; exit 1; }
-          # 🔴 R221-M 满速保证：R211 四项 + 6.6 段 12 项都查不到 ECM，这里对"豁免生效"追加一条
-          #   必要条件——kmod-qca-nss-ecm=y 必须在（证明两个内核件是 NSS 加速依赖，不是 PPP 插件）；
-          #   且 kmod-qca-nss-drv-pppoe 仍不得被拉回。编译期只锁"不掉档的必要条件"，
-          #   实机数值仍按 §3.22 ⑤ iperf3 / NSS 规则命中验收，本仓不编造结论。
-          if grep -qE '^CONFIG_PACKAGE_kmod-ppp=[ym]$' .config || grep -qE '^CONFIG_PACKAGE_kmod-pppoe=[ym]$' .config; then
+          # 🔴 R221-M 满速保证（R221-O 扩到整链）：R211 四项 + 6.6 段 12 项都查不到 ECM，
+          #   故对"豁免生效"追加必要条件——kmod-qca-nss-ecm 必须在，且
+          #   kmod-qca-nss-drv-pppoe 仍不得被拉回、用户态 ppp 不得落 =y。
+          #   编译期只锁"不掉档的必要条件"，实机数值按 §3.22 ⑤ 验收，本仓不编造结论。
+          if grep -qE '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox|ppp|ppp-mod-pppoe)=[ym]$' .config; then
+            echo "[assemble] R221-O ECM→PPPoE 链真值：$(grep -E '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox|ppp|ppp-mod-pppoe)=[ym]$' .config | tr '\n' ' ')"
             grep -qE '^CONFIG_PACKAGE_kmod-qca-nss-ecm=[ym]$' .config || { echo "::error::R221-M ECM 不在却放行其依赖件（NSS 加速掉档），禁止编译"; exit 1; }
             grep -qxF 'CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe=y' .config && { echo "::error::R221-M NSS PPPoE 配套驱动被拉回，禁止编译"; exit 1; }
+            grep -qE '^CONFIG_PACKAGE_(ppp|ppp-mod-pppoe)=y$' .config && { echo "::error::R221-O 用户态 ppp 落 =y（进镜像），禁止编译"; exit 1; }
             echo "[assemble] R221-M 满速链 OK：ECM 在 + R211 四项在 + 12.2/LOW 未破"
           fi
           echo "[assemble] R221-J 禁拉：PPP/VPN/隧道类 0 个（=y/=m 均无） + 文件传输 luci-app-filebrowser 在 ✅"
