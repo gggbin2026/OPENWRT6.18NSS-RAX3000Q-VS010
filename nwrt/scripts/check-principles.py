@@ -50,9 +50,9 @@ ck('⑤ publish 5.4 式修复（checkout 先 / env.TAG / 生成器 / tag 输出 
    and 'make-release-page.py' in y and '--notes-file release/release-body.md' in y
    and 'echo "tag=$TAG" >> "$GITHUB_OUTPUT"' in y and 'out-all/*.ubi' in y
    and '⬇ 下载' in page)
-ck('⑥ 命名 R221 + 门禁 338/338 + 主日志 ## R221 + 两份门禁/workflow 一致',
+ck('⑥ 命名 R221 + 门禁 343/343 + 主日志 ## R221 + 两份门禁/workflow 一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in cur and '## R221' in main
-   and '338/338' in cur and gate == rd(R/'scripts/ci-gate.sh')
+   and '343/343' in cur and gate == rd(R/'scripts/ci-gate.sh')
    and y == rd(R/'.github/workflows/build.yml'))
 print('[principles] ' + ('✅ 6/6 PASS' if not F else '❌ %d 项未过' % len(F)))
 sys.exit(1 if F else 0)

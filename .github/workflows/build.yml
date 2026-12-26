@@ -338,6 +338,14 @@ jobs:
           chmod 755 files/etc/init.d/nwrt-wifi-heal
           ln -sfn ../init.d/nwrt-wifi-heal files/etc/rc.d/S97nwrt-wifi-heal
           echo "[wifi-heal] R221-R S97 无线自愈已固化：只补 radio 探测段 + 无 VAP 时 wifi reload"
+          # ── R221-U · 桥接测速服务端（S99，procd 托管 iperf3 -s，主/客点测速即可对打）──
+          # 实体脚本在 nwrt/scripts/ci/nwrt-iperf3-server.initd；主题仓 R394 speed_once()
+          # 只做 iperf3 -c，对端服务端归固件仓。单进程 idle 0% CPU，不写 UCI/不写 /www。
+          cp ../nwrt/scripts/ci/nwrt-iperf3-server.initd files/etc/init.d/nwrt-iperf3-server
+          chmod 755 files/etc/init.d/nwrt-iperf3-server
+          ln -sfn ../init.d/nwrt-iperf3-server files/etc/rc.d/S99nwrt-iperf3-server
+          echo "[iperf3-server] R221-U S99 测速服务端已固化：两端刷同款，主/客界面点测速即出桥接速度"
+
 
 
 
@@ -585,6 +593,12 @@ jobs:
             echo "::warning::R217 历史诊断：主题包不含 wifi config；缺 wifi-iface 段时 VAP 不起（R370 起 uci-defaults/hotplug 双触发点已修；固件仓不越界）"
           fi
           echo "[readback] R217 无线收敛链契约 OK：boot force / wireless_ap disabled=0 / wifi reload / sysctl.d 副本齐"
+          # R221-U 开机测速服务端三件（init.d + S99 软链 + procd 口径）
+          [ -x files/etc/init.d/nwrt-iperf3-server ] || { echo "::error::R221-U S99 测速服务端 init.d 缺失/不可执行"; exit 1; }
+          [ "$(readlink files/etc/rc.d/S99nwrt-iperf3-server)" = '../init.d/nwrt-iperf3-server' ] \
+            || { echo "::error::R221-U S99 软链目标错误"; exit 1; }
+          grep -qF 'procd_set_param command /usr/bin/iperf3 -s' files/etc/init.d/nwrt-iperf3-server \
+            || { echo "::error::R221-U 服务端未用 procd 托管 iperf3 -s"; exit 1; }
 
           # R221-G 编译时间固化回读（只读，不写文件）
           for f in files/etc/nwrt-build-time files/etc/init.d/nwrt-buildtime files/etc/rc.d/S01nwrt-buildtime; do
@@ -733,7 +747,11 @@ jobs:
           for q in usr/bin/jsonfilter usr/bin/timeout; do
             [ -s "$ROOT/$q" ] || echo "::warning::R221-T 产物 rootfs 缺 $q（iperf3 -J 走 awk 兜底 / 超时护栏降级，不影响测速主链）"
           done
-          echo "[rootfs] R221-T 测速链实证：usr/bin/iperf3 在固件里 ✅（对端跑 iperf3 -s 即可测）"
+          echo "[rootfs] R221-T 测速链实证：usr/bin/iperf3 在固件里 ✅（对端 -s 由 R221-U S99 自带）"
+          # R221-U · 产物层测速服务端实证（R221-T 只验了客户端二进制）
+          [ -x "$ROOT/etc/init.d/nwrt-iperf3-server" ] || { echo "::error::R221-U 产物 rootfs 缺 S99 测速服务端（主/客点测速会报对端未运行 iperf3 -s）"; exit 1; }
+          [ -L "$ROOT/etc/rc.d/S99nwrt-iperf3-server" ] || { echo "::error::R221-U 产物 rootfs 缺 S99 软链（开机不自启）"; exit 1; }
+          echo "[rootfs] R221-U 测速服务端实证：S99 iperf3 -s 在固件里 ✅（主/客互为客户/服务端）"
           else
             echo "::warning::R221-Q 未定位到 build_dir/root-*（上游目录布局变化），跳过产物层断言；编译期 files/ 回读仍全绿"
           fi
@@ -852,7 +870,9 @@ jobs:
             echo "   AP 界面卡→无线未起致 CGI 探测阻塞，修无线即缓解。64 位引导/4 口全 LAN/.241 静态/NSS 12.2+LOW 实机全绿。"
             echo "🔴 R221-S：发布链已收敛回 5.4 认定的工作逻辑（生成步输出 tag → 一条 gh release create，glob 直接展开资产），撤掉多出的检查层。"
             echo "🔴 R221-T 测速能力：不是独立插件图标，在主题包后台界面「⇅ 测速」按钮（admin.htm / ztjm.js speedOnce）；"
-            echo "   固件编译期带 \`iperf3\` + \`jsonfilter\`，产物 rootfs 已硬断言 \`usr/bin/iperf3\`；对端先跑 \`iperf3 -s\` 才能测桥接吞吐。"
+            echo "   固件编译期带 \`iperf3\` + \`jsonfilter\`，产物 rootfs 已硬断言 \`usr/bin/iperf3\`；对端 \`iperf3 -s\` 由 R221-U S99 自带，无需手动起。"
+            echo "🔴 R221-U WDS 测速开箱可用：本仓编译期固化 S99 iperf3 -s 服务端（procd 单进程、idle 0% CPU）；"
+            echo "   两端刷同款固件，WDS 主或客后台点「⇅ 测速」即出实际无线桥接吞吐，无需任何界面设置、无需手动在对端跑 iperf3 -s。"
             echo "| 维度 | 取值 |"
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"

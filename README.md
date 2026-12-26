@@ -274,7 +274,7 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 >
 > 🔴 **R221-T 测速 / 文件传输入口（不是插件图标）**：`iperf3` 编译期就装了（三源 =y +
 > 产物 rootfs 硬断言 `usr/bin/iperf3`），但它是 CLI，测速按钮在主题包后台界面「⇅ 测速」
-> → `ubus ztjm.speed` → 3s 单流，**对端先跑 `iperf3 -s`**；文件传输是 LuCI 页
+> → `ubus ztjm.speed` → 3s 单流；**R221-U 起本仓 `S99nwrt-iperf3-server`（S99 `iperf3 -s`）服务端，两端刷同款即主/客都能点测速，无需界面设置、无需手动跑 -s**；文件传输是 LuCI 页
 > `http://<管理IP>/cgi-bin/luci/admin/system/filebrowser`。详见 §3.32。
 
 > 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
@@ -306,7 +306,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `338/338`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `343/343`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；

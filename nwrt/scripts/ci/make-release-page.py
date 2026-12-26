@@ -106,7 +106,7 @@ ABILITY_HTML = '''<h2>性能底线与随固件能力</h2>
 <ul>
 <li><b>无线满格</b>：机型专属 2 份 BDF 逐字节强制注入（三机型共 6 份，魔数 <code>QCA-ATH11K-BOARD</code>）；<b>开机绿灯</b>由本仓 DTS/LED 三件套全权执行（主题仓不再管、本仓不依赖主题包声明键）。</li>
 <li><b>无线 / 有线满速</b>：NSS 12.2-156 + LOW（256MB 不死机红线）、<code>nss-tools-dwmac</code> / <code>nss-firmware</code> / ath11k 双固件 / 无线 offload；编译期 12 项 A 级硬校验 + 双回读，掉档即停编。</li>
-<li><b>桥接链路测速</b>：编译期 <code>CONFIG_PACKAGE_iperf3=y</code>；点测速需<b>对端跑 <code>iperf3 -s</code></b>，测的是桥接吞吐不是外网宽带；别在刷机后 <code>apk add iperf3</code>（离线无索引）。</li>
+<li><b>桥接链路测速（R221-U 开箱可用）</b>：编译期 <code>CONFIG_PACKAGE_iperf3=y</code> + <code>S99nwrt-iperf3-server</code>（procd 托管 <code>iperf3 -s</code>，单进程 idle 0% CPU）；<b>两端刷同款固件，WDS 主或客后台点「⇅ 测速」即出实际无线桥接吞吐，无需任何设置、无需手动在对端跑 <code>iperf3 -s</code></b>；测的是桥接吞吐不是外网宽带；别在刷机后 <code>apk add iperf3</code>（离线无索引）。</li>
 <li><b>TTYD 网页终端</b>：<code>:7681</code>（LuCI → 服务 → 终端），<code>/bin/login</code> 官方认证、不绑 interface；出厂 <code>/etc/shadow</code> 固化 <code>admin</code> hash，紫色框提示改密。</li>
 <li>三模式共同：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h / <code>dhcp_snooping=1</code> / 失联回滚 30s。</li>
 </ul>'''
@@ -281,7 +281,7 @@ def main():
           ' [`VS010-6.18-配置清单-R179.md`](https://github.com/%s/blob/h3c-magic/VS010-6.18-配置清单-R179.md) 第三节。' % a.repo, '',
           '### 性能底线与随固件能力', '',
           '- 无线**满格**：机型专属 2 份 BDF 逐字节强制注入；无线/有线**满速**：NSS 12.2 + LOW / `nss-tools-dwmac` / ath11k 双固件 / 无线 offload；编译期 12 项 A 级硬校验，掉档即停编。',
-          '- 桥接链路测速：编译期 `CONFIG_PACKAGE_iperf3=y`，**对端需跑 `iperf3 -s`**；别在刷机后 `apk add iperf3`（离线无索引）。',
+          '- 桥接链路测速（R221-U）：编译期 `CONFIG_PACKAGE_iperf3=y` + S99 `iperf3 -s` 服务端，两端刷同款、主或客点「⇅ 测速」即出无线桥接吞吐，无需手动起服务端；别在刷机后 `apk add iperf3`（离线无索引）。',
           '- TTYD 网页终端 `:7681`（`/bin/login` 官方认证、不绑 interface），出厂 `/etc/shadow` 固化 `admin` hash，TTL 紫色框提示改密。', '',
           '> 主题包版本戳见固件内 `/etc/ztjm-release`；编译期读主题仓 `/releases/latest/download/latest-release.json` 权威清单 + API 精确资产（**本轮锁定 %s**，来源非权威清单直接拒编）；刷机后 `grep ZTJM_PKG /etc/ztjm-release` 可逐字核对，别按本页旧字符串判断新旧。' % html.escape(a.ztjm_version or '以固件内版本戳为准'),
           '',
@@ -295,7 +295,7 @@ def main():
           '| 主题包没落地 | TTL 跑 `ztjm-role boot; uci show ztjm; wifi status` | 编译期 34 项映射 + S96 开机链已由 CI 回读实证，若仍异常先查保留配置与启动槽 |',
           '| 入口被旧 overlay 盖回 | `logread \\| grep entry-heal`、`uci get uhttpd.main.index_page` | **R221-Q 已一次性修好**：本仓 `S02nwrt-entry-heal` 每次 boot 从主题包模板恢复 `/www/index.html` 并幂等回正 `index_page`；编译期还会对产物 rootfs 验 8 件 + ztjm-entry 才发版 |',
           '| 无线没起 / 后台密码错 | `wifi status`、`command -v openssl`、`logread \\| grep wifi-heal` | **R221-R**：本仓 `S97nwrt-wifi-heal` 补 radio 探测段 + VAP 兜底，并编入 `openssl-util`（主题包 `check_syspass` 依赖）；业务配置仍 100% 由主题包决定 |',
-          '| 测速软件没看到 | `command -v iperf3`、`command -v jsonfilter` | **R221-T**：`iperf3` 是 CLI 不是插件图标，已编译期带上且产物 rootfs 硬断言；测速入口在主题包后台「⇅ 测速」按钮，对端先跑 `iperf3 -s`；文件传输入口 `cgi-bin/luci/admin/system/filebrowser` |',
+          '| 主/客点测速就出值 | `logread \| grep iperf3-server`、`/etc/init.d/nwrt-iperf3-server status` | **R221-U**：本仓固化 S99 `iperf3 -s` 服务端，两端刷同款即互为客户/服务端，无需界面设置；`iperf3` 是 CLI 不是插件图标，测速入口在主题包后台「⇅ 测速」；文件传输入口 `cgi-bin/luci/admin/system/filebrowser` |',
           '',
           '🔴 **首次刷机顺序**：先刷 64 位 U-Boot → U-Boot 救援页把 `factory.ubi` **写进不用的系统槽（UBI 卷，不是 raw .bin）** → 不勾保留配置 → 从该槽启动 → 电脑手动设 `172.10.10.x/22` → 输 `http://172.10.10.241` 进主题界面。'
           '构建批次 %s · Run `%s` · Release `%s`。' % (a.build_time or '—', a.run_id, a.tag), '',

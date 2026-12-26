@@ -1,0 +1,29 @@
+#!/bin/sh /etc/rc.common
+# R221-U · 桥接测速服务端（本仓编译期落的开机服务，START=99 在 S97 无线自愈之后）
+# 🔴 主题仓 R394 引擎 speed_once() 明确：「桥接后还能测，前提是固件侧有 iperf3 且
+#   对端运行 iperf3 -s」；主题包只做 `iperf3 -c <对端> -t 3 -P 1 -J`，不负责起服务端。
+#   5.4 仓 config 也只有 `CONFIG_PACKAGE_iperf3=y`（二进制），同样没起服务端。
+#   → 要「WDS 主或客都能点测速就出实际无线桥接速度」，必须两台固件各自带一个
+#     iperf3 -s 服务端；这是固件仓的活，不是界面设置项。
+# 本服务 procd 托管、单进程、idle 0% CPU（约 2~4MB）、不写 UCI、不写 /www、
+# 不碰主题包；绑默认 0.0.0.0:5201，无 WAN/4 口全 LAN 下只在 172.10.10.0/22 内网可达。
+# 两端都刷同款固件 → 主(.241) 与客(.242) 互为客户/服务端：
+#   主题包 speed_peer_ip() client→ip_master(.241)、master/ap→ip_client(.242)，
+#   ztjm.js speedOnce() → ubus ztjm.speed → speed_once() 单次 3 秒单流，测的就是
+#   WDS 4addr 桥接链路上的实际无线吞吐。
+START=99
+USE_PROCD=1
+start_service() {
+  [ -x /usr/bin/iperf3 ] || { echo "[iperf3-server] iperf3 二进制缺失，跳过（R221-T 产物断言会拦下）"; return 0; }
+  procd_open_instance
+  procd_set_param command /usr/bin/iperf3 -s
+  # 崩溃保活：5 秒阈值 / 5 秒间隔 / 最多 5 次，不无限重启刷屏
+  procd_set_param respawn 5 5 5
+  procd_set_param stdout 0
+  procd_set_param stderr 0
+  procd_close_instance
+  echo "[iperf3-server] R221-U 已起 iperf3 -s（5201），主/客点测速即可对打"
+}
+stop_service() {
+  echo "[iperf3-server] 停止 iperf3 -s"
+}
