@@ -295,6 +295,7 @@ def main():
           '| 主题包没落地 | TTL 跑 `ztjm-role boot; uci show ztjm; wifi status` | 编译期 34 项映射 + S96 开机链已由 CI 回读实证，若仍异常先查保留配置与启动槽 |',
           '| 入口被旧 overlay 盖回 | `logread \\| grep entry-heal`、`uci get uhttpd.main.index_page` | **R221-Q 已一次性修好**：本仓 `S02nwrt-entry-heal` 每次 boot 从主题包模板恢复 `/www/index.html` 并幂等回正 `index_page`；编译期还会对产物 rootfs 验 8 件 + ztjm-entry 才发版 |',
           '| 无线没起 / 后台密码错 | `wifi status`、`command -v openssl`、`logread \\| grep wifi-heal` | **R221-R**：本仓 `S97nwrt-wifi-heal` 补 radio 探测段 + VAP 兜底，并编入 `openssl-util`（主题包 `check_syspass` 依赖）；业务配置仍 100% 由主题包决定 |',
+          '| 测速软件没看到 | `command -v iperf3`、`command -v jsonfilter` | **R221-T**：`iperf3` 是 CLI 不是插件图标，已编译期带上且产物 rootfs 硬断言；测速入口在主题包后台「⇅ 测速」按钮，对端先跑 `iperf3 -s`；文件传输入口 `cgi-bin/luci/admin/system/filebrowser` |',
           '',
           '🔴 **首次刷机顺序**：先刷 64 位 U-Boot → U-Boot 救援页把 `factory.ubi` **写进不用的系统槽（UBI 卷，不是 raw .bin）** → 不勾保留配置 → 从该槽启动 → 电脑手动设 `172.10.10.x/22` → 输 `http://172.10.10.241` 进主题界面。'
           '构建批次 %s · Run `%s` · Release `%s`。' % (a.build_time or '—', a.run_id, a.tag), '',

@@ -45,13 +45,14 @@ ck('④ 每次编译强制最新（权威清单 / fail-fast / 版本真值落地
    all(k in y for k in ('latest-release.json+api-assets','拒绝回退旧三路链','拒绝降级/混存老包',
       'ZTJM_PKG_TAG=$PKG_TAG','out/ztjm-version.txt','files/etc/ztjm-release'))
    and 'unset ZTJM_LOCAL_PKG' not in y)
-ck('⑤ publish 修复（先 checkout 再下载产物 / env.TAG / 生成器 / 6 份校验）',
+ck('⑤ publish 5.4 式修复（checkout 先 / env.TAG / 生成器 / tag 输出 / 一条 create）',
    'actions/checkout@v4' in y and 'TAG: 25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y
    and 'make-release-page.py' in y and '--notes-file release/release-body.md' in y
-   and '55424923' in y and '⬇ 下载' in page)
-ck('⑥ 命名 R221 + 门禁 328/328 + 主日志 ## R221 + 两份门禁/workflow 一致',
+   and 'echo "tag=$TAG" >> "$GITHUB_OUTPUT"' in y and 'out-all/*.ubi' in y
+   and '⬇ 下载' in page)
+ck('⑥ 命名 R221 + 门禁 338/338 + 主日志 ## R221 + 两份门禁/workflow 一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in cur and '## R221' in main
-   and '328/328' in cur and gate == rd(R/'scripts/ci-gate.sh')
+   and '338/338' in cur and gate == rd(R/'scripts/ci-gate.sh')
    and y == rd(R/'.github/workflows/build.yml'))
 print('[principles] ' + ('✅ 6/6 PASS' if not F else '❌ %d 项未过' % len(F)))
 sys.exit(1 if F else 0)

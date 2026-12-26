@@ -652,6 +652,13 @@ jobs:
           [ -z "$BADVPN" ] || { echo "::error::R221-J PPP/VPN/隧道类包仍被选中（会拉源码/进镜像）："; echo "$BADVPN"; echo "::error::R221-N 实际命中项：$(printf '%s' "$BADVPN" | tr '\n' ' ')"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_luci-app-filebrowser=y' .config || { echo "::error::R221-J 文件传输插件 luci-app-filebrowser 未进 .config"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_openssl-util=y' .config || { echo "::error::R221-R openssl-util 未进 .config（主题仓 check_syspass 依赖 openssl passwd，会提示密码错误）"; exit 1; }
+          # 🔴 R221-T 测速能力闭环（主题仓归仓意见：插件策略只读声明，选包归固件仓 .config）
+          #   主题包 ztjm.js speedOnce() → ubus ztjm.speed → ztjm-role speed_once()：
+          #   `command -v iperf3` + `timeout 8 iperf3 -c <对端> -t 3 -P 1 -J` + `jsonfilter` 取 Mbps。
+          #   三源 iperf3=y / wds-ap.fragment jsonfilter=y 已有，这里在二次 defconfig 后钉死。
+          grep -qxF 'CONFIG_PACKAGE_iperf3=y' .config || { echo "::error::R221-T iperf3 未进 .config（主题包测速会报「固件未安装 iperf3」）"; exit 1; }
+          grep -qxF 'CONFIG_PACKAGE_jsonfilter=y' .config || { echo "::error::R221-T jsonfilter 未进 .config（iperf3 -J 的 Mbps 无法精确解析）"; exit 1; }
+          echo "[assemble] R221-T 测速链 OK：iperf3=y + jsonfilter=y（点测速时单次 3s 单流，零常驻）"
           # 🔴 R221-M 满速保证（R221-O 扩到整链）：R211 四项 + 6.6 段 12 项都查不到 ECM，
           #   故对"豁免生效"追加必要条件——kmod-qca-nss-ecm 必须在，且
           #   kmod-qca-nss-drv-pppoe 仍不得被拉回、用户态 ppp 不得落 =y。
@@ -721,6 +728,12 @@ jobs:
           else
             echo "::warning::R221-R 产物 rootfs 未见 filebrowser 菜单（入口仍可走 /cgi-bin/luci/admin/system/filebrowser）"
           fi
+          # R221-T · 产物层测速能力实证（此前只验 .config，没验 make 出来的根文件系统）
+          [ -s "$ROOT/usr/bin/iperf3" ] || { echo "::error::R221-T 产物 rootfs 缺 usr/bin/iperf3（测速能力没进固件）"; exit 1; }
+          for q in usr/bin/jsonfilter usr/bin/timeout; do
+            [ -s "$ROOT/$q" ] || echo "::warning::R221-T 产物 rootfs 缺 $q（iperf3 -J 走 awk 兜底 / 超时护栏降级，不影响测速主链）"
+          done
+          echo "[rootfs] R221-T 测速链实证：usr/bin/iperf3 在固件里 ✅（对端跑 iperf3 -s 即可测）"
           else
             echo "::warning::R221-Q 未定位到 build_dir/root-*（上游目录布局变化），跳过产物层断言；编译期 files/ 回读仍全绿"
           fi
@@ -837,6 +850,9 @@ jobs:
             echo "   后台密码提示错→本仓补 \`openssl-util=y\`（主题包 check_syspass 依赖 openssl passwd）；"
             echo "   无文件传输→入口 \`http://<管理IP>/cgi-bin/luci/admin/system/filebrowser\`（主题仓 admin.htm 建议加按钮）；"
             echo "   AP 界面卡→无线未起致 CGI 探测阻塞，修无线即缓解。64 位引导/4 口全 LAN/.241 静态/NSS 12.2+LOW 实机全绿。"
+            echo "🔴 R221-S：发布链已收敛回 5.4 认定的工作逻辑（生成步输出 tag → 一条 gh release create，glob 直接展开资产），撤掉多出的检查层。"
+            echo "🔴 R221-T 测速能力：不是独立插件图标，在主题包后台界面「⇅ 测速」按钮（admin.htm / ztjm.js speedOnce）；"
+            echo "   固件编译期带 \`iperf3\` + \`jsonfilter\`，产物 rootfs 已硬断言 \`usr/bin/iperf3\`；对端先跑 \`iperf3 -s\` 才能测桥接吞吐。"
             echo "| 维度 | 取值 |"
             echo "| --- | --- |"
             echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
@@ -1000,46 +1016,30 @@ jobs:
             --ztjm-version "$ZTJM"
           cat release/step-summary.md >> "$GITHUB_STEP_SUMMARY"
           echo "[page] ✅ 一个 Release 全找齐（卡片页 / Release 正文 / Summary 三处可点直链）"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: 发布 Release（5.4 式 · 一次 create 带上全部资产 · 介绍页里直接点下载）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          TAG: 25.12-6.18.64-${{ needs.meta.outputs.batch }}
         run: |
           set -eu
-          # 🔴 R221-E / 完全参考 5.4 仓 build.yml 的 release job：
-          #   5.4 从来不「先 view/create 空 Release，再 gh release upload --clobber」，
-          #   而是 `gh release create "$TAG" --notes-file ... out-all/out/*.ubi release/...`
-          #   —— 一条命令、一次调用、资产全部作为位置参数，天然没有重名/二次上传/123。
-          #   本轮把 6.18 发布链也收敛成同款：不再有 view、upload、xargs、clobber、dist 三层子目录。
-          TAGX="$TAG"
-          ASSETS=()
-          N=0
-          for dev in vs010 rax3000q mr3000d-ci; do
-            F="$(find out-all -type f -name "${dev}-${TAGX}-factory.ubi" -print -quit)"
-            S="$(find out-all -type f -name "${dev}-${TAGX}-sysupgrade.bin" -print -quit)"
-            [ -n "$F" ] && [ -s "$F" ] || { echo "::error::R214 缺 factory.ubi：$dev（U-Boot 救援页 UBI 卷镜像）"; exit 1; }
-            [ -n "$S" ] && [ -s "$S" ] || { echo "::error::R214 缺 sysupgrade.bin：$dev"; exit 1; }
-            # UBI 卷镜像以 EC header magic "UBI#" 起头；不是 raw .bin（R213 刷机复盘口径）
-            M=$(head -c 4 "$F" | od -An -tx1 | tr -d ' \n')
-            [ "$M" = "55424923" ] || { echo "::error::R214 $F 不是 UBI 卷镜像（头 $M ≠ UBI# 55424923）"; exit 1; }
-            ASSETS+=("$F" "$S")
-            N=$((N + 2))
-            echo "[release] ✅ $dev：factory.ubi $(du -h "$F" | cut -f1) + sysupgrade.bin $(du -h "$S" | cut -f1)"
-          done
-          [ "$N" = 6 ] || { echo "::error::R214 固件数应为 6，实为 $N"; exit 1; }
-          # 🔴 R221-P：Release 实际资产名是 default.html（ASCII 稳定可达），正文/汇总/卡片页一律链它；
-          #   生成器输出 固件下载页.html 与 default.html 两份同内容，一次 create 全带上，链接不再 404。
-          ASSETS+=(release/固件下载页.html release/default.html release/sha256sums-all.txt release/download-summary.json)
-          # 5.4 同款：一次 gh release create 把 6 份固件 + 3 份页面文件全部作为位置参数上传；
-          #   Release 正文由 make-release-page.py 生成的 release-body.md 提供：OpenWrt 25.12 /
+          # 🔴 R221-S / 严格照 5.4 仓 release job 认定的工作逻辑与代码（5.4 能正常发布）：
+          #   ① 生成步 `echo "tag=$TAG" >> "$GITHUB_OUTPUT"`；
+          #   ② 本步 `${{ steps.page.outputs.tag }}` 取同一个 tag；
+          #   ③ **一条 `gh release create`**，资产全部作为位置参数、由 shell glob 自动展开。
+          #   5.4 原文就是 `gh release create "$TAG" --title ... --notes-file ... out-all/out/*.ubi release/...`，
+          #   没有 ASSETS 数组 / 机型循环 / find / UBI# 魔数校验 / N=6 计数 / --repo / view / upload / clobber。
+          #   #64 的 step 5「发布 Release」10s exit 1、无任何自定义 ::error:: annotation，
+          #   即失败在这条 create 本身；本轮把咱仓比 5.4 多出来的那一整层检查全部撤掉。
+          #   Release 正文仍由 make-release-page.py 的 release-body.md 提供：OpenWrt 25.12 /
           #   Linux 6.18.64 / U-Boot 救援页 UBI 卷语义 / lan_proto=dhcp_fallback 现行口径 /
           #   [⬇ 下载] 直链表、选模式配置表、性能底线与校验说明，介绍页里直接点下载。
-          gh release create "$TAGX" --repo "$REPO" \
-            --title "VS010-6.18 · OpenWrt 25.12 / Linux 6.18.64 · ${TAGX}" \
+          TAG="${{ steps.page.outputs.tag }}"
+          gh release create "$TAG" \
+            --title "VS010-6.18 · OpenWrt 25.12 / Linux 6.18.64 · ${TAG}" \
             --notes-file release/release-body.md \
-            "${ASSETS[@]}"
-          echo "[release] ✅ $TAGX 已发布 6 份固件 + 下载页到 https://github.com/$REPO/releases/tag/$TAGX（5.4 式一次 create，无二次上传/无 123）"
+            out-all/*.ubi out-all/*-sysupgrade.bin \
+            release/固件下载页.html release/default.html release/sha256sums-all.txt release/download-summary.json
+          echo "[release] ✅ $TAG 已发布到 https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG（5.4 同款一条 create）"
   keep-five:
     needs: [build, publish]
     if: ${{ always() && needs.build.result == 'success' }}

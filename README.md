@@ -266,6 +266,17 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 主题仓 `check_syspass()` 依赖 `openssl passwd`，本仓三源补 `openssl-util=y`；
 > 无文件传输 → LuCI 页入口（主题仓 `admin.htm` 加按钮）；界面卡 → 无线未起致 CGI 探测阻塞。
 > 详见 §3.30 与「给主题仓的可粘贴建议」。
+> 🔴 **R221-S（#64 发布失败）**：3 个 build job 全绿、6 份产物齐全，只挂在 publish 的
+> step 5「发布 Release」10s exit 1（无自定义 error annotation、1733 tag 未存在、权限与 5.4 一致）。
+> 已把发布链收敛回 **5.4 仓认定的逻辑**：生成步输出 tag → `${{ steps.page.outputs.tag }}` →
+> **一条 `gh release create`**，资产由 shell glob 直接展开；撤掉咱仓比 5.4 多出的
+> ASSETS 数组 / 机型循环 / find / UBI# 魔数 / N=6 计数 / --repo。编译链一字未动，详见 §3.31。
+>
+> 🔴 **R221-T 测速 / 文件传输入口（不是插件图标）**：`iperf3` 编译期就装了（三源 =y +
+> 产物 rootfs 硬断言 `usr/bin/iperf3`），但它是 CLI，测速按钮在主题包后台界面「⇅ 测速」
+> → `ubus ztjm.speed` → 3s 单流，**对端先跑 `iperf3 -s`**；文件传输是 LuCI 页
+> `http://<管理IP>/cgi-bin/luci/admin/system/filebrowser`。详见 §3.32。
+
 > 🔴 **系统时间 = 本轮编译当天北京时间（`YYYY-MM-DD HH:MM CST`，精确到分）**：
 > `meta` 唯一时钟输出 `build_disp`/`build_epoch`，build job 落 `files/etc/nwrt-build-time`
 > 与 `S01nwrt-buildtime`（`USE_PROCD=0` 一次性设墙钟），零常驻、不写 UCI；
@@ -295,7 +306,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `328/328`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `338/338`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；
