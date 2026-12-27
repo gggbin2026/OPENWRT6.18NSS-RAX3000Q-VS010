@@ -1046,24 +1046,31 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
-          # 🔴 R221-S / 严格照 5.4 仓 release job 认定的工作逻辑与代码（5.4 能正常发布）：
-          #   ① 生成步 `echo "tag=$TAG" >> "$GITHUB_OUTPUT"`；
-          #   ② 本步 `${{ steps.page.outputs.tag }}` 取同一个 tag；
-          #   ③ **一条 `gh release create`**，资产全部作为位置参数、由 shell glob 自动展开。
-          #   5.4 原文就是 `gh release create "$TAG" --title ... --notes-file ... out-all/out/*.ubi release/...`，
-          #   没有 ASSETS 数组 / 机型循环 / find / UBI# 魔数校验 / N=6 计数 / --repo / view / upload / clobber。
-          #   #64 的 step 5「发布 Release」10s exit 1、无任何自定义 ::error:: annotation，
-          #   即失败在这条 create 本身；本轮把咱仓比 5.4 多出来的那一整层检查全部撤掉。
-          #   Release 正文仍由 make-release-page.py 的 release-body.md 提供：OpenWrt 25.12 /
-          #   Linux 6.18.64 / U-Boot 救援页 UBI 卷语义 / lan_proto=dhcp_fallback 现行口径 /
-          #   [⬇ 下载] 直链表、选模式配置表、性能底线与校验说明，介绍页里直接点下载。
+          set -o pipefail
+          # 🔴 R221-W / 发布失败收口：严格照 5.4 仓 release job 认定代码，且资产集合回到
+          #   本仓 **#63 成功发版**（tag 25.12-6.18.64-20261226-1014）的实际 9 个资产：
+          #   6 份固件 + default.html + sha256sums-all.txt + download-summary.json。
+          #   #64 / #67 两次 publish step exit 1 的共同新增项是把生成器两份同内容页面
+          #   （固件下载页.html 中文名 + default.html）一起塞进 gh release create；
+          #   R221-P 已定调正文/汇总/卡片页一律链 default.html（ASCII 稳定可达），
+          #   中文页只留在 release/ 目录供本地核对，不再上传、不再制造歧义。
+          #   另把 gh 的 stdout/stderr 落盘并在失败时打进 ::error::，下次有任何 API/资产错误
+          #   annotation 直接可见（不再只有一句 Process completed with exit code 1）。
+          #   没有 ASSETS 数组 / 机型循环 / find / UBI# 计数 / --repo / view / upload / clobber。
           TAG="${{ steps.page.outputs.tag }}"
-          gh release create "$TAG" \
+          for f in release/release-body.md release/default.html release/sha256sums-all.txt release/download-summary.json; do
+            [ -s "$f" ] || { echo "::error::R221-W 发布资产缺失：$f"; exit 1; }
+          done
+          if ! gh release create "$TAG" \
             --title "VS010-6.18 · OpenWrt 25.12 / Linux 6.18.64 · ${TAG}" \
             --notes-file release/release-body.md \
             out-all/*.ubi out-all/*-sysupgrade.bin \
-            release/固件下载页.html release/default.html release/sha256sums-all.txt release/download-summary.json
-          echo "[release] ✅ $TAG 已发布到 https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG（5.4 同款一条 create）"
+            release/default.html release/sha256sums-all.txt release/download-summary.json \
+            2>&1 | tee /tmp/gh-release-create.log; then
+            echo "::error::R221-W gh release create 失败：$(tail -12 /tmp/gh-release-create.log | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "[release] ✅ $TAG 已发布到 https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG（5.4 同款一条 create / 9 资产）"
   keep-five:
     needs: [build, publish]
     if: ${{ always() && needs.build.result == 'success' }}
