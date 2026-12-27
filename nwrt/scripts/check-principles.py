@@ -38,7 +38,7 @@ ck('② 旧主题安装文件已清空（147 份）',
 ck('③ 装机唯一来源 = 主题仓 ztjm-suite 单包（主件 R221-K 同步 R384 副本 / 转发版不变）',
    'ZTJM_STRICT: \'1\'' in y and 'ztjm-fetch-apk.sh' in y and 'ztjm-install-suite.sh' in y
    and hashlib.sha256(rd(R/'scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()
-       =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f'
+       =='95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1'
    and hashlib.sha256(rd(R/'scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()
        =='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('④ 每次编译强制最新（权威清单 / fail-fast / 版本真值落地 / 拒回退）',
@@ -50,9 +50,9 @@ ck('⑤ publish 5.4 式修复（checkout 先 / env.TAG / 生成器 / tag 输出 
    and 'make-release-page.py' in y and '--notes-file release/release-body.md' in y
    and 'echo "tag=$TAG" >> "$GITHUB_OUTPUT"' in y and 'out-all/*.ubi' in y
    and '⬇ 下载' in page)
-ck('⑥ 命名 R221 + 门禁 343/343 + 主日志 ## R221 + 两份门禁/workflow 一致',
+ck('⑥ 命名 R221 + 门禁 348/348 + 主日志 ## R221 + 两份门禁/workflow 一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in cur and '## R221' in main
-   and '343/343' in cur and gate == rd(R/'scripts/ci-gate.sh')
+   and '348/348' in cur and gate == rd(R/'scripts/ci-gate.sh')
    and y == rd(R/'.github/workflows/build.yml'))
 print('[principles] ' + ('✅ 6/6 PASS' if not F else '❌ %d 项未过' % len(F)))
 sys.exit(1 if F else 0)

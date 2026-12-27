@@ -185,6 +185,10 @@ ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
 # ---- 3. 34 项装机映射逐项断言（R347 对齐合包真值：.htm 独立界面，非 .ut）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
 # R347：合包对 5.4/6.18 铺同一套独立界面 .htm（R311 起不走 LuCI ucode 模板体系），
 # 旧口径断言 .ut 三页 + www/ztjm 静态页是 R190 引擎隔离期遗留，装真包必然 12 项判红。
+# R393/R396：合包不再装机 /www/index.html（运行期 opkg/apk 与 luci-base 零 clash）；
+#   编译进 files/ 的形态由本主件从随包模板只补缺。R396 前移到 34 项映射之前：
+#   否则真实 CI 拉新包解包后，清单先判「缺 www/index.html」直接拒编（R393 遗留真缺口）。
+[ -f "$FILES/www/index.html" ] || { mkdir -p "$FILES/www" 2>/dev/null; cp -f "$FILES/usr/lib/ztjm/ztjm-entry-index.html" "$FILES/www/index.html" 2>/dev/null; }
 MISS=0
 for p in \
   www/luci-static/ztjm/css/cascade.css \
@@ -248,7 +252,8 @@ grep -q 'ztjm-role refresh' "$FILES/etc/init.d/ztjm-role" 2>/dev/null || { say "
 # R335：NTP 服务端 .254 勘误 / AP+MAC 主机名 / 有 DHCP 自动获得无 DHCP 回退 .241 硬断言
 grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 NTP 服务端未回正 .254"; MISS=$((MISS+1)); }
 grep -qF "option lan_proto 'static'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R384 LAN static 口径缺失"; MISS=$((MISS+1)); }
-grep -qF 'hn="AP" ;;' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R384 AP 主机名缺失"; MISS=$((MISS+1)); }
+# R393：用户口径恢复 AP+MAC（多台不重名），主件断言同步
+grep -qF 'hn="AP-$mid" ;;' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R384 AP 主机名缺失"; MISS=$((MISS+1)); }
 grep -q 'lan_fallback_check()' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R333 无 DHCP 回退逻辑缺失"; MISS=$((MISS+1)); }
 grep -q 'ztjm-role refresh' "$FILES/etc/hotplug.d/iface/99-ztjm-lan-fallback" 2>/dev/null || { say "❌ R333 hotplug 快速响应缺失"; MISS=$((MISS+1)); }
 # R334：WDS_Z/WDS_C 主机名、界面按钮分层、160MHz 表述自动匹配硬断言

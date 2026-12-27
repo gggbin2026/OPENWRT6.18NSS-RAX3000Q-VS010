@@ -448,6 +448,10 @@ jobs:
           #   固件仓两件接线补丁为 R348 结构（主件 28e2f720… / 转发版 ce4ae536…）；
           #   🔴 R221-K：主件已同步主题仓 R384 6.18 副本（4 类断言：SSID / lan_proto / 三角色主机名），
           #   结构与 34 项映射不变、sha 由 9f937a9f… → 28e2f720…；转发版/shim 未动。
+          #   🔴 R221-V：主题仓 main 的 6.18 主件已进 R393/R396（sha 95d4673f…），
+          #   合包不再装机 /www/index.html（运行期与 luci-base 零 clash），主件从随包模板
+          #   只补缺并前移到 34 项映射之前；R393 主机名断言回 AP-$mid。本仓同步这 1 个文件，
+          #   门禁 sha 锚点同步，转发版/shim/编译链零改动。
           #   shim v2、chmod +x、显式双传 ZTJM_APK_BIN、ZTJM_STRICT=1 全部保持。
           # 主题仓 R348 现行口径：build.yml 只此一行接入，全部主题/界面/配置/脚本
           #   由 ztjm-suite 单包（v1.0.37 起为 ADBd v3 容器）经
@@ -915,7 +919,7 @@ jobs:
             echo ""
             echo "三模式共同（R384 出厂真值）：network.lan.proto=static / psk2+ccmp / 仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端服务端 172.10.10.254 / 24h / dhcp_snooping=1 / 失联回滚 30s。"
             echo "🔴 R221-K / 主题仓 R384 现行口径（清单 §3.23）：输 IP 默认 AP 界面（按 role 分流）；系统后台切 AP/WDS 主/WDS 客，主客切换 IP 随之切换；"
-            echo "   首刷 role=ap + apply ap force=1 一次落齐 IP/主机名/双频无线/加密，不再停在上游 OpenWrt 默认；主件已同步 R384 断言（sha 28e2f720…）。"
+            echo "   首刷 role=ap + apply ap force=1 一次落齐 IP/主机名/双频无线/加密，不再停在上游 OpenWrt 默认；主件已同步 R396 断言（sha 95d4673f… / R221-V）。"
             echo "🔴 **LED 绿灯全部由本固件仓自己解决，主题仓不再管**：开机静态绿由本仓三份 DTS 存档（led-boot/led-running 指绿 + default-state=on）"
             echo "   经 inject-dts.sh 强制写编译树，运行期由本仓 R186 三件套（nwrt-led-wifi initd / hotplug / S98）静态绿 + 内核 netdev trigger 仅 WiFi 收发闪黄；"
             echo "   主题包 \`ztjm.global.led_boot=green\` 只是口径声明、不执行、不依赖；LED 问题不要往主题仓提。"

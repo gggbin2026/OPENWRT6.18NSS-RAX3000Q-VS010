@@ -226,6 +226,11 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 前面各段带 R213/R218/R370 标注的推导是历史留痕，现行判据只认 **清单 §3.23**。
 > 主件 `ztjm-install-suite.sh` 已同步 R384 副本（sha `28e2f720…`），15 处门禁锚点同步，
 > **这是本轮编译不报红的必要动作**，其余编译链零改动。
+> 🔴 **R221-V 勘误（上述主件 sha 已作废）**：主题仓 v1.0.60 合包不再装机 `/www/index.html`
+> （R393/R396，运行期与 luci-base 零 clash），旧主件 34 项映射先判「缺 www/index.html」直接拒编；
+> 主题仓 `firmware-integration/6.18/` 主件已进 **R393/R396**（从随包模板只补缺并前移到映射之前，
+> R393 主机名断言回 `AP-$mid`）。本仓已同步这 1 个文件到 **`95d4673f…`**、门禁锚点同步，
+> 转发版/shim/编译链零改动；**主题仓零改动**。现行判据只认清单 §3.34。
 > 🔴 **R221-L 编译失败修复（run 51872645838 · Step 15 `Assemble .config`）**：
 > `nss-tools-dwmac` → `kmod-qca-nss-ecm` 的 DEPENDS 含 `+kmod-ppp` + `+kmod-pppoe`，
 > defconfig 的 `select` 强制写回这两个 `=y`，撞上 R221-J 禁拉硬停编（3 个 build job 同处挂）。
@@ -306,7 +311,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `343/343`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `348/348`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；
