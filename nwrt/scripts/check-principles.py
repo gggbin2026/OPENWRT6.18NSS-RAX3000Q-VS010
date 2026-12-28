@@ -38,9 +38,9 @@ ck('② 旧主题安装文件已清空（147 份）',
 ck('③ 装机唯一来源 = 主题仓 ztjm-suite 单包（主件 R221-K 同步 R384 副本 / 转发版不变）',
    'ZTJM_STRICT: \'1\'' in y and 'ztjm-fetch-apk.sh' in y and 'ztjm-install-suite.sh' in y
    and hashlib.sha256(rd(R/'scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()
-       =='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+       =='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
    and hashlib.sha256(rd(R/'scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()
-       =='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+       =='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb')
 ck('④ 每次编译强制最新（权威清单 / fail-fast / 版本真值落地 / 拒回退）',
    all(k in y for k in ('latest-release.json+api-assets','拒绝回退旧三路链','拒绝降级/混存老包',
       'ZTJM_PKG_TAG=$PKG_TAG','out/ztjm-version.txt','files/etc/ztjm-release'))

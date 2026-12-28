@@ -204,30 +204,40 @@ fi
 # ---- R405 mode 轨：主题包只装界面，配置全由固件仓固化（不走 34 项映射）----
 if [ "$TRACK" = "mode" ]; then
   MMISS=0
+  # 🔴 R407：按主题仓 v1.0.62 三模式包真实装机树逐项断言（Makefile install 段 11 文件）。
+  #   common 的 css/js/login.htm/ztjm-data/ztjm.html/模板/中文词表随【每个】模式包打包；
+  #   旧断言里的 www/cgi-bin/ztjm-role 是合包时代角色 CGI，R405 真包没有，已删。
   for p in www/ztjm.html \
     www/luci-static/ztjm/css/cascade.css www/luci-static/ztjm/js/ztjm.js \
     www/luci-static/ztjm/login.htm www/luci-static/ztjm/admin.htm \
-    www/cgi-bin/ztjm-data www/cgi-bin/ztjm-role www/cgi-bin/ztjm-entry; do
-    [ -s "$FILES/$p" ] || { say "❌ R405 模式包缺 $p"; MMISS=$((MMISS+1)); }
+    www/cgi-bin/ztjm-data www/cgi-bin/ztjm-entry \
+    usr/lib/ztjm/ztjm-entry-index.html \
+    etc/ztjm/i18n/zh-cn.json usr/share/luci/menu.d/ztjm-zh-cn.json; do
+    [ -s "$FILES/$p" ] || { say "❌ R407 模式包缺 $p"; MMISS=$((MMISS+1)); }
   done
   # 按模式页：AP → ap.htm；WDS 主/客 → wds.htm（主题仓三模式包各自只带本模式界面）
   case "$FW_MODE" in
     ap) MP=ap.htm ;; wds-master|wds-client) MP=wds.htm ;; *) MP=ap.htm ;;
   esac
-  [ -s "$FILES/www/luci-static/ztjm/$MP" ] || { say "❌ R405 模式包缺本模式界面 $MP"; MMISS=$((MMISS+1)); }
-  grep -q 'ztjm-entry' "$FILES/www/ztjm.html" 2>/dev/null || { say "❌ R405 /www/ztjm.html 未指向 ztjm-entry"; MMISS=$((MMISS+1)); }
-  # 主题包不再下发任何配置：不许装 /www/index.html、不许写 uhttpd 配置 / 34 入口守卫
-  [ ! -s "$FILES/www/index.html" ] || { say "❌ R405 主题包装了 /www/index.html（应归 luci-base）"; MMISS=$((MMISS+1)); }
-  [ ! -s "$FILES/etc/config/uhttpd" ] || { say "❌ R405 主题包写了 /etc/config/uhttpd（配置应全归固件仓）"; MMISS=$((MMISS+1)); }
-  [ ! -s "$FILES/etc/uci-defaults/34_ztjm-entry-guard" ] || { say "❌ R405 主题包仍带 34 根入口唯一写者"; MMISS=$((MMISS+1)); }
-  [ "$MMISS" -eq 0 ] || die "R405 模式包装配树缺 $MMISS 项（主题包只装界面，配置由固件仓固化）"
+  [ -s "$FILES/www/luci-static/ztjm/$MP" ] || { say "❌ R407 模式包缺本模式界面 $MP"; MMISS=$((MMISS+1)); }
+  grep -q 'ztjm-entry' "$FILES/www/ztjm.html" 2>/dev/null || { say "❌ R407 /www/ztjm.html 未指向 ztjm-entry"; MMISS=$((MMISS+1)); }
+  # R407 交叉核验：包固化根入口 CGI 的 302 目标必须是【本次 FW_MODE 的界面页】，
+  #   直接证明拉到的是 compat.apk.MODE 对应的那个模式包，不是别的模式/旧合包。
+  grep -qF "/luci-static/ztjm/$MP" "$FILES/www/cgi-bin/ztjm-entry" 2>/dev/null \
+    || { say "❌ R407 ztjm-entry 未固化到 $MP（拉错模式包/拿旧合包）"; MMISS=$((MMISS+1)); }
+  # 主题包不再下发任何配置：不许装 /www/index.html、不许写 uhttpd / 配置 / 34 入口守卫 / 切换引擎
+  for p in www/index.html etc/config/uhttpd etc/config/ztjm etc/uci-defaults/34_ztjm-entry-guard \
+    www/cgi-bin/ztjm-role usr/sbin/ztjm-role etc/init.d/ztjm-role; do
+    [ ! -s "$FILES/$p" ] || { say "❌ R407 主题包混入 $p（零配置/无切换引擎，应全归固件仓）"; MMISS=$((MMISS+1)); }
+  done
+  [ "$MMISS" -eq 0 ] || die "R407 模式包装配树缺/混入 $MMISS 项（按 v1.0.62 真包 11 文件树核验）"
   mkdir -p "$FILES/etc"
   { echo "ZTJM_PKG_FMT=$FMT"; echo "ZTJM_SINGLE_PACKAGE=$MODE_PKG";
     echo "ZTJM_PACKAGE_TRACK=mode"; echo "ZTJM_FIRMWARE_MODE=${FW_MODE:-unset}";
     echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_PKG_MANAGER=apk";
     echo "ZTJM_INSTALL_NOTE=R405 主题包只装界面；uhttpd/shadow/wireless/network/主机名/NTP/时区全由固件仓编译期固化"; } \
     >> "$FILES/etc/ztjm-release"
-  say "✅ R405 模式包装机完成：$MODE_PKG / 模式=${FW_MODE:-unset} / 界面=$MP / ztjm.html 入口 / 零配置下发（34 项映射不适用）"
+  say "✅ R407 模式包装机完成：$MODE_PKG / 模式=${FW_MODE:-unset} / 界面=$MP / ztjm.html 入口 / ztjm-entry 固化目标核对 / 零配置下发（34 项映射不适用）"
   exit 0
 fi
 

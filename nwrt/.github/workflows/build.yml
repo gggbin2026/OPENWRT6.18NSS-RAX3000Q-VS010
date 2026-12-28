@@ -26,7 +26,13 @@
 #   🔴 R222-A 现行架构覆盖声明：本仓现行是 3 机型 × 3 模式 = 9 套 / 18 份固件、
 #     配置由固件仓编译期固化、刷完输 IP 即该模式界面、无需切换；历史小节「3 套 / 6 份」
 #     「不分 WDS/AP 模式」「切换与配置全由主题仓」均为旧单包切换架构口径，已作废。
-#     逐项真值见 VS010-6.18-配置清单-R179.md §3.37 与 最新配置清单-R405.md。
+#     逐项真值见 VS010-6.18-配置清单-R179.md §3.37 与 最新配置清单-R408.md。
+#   🔴 R408 用户定调：①每次编译都拉主题仓 /releases/latest 的最新安装包，**永不锁版本**
+#     （v1.0.62 只是 R407 时点实证，不是写死常量；tag 由 authoritative_tag 每轮动态取）；
+#     ②无线一定要 AX 模式、其它模式不要：编译期/首启 uci-defaults/S97 自愈/产物 rootfs 四处硬断言
+#     只认 HE160(5G)/HE40(2.4G)，VHT/HT/NOHT 等非 HE 一律收敛或拒编。
+#   🔴 R407 实证：主题仓 v1.0.62 已发三模式包；本仓按 compat.apk.MODE 具体 tag 直链拉对应包，
+#     mode 轨真包 11 文件树 / apply 自建 conffile / 产物 rootfs 分轨，逐项见 §3.37 ⑤-septies。
 #   🔴 R406 命名：产物 <机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}；
 #     每机型 3 模式 × 2 用途 = 6 包、不带大小标识、时间精确到分；tag 只作下载直链。
 #   🔴 R405 主题仓建议：每内核出三个模式主题包、按模式拉对应包、主题包零配置下发；
@@ -491,7 +497,7 @@ jobs:
           #   （defconfig 必删）+ 单机型 case 缺 mr3000d-ci，已在 nwrt/config/gen-config.sh 修。
           # R198 / #41 复盘：主题仓 R347 把 6.18 主件断言从 .ut 口径对齐合包真值
           #   （.htm 独立界面三页 / 零 .ut / 不要 www/ztjm 静态页），包内容与解包链均未动。
-          #   固件仓两件接线补丁为 R348 结构（主件 28e2f720… / 转发版 ce4ae536…）；
+          #   固件仓两件接线补丁为 R348 结构（主件 28e2f720… / 转发版 9cdfb981…）；
           #   🔴 R221-K：主件已同步主题仓 R384 6.18 副本（4 类断言：SSID / lan_proto / 三角色主机名），
           #   结构与 34 项映射不变、sha 由 9f937a9f… → 28e2f720…；转发版/shim 未动。
           #   🔴 R221-V：主题仓 main 的 6.18 主件已进 R393/R396（sha 95d4673f…），
@@ -802,7 +808,40 @@ jobs:
           #   真 make 成功后对最终 rootfs 逐项验「主题界面确实进了固件」，缺一停编；
           #   从此「刷完没界面」先由编译自己排除，不再让用户刷完才发现。
           ROOT="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)"
+          # 🔴 R407 分轨（主题仓 v1.0.62 三模式包已发版，mode 轨真包装机树与旧合包完全不同）：
+          #   mode 轨包不装 /www/index.html、WDS 主/客包不带 ap.htm、不带 ztjm-role 引擎与 S96；
+          #   一律按 mode/suite 分别验真值，拿旧合包清单验新包会在编译末尾误拒编。
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" 2>/dev/null | head -1)"
           if [ -n "$ROOT" ] && [ -d "$ROOT" ]; then
+            if [ "$PKG_TRACK" = "mode" ]; then
+              case "${{ matrix.mode }}" in
+                ap) MP=ap.htm ;; wds-master|wds-client) MP=wds.htm ;; *) MP=ap.htm ;;
+              esac
+              for q in www/ztjm.html www/luci-static/ztjm/$MP www/cgi-bin/ztjm-data www/cgi-bin/ztjm-entry \
+                       etc/config/ztjm etc/config/uhttpd etc/config/wireless \
+                       usr/lib/ztjm/ztjm-entry-index.html etc/init.d/nwrt-entry-heal; do
+                [ -s "$ROOT/$q" ] || { echo "::error::R407 产物 rootfs 缺 $q（mode 轨真值没进固件）"; exit 1; }
+              done
+              grep -q 'ztjm-entry' "$ROOT/www/ztjm.html" || { echo "::error::R407 产物 rootfs 的 /www/ztjm.html 未指向分流 CGI"; exit 1; }
+              grep -qF "/luci-static/ztjm/$MP" "$ROOT/www/cgi-bin/ztjm-entry" || { echo "::error::R407 产物 rootfs 的 ztjm-entry 未固化到 $MP（拉错模式包）"; exit 1; }
+              grep -qF "list index_page 'ztjm.html'" "$ROOT/etc/config/uhttpd" || { echo "::error::R407 产物 rootfs uhttpd 根入口未固化 ztjm.html"; exit 1; }
+              grep -qF 'config wifi-device' "$ROOT/etc/config/wireless" || { echo "::error::R407 产物 rootfs 缺编译期 radio 段"; exit 1; }
+              # 🔴 R408 · 用户定调「无线一定要 AX 模式，其它模式不要」→ 产物层第四道硬断言
+              ! grep -qE "option htmode '(VHT|HT|NOHT|11a|11g|11ac|11n)" "$ROOT/etc/config/wireless" \
+                || { echo "::error::R408 产物 rootfs 的 wireless 混入非 AX 的 htmode（只允许 HE160/HE40）"; exit 1; }
+              grep -qF "option htmode 'HE160'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 5G 未固化 HE160"; exit 1; }
+              grep -qF "option htmode 'HE40'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 2.4G 未固化 HE40"; exit 1; }
+              echo "[rootfs] R408 AX-only 实证：产物 wireless 仅 HE160/HE40，其它模式不要 ✅"
+              # 🔴 R408 补记 · 用户补充定调：WDS 只开 5G（2.4G 整段关）/ AP 双频全开。
+              #   产物层逐段实证 radio + iface 的 disabled，防运行期 wifi config / reload 把 2.4G 带起来。
+              case "${{ matrix.mode }}" in ap) D24=0 ;; wds-master|wds-client) D24=1 ;; *) D24=0 ;; esac
+              python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-dualband.py" "$ROOT/etc/config/wireless" "$D24" \
+                || { echo "::error::R408 补记 产物 rootfs 双频开闭与模式不符（WDS 只开 5G / AP 双频全开）"; exit 1; }
+              for q in usr/sbin/ztjm-role etc/rc.d/S96ztjm-role etc/uci-defaults/34_ztjm-entry-guard; do
+                [ ! -s "$ROOT/$q" ] || { echo "::error::R407 产物 rootfs 混入 $q（R405 零配置/无切换引擎）"; exit 1; }
+              done
+              echo "[rootfs] R407 mode 轨实证：v1.0.62 模式包界面 + ztjm.html 入口 + 固件仓 uhttpd/wireless/conffile + S02 自愈全在固件里 ✅"
+            else
             for q in www/index.html www/luci-static/ztjm/ap.htm www/cgi-bin/ztjm-data \
                      etc/config/ztjm usr/sbin/ztjm-role etc/rc.d/S96ztjm-role \
                      usr/lib/ztjm/ztjm-entry-index.html etc/init.d/nwrt-entry-heal; do
@@ -810,6 +849,7 @@ jobs:
             done
             grep -q 'ztjm-entry' "$ROOT/www/index.html" || { echo "::error::R221-Q 产物 rootfs 的 /www/index.html 未指向分流 CGI"; exit 1; }
             echo "[rootfs] R221-Q 产物层实证：34 项关键件 + ztjm-entry 根入口 + S02 自愈都在固件里 ✅"
+            fi
           # 🔴 R221-X：openssl / S97 由软诊断升为**产物层硬断言**。
           #   #1436 实机仍报「admin 密码错误」「无无线」，而编译期 .config 断言全过；
           #   软诊断（warning）只提示、不停编，等于把「到底进没进固件」推给用户刷完才发现。
@@ -847,7 +887,13 @@ jobs:
           [ -x "$ROOT/etc/uci-defaults/99-nwrt-mode-profile" ] || { echo "::error::R222-B 产物 rootfs 模式 uci-defaults 不可执行"; exit 1; }
           grep -qF "MODE_ID='${{ matrix.mode }}'" "$ROOT/etc/ztjm/mode-profile.env" || { echo "::error::R222-B 产物 rootfs 模式 ID 不符"; exit 1; }
           grep -qF 'network.lan.ipaddr="$MODE_IP"' "$ROOT/etc/uci-defaults/99-nwrt-mode-profile" || { echo "::error::R222-B 产物 rootfs 缺 network 真值下发"; exit 1; }
-          grep -q 'data-tab="mode" hidden' "$ROOT/www/luci-static/ztjm/admin.htm" || { echo "::error::R222-B 产物 rootfs 模式页签未锁定"; exit 1; }
+          if [ "$PKG_TRACK" = "mode" ]; then
+            # R407：R405 三模式包 admin.htm 天然无切换模式页签/按钮，反向核验即锁定
+            ! grep -qE 'data-tab="mode"|data-ztjm-role=' "$ROOT/www/luci-static/ztjm/admin.htm" \
+              || { echo "::error::R407 产物 rootfs 的 admin.htm 混入切换模式页签/按钮"; exit 1; }
+          else
+            grep -q 'data-tab="mode" hidden' "$ROOT/www/luci-static/ztjm/admin.htm" || { echo "::error::R222-B 产物 rootfs 模式页签未锁定"; exit 1; }
+          fi
           echo "[rootfs] R222-B 配置自有实证：${{ matrix.mode }} 的 mode-profile.env + 99-nwrt-mode-profile + 页签锁定都在固件里 ✅"
 
           else
@@ -959,7 +1005,7 @@ jobs:
             echo "   真值源 = 主题仓最新设置清单 R386（含 R387~R403 补编）+ 5.4.213 三份备份语义真值，逐字存在 \`nwrt/config/ztjm-mode-profiles/\`。"
             echo "   🔴 R405 主题仓建议已采纳：每内核出三个模式主题包、按模式拉对应包；主题包不再下发任何配置（全归固件仓）。"
             echo "   故本仓双轨：清单 mode_packages 到位即按模式切 ztjm-theme-<模式>-*.apk；未发版仍走权威合包（不是三份不同的主题包），发版零改仓自动生效。"
-            echo "   线上实证：/releases/latest 仍是 v1.0.61 单合包、主题仓 HEAD 未变，R405 三模式包尚未发版；"
+            echo "   🔴 R408：每次编译都拉 /releases/latest 最新主题包、**不写死版本**；v1.0.62 仅 R407 时点实证。"
             echo "   ⚠ 下文 R221 及之前各小节里「3 套 / 6 份」「不分 WDS/AP 模式」「切换与配置全由主题包」「输 IP 默认 AP 再切模式」"
             echo "   等表述均为**旧单包切换架构的历史口径，已作废**，仅作修复记录保留；现行判据见清单 §3.37 / 主日志 ## R222-A。"
             echo "🔴 **刷之前必看：本仓固件是 64 位（aarch64 / ARM64）系统**。必须先下载本仓库 \`最新UBOOT-RAX3000Q-VS010X64/\` 目录里的"
@@ -975,7 +1021,8 @@ jobs:
             echo "| 系统版本 | **OpenWrt 25.12**（主线 SNAPSHOT：CONFIG_VERSION_NUMBER 未设 / VERSION_DIST=OpenWrt / CONFIG_VERSION_CODE=WDS-AP-UBNT-6.18NSS / CONFIG_USE_APK=y） |"
             echo "| 内核版本 | **Linux 6.18.64**（KERNEL_PATCHVER:=6.18 + LINUX_VERSION-6.18=.64） |"
             echo "| NSS 卸载 | 12.2-156 + LOW（256MB 红线） |"
-            echo "| 主题包 | 编译期读主题仓 latest-release.json 权威清单 + API 精确资产，**不写死版本**；本轮真 tag 见固件内 /etc/ztjm-release 与 Release 正文「本轮锁定」行 |"
+            echo "| 主题包 | **R408 每轮强制最新、不写死版本**：权威清单 + API 权威 tag + 具体 tag 直链；清单 tag≠权威 latest 即拒编；本轮真 tag 见 /etc/ztjm-release |"
+            echo "| 无线模式 | **R408：一定要 AX，其它模式不要**（5G HE160 / 2.4G HE40），编译期/首启/S97/产物层四处硬断言 |"
             echo "🔴 R406 六段式命名（不带大小标识）：\`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>\`，"
             echo "   AP/W-Z/W-K=三模式、UBOOT=U-Boot 救援页首次刷(.ubi UBI 卷)/SYS=系统内升级(.bin)、时间精确到分(北京时间)；"
             echo "   每机型 3 模式 × 2 用途 = 6 包，3 机型共 18 份；Release tag 仍是 \`25.12-6.18.64-<批次>\`，只作下载直链与版本锚点，不是文件名前缀。"
@@ -1039,7 +1086,7 @@ jobs:
             echo "| WDS 客 client | .242/22 | 连 WDS-Z / WDS123456 / sta+wds 1（可锁 bssid/信道） | 整段关 | 关闭 | 关 | STP 开（R370）；主机名 WDS-K；下挂终端从上级 DHCP 拿 IP |"
             echo "| AP ap（默认） | .241/22 | AP_WIFI / 12345678 / psk2+ccmp / 纯 ap (HE160) | AP_WIFI / HE40 | 关闭 | 关 | STP 关（R370 角色自适应）；主机名 AP-<本机 MAC>；下发无线侧 DHCP Offer 拦截 |"
             echo ""
-            echo "三模式共同：network.lan.proto=static / psk2+ccmp / 仅 AX / 28dBm / 自动信道 / CN / 上海时区 / IPv6 关 / NTP 172.10.10.254 / 24h / 回滚 30s；STP 与 DHCP Snooping 按角色区分（AP: 关/开；WDS 主客: 开/不下发）。"
+            echo "三模式共同：network.lan.proto=static / psk2+ccmp / **仅 AX（R408 定调，其它模式不要）** / 28dBm / 自动信道 / CN / 上海时区 / IPv6 关 / NTP 172.10.10.254 / 24h / 回滚 30s；STP 与 DHCP Snooping 按角色区分（AP: 关/开；WDS 主客: 开/不下发）。"
             echo "🔴 R222-A / 现行口径（清单 §3.37）：每包锁一个 role，输 IP 按 role 分流直接进该模式界面；系统后台不再跨模式切换；"
             echo "   每包出厂即锁 role（ap/master/client）+ 本仓 uci 真值，输 IP 直接该模式界面；主件已同步 R396 断言（sha 95d4673f… / R221-V）。"
             echo "🔴 **LED 绿灯全部由本固件仓自己解决，主题仓不再管**：开机静态绿由本仓三份 DTS 存档（led-boot/led-running 指绿 + default-state=on）"
@@ -1048,7 +1095,7 @@ jobs:
             echo "🔴 **性能底线（用户 R209 点名）**：无线信号**满格**（本机型专属 BDF 逐字节注入）、"
             echo "无线速率**满速**与有线数据**满速**（NSS 12.2+LOW / nss-tools-dwmac / ath11k 双固件 / 无线 offload）；"
             echo "编译期 6.6 段 12 项 A 级硬校验 + 回读步机型专属 BDF（NWRT_DEVICE 判机型）+ Assemble 步 4 项满速件/12.5 红线回读，掉档即停编。"
-            echo "逐项真值见 \`VS010-6.18-配置清单-R179.md\` §3.37 与 \`最新配置清单-R405.md\`；仓库首页 README 现行口径段同款说明。"
+            echo "逐项真值见 \`VS010-6.18-配置清单-R179.md\` §3.37 与 \`最新配置清单-R408.md\`；仓库首页 README 现行口径段同款说明。"
             echo ""
             echo "构建结果：\`${{ needs.build.result }}\`"
             echo ""
@@ -1076,7 +1123,7 @@ jobs:
             echo "对端 \`iperf3 -s\` 由本仓 R221-U S99 固化服务端自带，两端刷同批次 WDS 主/客包点「⇅ 测速」即出值，无需手动起；绝不编造 Mbps。"
             echo "🔴 别在刷机后用包管理器补装 iperf3（离线无索引，会踩 no such package）；测的是桥接链路吞吐，不是外网宽带。"
             echo ""
-            echo "（R217 / 实机三症状历史诊断已移入 nwrt/docs/修复日志-全量合并-R1-R179.md，现行判据见 §3.37 与最新配置清单-R405.md）"
+            echo "（R217 / 实机三症状历史诊断已移入 nwrt/docs/修复日志-全量合并-R1-R179.md，现行判据见 §3.37 与最新配置清单-R408.md）"
             echo "### TTL 串口（紫色框 · 全部真实值 · 能显示能操作）"
             echo "VS010 串口 **1.8V**，3.3V USB-TTL 必须加电平转换、禁止直连；\`ttyMSM0 115200n8\`。"
             echo "🔴 首次刷 / 救砖：U-Boot 救援页 → 固件更新 → 把 \`factory.ubi\` 写进**不用的那个系统槽**（UBI 卷，不是普通 raw .bin；别改扩展名、别按 .bin 整片写 mtd），另一个槽留退路；首次别勾保留配置。"

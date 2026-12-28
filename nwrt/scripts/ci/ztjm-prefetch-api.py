@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 # R405 对接版 · ZTJM 主题包预下载：优先按编译模式拉【对应模式主题包】，兼容现行权威合包
+# 🔴 R408 用户定调：每次编译都拉主题仓 /releases/latest 的最新安装包，**永不锁版本**。
+#   v1.0.62 只是 R407 时点实证（历史留痕），不是写死常量：权威 tag 由 authoritative_tag()
+#   每轮从 API/atom 动态取，清单 tag / 资产版本串 / 具体 tag 直链都必须等于它。
+# 🔴 R407 实证对接（主题仓 R407 时点已发三模式包）：三模式包名由 mode_packages 给出，
+#   compat 真值在 compat.apk.MODE（不是 compat.MODE）；assets.apk[包名] 同时给
+#   url（具体 tag 直链，优先）/ latest_url（兜底）/ name / sha256 / size。
 # 🔴 主题仓 R405 建议（本轮采纳）：每内核出三个模式主题包，固件仓按模式拉对应包，
 #   从 latest-release.json 读 mode_packages / assets[apk][<包名>].latest_url /
 #   recommended[apk][<包名>] / compat.MODE；不再按 v<VERSION> 拼固定名、不再找 ztjm-suite。
@@ -114,6 +120,7 @@ try:
     if not auth_tag:
         die('R250 严格最新：API 与 atom 权威 latest 均不可达，无法证明清单是最新 Release（可能仍是 CDN 缓存的老清单）')
     auth_ver = auth_tag.lstrip('v')
+    print('[ztjm-pre] ⓪ R408 本轮权威 tag（动态取，永不锁版本）=%s / 来源=%s' % (auth_tag, auth_src))
     # ---- ① 权威固定清单（主题仓 release.yml 每次发版生成，永远指向最新 Release）----
     info = None; ctag = ''; cname = ''; csha = ''; csize = 0; src = ''
     track = 'suite'; pkg_key = 'ztjm-suite'; latest_url = ''
@@ -122,7 +129,8 @@ try:
         ctag = info.get('tag', '')
         grp = (info.get('assets') or {}).get('apk', {}) or {}
         mp = info.get('mode_packages')
-        compat_mode = (info.get('compat') or {}).get('MODE') or {}
+        compat_apk = (info.get('compat') or {}).get('apk', {}) or {}
+        compat_mode = compat_apk.get('MODE') or {}
         # ---- R405 mode 轨：清单给出三模式包名 → 按本次 matrix.mode 精确选一个 ----
         if isinstance(mp, (list, dict)) and mp and MODE in MODE_SLUG:
             if isinstance(mp, dict): keys = list(mp.keys())
@@ -131,13 +139,21 @@ try:
             cand = [k for k in keys if slug in k and not (slug == 'ap' and 'wds' in k)]
             if len(cand) != 1: die('R405 清单 mode_packages 无法唯一定位 %s（候选=%s）' % (slug, cand))
             pkg_key = cand[0]
-            if isinstance(compat_mode, dict) and compat_mode.get(MODE) and compat_mode[MODE] != pkg_key:
-                die('R405 compat.MODE[%s]=%s 与 mode_packages 定位 %s 不一致' % (MODE, compat_mode[MODE], pkg_key))
+            # R407：compat.apk.MODE 的键是【包名】不是固件模式名；值 = 该包的 latest_url。
+            #   主题仓 R406 处置明确「固件仓 SDK 仍从 compat.MODE 取精确 URL」，这里逐字核验。
+            if isinstance(compat_mode, dict) and compat_mode.get(pkg_key):
+                if compat_mode[pkg_key] != str((grp.get(pkg_key) or {}).get('latest_url') or ''):
+                    die('R407 compat.apk.MODE[%s]=%s 与 assets.apk[%s].latest_url 不一致（拒绝信任自相矛盾的清单）'
+                        % (pkg_key, compat_mode[pkg_key], pkg_key))
+                print('[ztjm-pre] R407 compat.apk.MODE[%s] 与 latest_url 一致（主题仓口径：唯一拉包依据）' % pkg_key)
+            elif compat_mode:
+                die('R407 compat.apk.MODE 缺 %s 键（无法按主题仓口径取精确 URL）' % pkg_key)
             a = grp.get(pkg_key) or {}
             cname = a.get('name', '') or a.get('latest_name', '')
             csha = (a.get('sha256') or '').strip().lower()
             csize = int(a.get('size') or 0)
             latest_url = str(a.get('latest_url') or '')
+            tag_url = str(a.get('url') or '')
             rec = (info.get('recommended') or {}).get('apk', {})
             recv = rec.get(pkg_key, '') if isinstance(rec, dict) else ''
             if isinstance(recv, dict): recv = recv.get('name', '')
@@ -171,6 +187,11 @@ try:
                 die('清单 version=%s 与资产名 %s 不匹配（拒绝信任说谎的清单）' % (v, cname))
         else:
             if not csha: die('R405 mode 轨缺 assets.apk[%s].sha256（拒绝无校验和的模式包）' % pkg_key)
+            # R407：mode 轨同样校验资产名版本串 == 权威版本（防 CDN 老清单 / 清单与资产串档）
+            if ('-' + auth_ver + '-') not in cname and ('_' + auth_ver + '-') not in cname:
+                die('R407 模式包资产名 %s 不含权威版本 %s（清单与资产串档）' % (cname, auth_ver))
+            if tag_url and ('/releases/download/v%s/' % auth_ver) not in tag_url:
+                die('R407 清单 url=%s 不是具体 tag v%s 直链（拒绝依赖 latest CDN 缓存）' % (tag_url, auth_ver))
         # 5.4 R336 格式契约硬隔离（6.18 侧只接 apk / apk-tools）
         f = (info.get('formats') or {}).get('apk')
         if isinstance(f, dict):
@@ -219,8 +240,10 @@ try:
     # asset id 通道仍兜底；包体真值由清单 sha256 + 同名 .sha256 资产三方锁定。
     p = os.path.join(dest, name)
     bdl = str(a.get('browser_download_url') or '')
-    if track == 'mode' and latest_url and latest_url.startswith('https://'):
-        dl = latest_url   # R405：清单给的精确 latest_url，不按 v<VERSION> 拼名
+    if track == 'mode' and tag_url and tag_url.startswith('https://') and tag_url.endswith(name):
+        dl = tag_url   # R407：优先清单给的具体 tag 直链（不经 latest CDN 缓存）
+    elif track == 'mode' and latest_url and latest_url.startswith('https://') and latest_url.endswith(name):
+        dl = latest_url  # R407：具体 tag 直链缺失时，compat.MODE 的 latest_url 兜底
     else:
         dl = bdl if ('/releases/download/%s/' % auth_tag) in bdl else '%s/releases/download/%s/%s' % (BASE, auth_tag, name)
     try:
@@ -262,6 +285,7 @@ try:
         'ZTJM_AUTH_TAG=' + auth_tag, 'ZTJM_AUTH_SOURCE=' + auth_src,
         'ZTJM_MODE=' + MODE, 'ZTJM_PACKAGE_TRACK=' + track,
         'ZTJM_MODE_PACKAGE=' + pkg_key, 'ZTJM_LATEST_URL=' + latest_url,
+        'ZTJM_MODE_TAG_URL=' + (tag_url if track == 'mode' else ''),
         'ZTJM_PKG=%s|%s|%s' % (pkg_key, name, sha)]) + '\n')
 except SystemExit: raise
 except Exception as e:

@@ -26,6 +26,22 @@ heal_once() {
     /sbin/wifi config >/dev/null 2>&1 || true
     logger -t nwrt-wifi-heal 'R221-X 射频就绪后补 wifi config：已生成 wifi-device(radio) 探测段'
   fi
+  # 🔴 R408 用户定调「无线一定要 AX 模式，其它模式不要」：wifi config 探测产物或运行期
+  #   写入若带 VHT/HT/NOHT 等非 HE htmode，按 band 归一回 5G HE160 / 2G HE40；只改 htmode
+  #   一项，不写 SSID / 密码 / 加密 / 模式 / uci 业务项（沿用 R405 边界），不改编译期真值。
+  if grep -q '^config[[:space:]]*wifi-device' "$CONF" 2>/dev/null; then
+    _axfix=0
+    for _d in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-device$/\1/p'); do
+      _hm=$(uci -q get "wireless.$_d.htmode" 2>/dev/null || true)
+      case "$_hm" in HE20|HE40|HE80|HE160) continue ;; *) ;; esac
+      _bd=$(uci -q get "wireless.$_d.band" 2>/dev/null || true)
+      case "$_bd" in 5g) _new=HE160 ;; 2g) _new=HE40 ;; *) _new=HE160 ;; esac
+      uci -q set "wireless.$_d.htmode=$_new"
+      logger -t nwrt-wifi-heal "R408 AX-only 归一：wireless.$_d.htmode -> $_new（拒绝非 AX 模式）"
+      _axfix=1
+    done
+    [ "$_axfix" = "1" ] && uci -q commit wireless
+  fi
   # ② 有 wifi-iface 段但无 wlan* 接口 → 一次 wifi reload 让 VAP 落地
   if grep -q '^config[[:space:]]*wifi-iface' "$CONF" 2>/dev/null \
      && ! ip -o link show 2>/dev/null | grep -qE ': (wlan|phy[0-9]+-ap)[0-9]*:'; then

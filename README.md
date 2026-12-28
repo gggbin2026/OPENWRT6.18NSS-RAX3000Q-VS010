@@ -18,6 +18,17 @@
 > 全部由固件仓编译期固化（uhttpd `index_page=ztjm.html`、shadow、wireless radio 段、网络、主机名、NTP、时区）。
 > 线上实证 `/releases/latest` 仍是 **v1.0.61 单合包**、主题仓 HEAD 未变，R405 三模式包**尚未发版**：
 > 本仓双轨兼容——发版即自动切 mode 轨，未发版仍走现行权威合包轨，编译链不挂、无歧义。
+> 🔴 **R408 用户定调**：① **每次编译都拉主题仓 `/releases/latest` 的最新安装包，永不锁版本**
+> （`v1.0.62` 只是 R407 时点实证；权威 tag 每轮动态取，清单 tag≠权威 latest 即拒编，本轮真 tag 见 `/etc/ztjm-release`）；
+> 🔴 **R408 补记**：**WDS 模式 2.4G 关闭、只开启 5G；AP 模式 2.4G 和 5G 都开启**，
+> 由 `check-dualband.py` 在编译期与产物 rootfs 逐段实证 `disabled`，口径见 `最新配置清单-R408.md` 9.4。
+> ② **无线一定要 AX 模式，其它模式不要**（5G `HE160` / 2.4G `HE40`，编译期 wireless + 首启 uci-defaults +
+> S97 自愈 + 产物 rootfs 四处硬断言，非 HE 一律收敛或拒编）。逐项落点见 `最新配置清单-R408.md` 二-quater。
+> 🔴 **R407 实证（2026-12-28）**：主题仓 **`v1.0.62` 已发版**（HEAD `08edb8f1…`、
+> 36 件资产、三份 `ztjm-theme-<模式>-1.0.62-r1.apk`），本仓已自动切 mode 轨并修掉 5 处
+> 「不改必拒编」硬伤（`compat.apk.MODE` 取法、具体 tag 直链优先、主件真包 11 文件树断言、
+> apply mode 轨自建 conffile/天然无切换页签、产物 rootfs 分轨）。现行判据与「还需要修改/修复/优化」
+> 审阅清单见 **`最新配置清单-R408.md`** 第九节，逐项修法与实桩见 **本仓主日志 `## R407` 章节（另导出可读日志）**。
 > ⚠ 下文 R221 及之前历史小节里「3 套 / 6 份」「不分 WDS/AP 模式」「切换与配置全由主题仓解决」
 > 「输 IP 默认 AP 再切模式」均为**旧单包切换架构口径，已作废**，仅作修复记录保留。
 > 现行逐项真值见 **[`VS010-6.18-配置清单-R179.md`](VS010-6.18-配置清单-R179.md) §3.37** 与主日志 `## R222-A`。
@@ -26,7 +37,7 @@
 > `/etc/uci-defaults/99-nwrt-mode-profile`（首次开机 `uci set` network / system / dhcp / wireless
 > 业务真值后 commit）；**不覆盖整份 `/etc/config/network`、不写 radio 探测段**，避开 6.18 DSA 与
 > R221-X 的射频时序坑。主题仓现行权威合包为 **v1.0.61**（单包，9 套各拉同一包），
-> 逐项真值另见 **[`最新配置清单-R405.md`](最新配置清单-R405.md)**。
+> 逐项真值另见 **[`最新配置清单-R408.md`](最新配置清单-R408.md)**。
 > **R222-C 现行补充（用户定调）**：WDS 主 IP `.241`、WDS 客户端 IP `.242`、AP 模式 IP `.241`；
 > **IP 在系统后台修改后可以保存**（`cfgsave` 写 `ztjm.global.ip_*` + `/etc/ztjm/user-config` 标记，
 > 本仓 `99-nwrt-mode-profile` 见该标记即整体跳过、开机不 force 回滚，用户值优先）；
@@ -338,7 +349,7 @@ Release tag 仍是 `25.12-6.18.64-<批次>`（`YYYYMMDD-HHMM`），**只作下�
 | 项 | 现行口径 |
 |---|---|
 | 编译 | **3 机型 × 3 模式 = 9 套编译**（`vs010` / `rax3000q` / `mr3000d-ci` × `ap` / `wds-master` / `wds-client`），每套一次 make 同时出 **UBOOT 刷机包(factory.ubi) + 同模式系统升级包(sysupgrade.bin) = 18 份固件** |
-| 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；不写 `/etc/config/network`、`/etc/config/system` 等配置（**例外一**：用户 R207 点名的 `files/etc/config/ttyd`，只含 TTYD 服务项；**例外二**：R209 的 `files/etc/shadow`，只固化出厂 root 密码 hash，**不是 UCI 配置**；二者都不碰 IP/掩码/NTP/24h/主题/界面）。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地；R197 起显式 `chmod +x` 并按官方 `ADBd` deflate 口径还原压缩层；R198 起接线补丁对齐主题仓 R347 `.htm` 独立界面真值；**现行（R212）两件接线补丁逐字节同步主题仓 R348**（主件 `9f937a9f…` / 转发版 `ce4ae536…`，34 项映射） |
+| 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；不写 `/etc/config/network`、`/etc/config/system` 等配置（**例外一**：用户 R207 点名的 `files/etc/config/ttyd`，只含 TTYD 服务项；**例外二**：R209 的 `files/etc/shadow`，只固化出厂 root 密码 hash，**不是 UCI 配置**；二者都不碰 IP/掩码/NTP/24h/主题/界面）。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地；R197 起显式 `chmod +x` 并按官方 `ADBd` deflate 口径还原压缩层；R198 起接线补丁对齐主题仓 R347 `.htm` 独立界面真值；**现行（R212）两件接线补丁逐字节同步主题仓 R348**（主件 `9f937a9f…` / 转发版 `9cdfb981…`，34 项映射） |
 | 主题与配置 | 编译期拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（34 项映射 + S96 开机链）；随后由本仓 `apply-mode-profile.sh` 按模式覆写 **`/etc/ztjm/role` / `mode-locked` / `/etc/config/ztjm`** 并锁定模式页签 —— **配置由固件仓自己解决，刷完即该模式，无需切换** |
 | 🔴 性能底线（用户 R209 点名） | 无线信号**满格**（本机型 **2 份**专属 BDF 逐字节强制注入，三机型共 6 份，魔数 `QCA-ATH11K-BOARD`）、无线速率**满速**与有线数据**满速**（NSS 12.2 + LOW / `nss-tools-dwmac` / `nss-firmware` / ath11k 双固件 / 无线 offload）；6.6 段 12 项 A 级硬校验 + 回读步「机型专属 BDF + 满速件」双回读，掉档即停编 |
 | 清理 | 仓库级全局只留最新 5 条编译条目（含其他来源）、成功后只留 5 个固件目录 |

@@ -43,7 +43,7 @@ ck('② 全部 run 块 bash -n',not bad,bad)
 ck('② 含表达式 run 块 <20000',not over,over)
 SCR=['nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/ztjm-prefetch-api.py','nwrt/scripts/ci/ztjm-fetch-apk.sh',
      'nwrt/scripts/ci/stage-vendor-dl.sh','nwrt/scripts/ci/inject-bdf.sh','nwrt/scripts/ci/inject-dts.sh',
-     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/config/gen-config.sh',
+     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/scripts/ci/check-dualband.py','nwrt/config/gen-config.sh',
      'nwrt/scripts/ci-gate.sh','nwrt/scripts/clean-logs.sh','nwrt/scripts/consolidate-logs.py','nwrt/scripts/check-principles.py']
 ck('③ 关键脚本全在',all(ex(x) for x in SCR),[x for x in SCR if not ex(x)])
 sbad=[x for x in SCR if x.endswith('.sh') and subprocess.run(['bash','-n',str(R/x)],capture_output=True).returncode]
@@ -224,8 +224,8 @@ ck('⑯ build.yml 不再调用 ztjm-preflight.sh（无第二套拉最新链）',
 ck('⑯ ZTJM 单包接入一步 + ZTJM_STRICT=1',bool(_su) and "ZTJM_STRICT: '1'" in y and y.count('ztjm-fetch-apk.sh')==2)
 ck('⑯ 摆放定制层检查主件+转发版+shim 三件',
    all(k in _ly for k in ('ztjm-install-suite.sh','ztjm-fetch-apk.sh','ztjm-apk-extract-shim.py')) and 'ztjm-preflight.sh' not in _ly)
-ck('⑯ 主件 = R405 双轨版 sha 锚点（主题仓不改固件仓文件）',hashlib.sha256(_i.encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3')
-ck('⑯ 转发版与主题仓 6.18 现行版逐字节一致',hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+ck('⑯ 主件 = R405 双轨版 sha 锚点（主题仓不改固件仓文件）',hashlib.sha256(_i.encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee')
+ck('⑯ 转发版 = R407 本仓消歧版 sha 锚点',hashlib.sha256(_k.encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb')
 ck('⑯ 主件带 34 项映射 + R336 ADBd + R332~R339 硬断言 + S96 开机链',
    all(k in _i for k in ('34 项装机映射','S96ztjm-role','ln -sfn','R326 出厂','cfgget) cfgget','cfgsave) cfgsave','data-cfg-dirty','ZTJM_STRICT','shutdown_audit()',"option ssid_5g 'WDS-Z'",'lan_fallback_check()','R335','R336','R338','R339','R347','ADBd','apk extract','ZTJM_APK_BIN')))
 ck('⑯ 关 IPv6/LED 只读回读仍在且含主题包落地判据',
@@ -295,7 +295,7 @@ ck('⑲ 预下载脚本带 GH_TOKEN / API asset / sha256 / size 校验（不写�
    'application/octet-stream','hashlib.sha256','.sha256','release-stamp.txt','int(a'))
    and all(k not in _py for k in ('uci','apk add','opkg install','mediaurlbase')))
 ck('⑲ 主件 = R405 双轨版 + 两份 workflow/门禁一致 + 无旧跳过残留',
-   hashlib.sha256(_i.encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+   hashlib.sha256(_i.encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and 'board-$dev.$ext" optional' not in _p and 'R92 BDF 源缺失/为空 $s（board-fallback 没补齐？）' not in _b)
@@ -337,9 +337,9 @@ ck('⑳ build.yml 注释 + 现行清单 + 两份 workflow/门禁一致',
 # ㉑ R195 防「5.4 接线套件误传 + 补丁包文档碎片」复发（#39 上传实锤）；R196 主件锚点同步
 _i21=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k21=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
 ck('㉑ 主件 = R405 双轨版 6.18 现行版（不是 5.4 主件）',
-   hashlib.sha256(_i21.encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3')
+   hashlib.sha256(_i21.encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee')
 ck('㉑ 转发版与主题仓 6.18 现行版逐字节一致',
-   hashlib.sha256(_k21.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+   hashlib.sha256(_k21.encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb')
 ck('㉑ 主件是 6.18/apk 口径：34 项 + R336/R348 包体校验 + R338/R339 断言齐',
    all(k in _i21 for k in ('FMT=apk','ZTJM_KERNEL=6.18','34 项装机映射','R336','R338','R339','R347',
    'ZTJM_PKG_MANAGER=apk','包体校验','34_ztjm-entry-guard','function beat()','R347','ADBd','apk extract','ZTJM_APK_BIN'))
@@ -370,8 +370,8 @@ ck('㉒ 主件 R348 认 ADBd 并调 apk extract（R339 旧 gzip-tar 单口径已
    and '期望 apk(gzip-tar 段)' not in _i)
 ck('㉒ 摆放定制层检查 shim + 三件与 R405 6.18 现行版一致',
    'ztjm-apk-extract-shim.py' in _ly
-   and hashlib.sha256(_i.encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(_k.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+   and hashlib.sha256(_i.encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(_k.encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb')
 ck('㉒ 命名 R198 + 主日志 R196 章节 + 现行清单 R196 定调行 + 两份门禁一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '## R196' in _main and 'R196' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
@@ -386,7 +386,7 @@ ck('㉓ build.yml 不依赖 git mode：chmod +x shim + 显式前缀传 ZTJM_APK_
    'chmod +x "$SHIM"' in _su23 and 'ZTJM_APK_BIN="$SHIM" \\' in _su23
    and 'git mode 100644' in _su23 and 'os.access' in _su23)
 ck('㉓ 主件 = R405 双轨版 6.18（ADBd 分支不动）',
-   hashlib.sha256(_i.encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+   hashlib.sha256(_i.encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
    and "d[:4]==b'ADBd'" in _i and 'apk extract' in _i)
 ck('㉓ 8 个补丁包元数据碎片已清（#43 上传误传，门禁 ⑬ 不红）',
    not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
@@ -401,14 +401,14 @@ ck('㉔ 主件 R347：34 项映射为 .htm 独立界面三页 / 零 .ut / 不要
    all(k in _i24 for k in ('R347 对齐合包真值','www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm',
    'www/luci-static/ztjm/admin.htm','6.18 混入 .ut','data-icon=','data-cfg-dirty'))
    and "www/ztjm/ap.htm" not in _i24 and 'apk-adb-v3(ADBd)' in _i24)
-ck('㉔ 转发版 R347 成功文案为 .htm 独立界面三页',
-   '.htm 独立界面三页' in _k24 and 'R347 对齐合包真值' in _k24)
+ck('㉔ 转发版 R407 按模式接入文案（suite 轨仍走 34 项映射）',
+   'R407 按模式接入主题包' in _k24 and '双轨判定' in _k24 and '34 项映射' in _k24)
 ck('㉔ 接入链一字未动：chmod + 显式双传 ZTJM_APK_BIN + STRICT=1 + shim v2 在位',
    'chmod +x "$SHIM"' in _su24 and 'ZTJM_APK_BIN="$SHIM" \\' in _su24
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉔ 两件接线补丁 = R405 双轨版 6.18（sha 锚点）',
-   hashlib.sha256(_i24.encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(_k24.encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+   hashlib.sha256(_i24.encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(_k24.encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb')
 ck('㉔ 主日志 ## R201 + 现行清单 R201 口径 + 舱内 0 碎片',
    '## R216' in _main and 'R203' in _cur and 'R347' in _cur and '363/363' in _cur
    and not any(ex(x) for x in ('删除清单-R196.txt','删除清单-R197.txt','删除清单-R198.txt','删除清单-R199.txt','变更.diff','补丁文件清单.txt','覆盖.sh','逐行核验说明.md')))
@@ -421,7 +421,7 @@ ck('㉕ gen-config MUST 不再含幽灵符号 CONFIG_PACKAGE_apk=y（#42 真根�
 ck('㉕ 单机型校验 case 补齐 mr3000d-ci（CUR/OTH 不再为空）',
    'mr3000d-ci) CUR=cmcc_mr3000d-ci; OTH=cucc_vs010 ;;' in _gc)
 ck('㉕ 主件 = R405 双轨版（sha 锚点）',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3')
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee')
 ck('㉕ 接入链/底座/板级/命名全不动：chmod+双传+STRICT=1+shim v2+25.12-6.18.64-<批次>',
    'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y and "ZTJM_STRICT: '1'" in y
    and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py')
@@ -442,7 +442,7 @@ ck('㉖ R199 两条修复仍在：MUST 无幽灵 apk + mr3000d-ci 单机型分�
    'CONFIG_PACKAGE_apk=y' not in _gc26 and 'CONFIG_USE_APK=y' in _gc26
    and 'mr3000d-ci) CUR=cmcc_mr3000d-ci; OTH=cucc_vs010 ;;' in _gc26)
 ck('㉖ 主件 = R405 双轨版 + 接入链 R405 口径',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉖ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
@@ -466,7 +466,7 @@ ck('㉗ gen-config 第 7 段改白名单（旧计数 ≤1 已废）',
    'luci-app 白名单 OK' in _g27 and 'BAD="$BAD $a"' in _g27
    and 'luci-app-* 出现' not in _g27 and "grep -qxF '# CONFIG_PACKAGE_luci is not set'" in _g27)
 ck('㉗ 主件 = R405 双轨版 + 接入链 R405 口径',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉗ 命名 R201 + 两份 workflow/门禁一致 + 主日志 ## R201 + 现行清单 R201',
@@ -490,7 +490,7 @@ ck('㉘ 两份 build.yml 关键核验改真值前缀 + 接入链一字未动',
    and 'chmod +x "$SHIM"' in y and 'ZTJM_APK_BIN="$SHIM" \\' in y
    and "ZTJM_STRICT: '1'" in y and 'adb_decompress' in rd('nwrt/scripts/ci/ztjm-apk-extract-shim.py'))
 ck('㉘ 主件 = R405 双轨版 + 命名 R202 + 主日志/清单 R202 + 两份门禁一致',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
    and '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _rd and '25.12-6.18.64-<批次>' in _cur
    and '## R216' in _main and '363/363' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
@@ -747,7 +747,7 @@ ck('㊳ workflow 头注释：9 套 / 18 份现行架构 + 最新配置清单 + R
    all(k in _yh for k in ('9 套 artifact 的 18 份固件','最新配置清单','R222-A'))
    and '3 套 artifact 的 6 份固件' not in _yh)
 ck('㊳ 下载页汇总：指 §3.37 / 9 套 18 份 / 满速件与 BDF 回读口径',
-   '§3.37' in _su and '最新配置清单-R405.md' in _su
+   '§3.37' in _su and '最新配置清单-R408.md' in _su
    and '3 机型 × 3 模式' in _su and 'NWRT_DEVICE 判机型' in _su and 'Assemble 步 4 项满速件' in _su
    and '3 套 / 6 份汇总' not in _su)
 ck('㊳ 固定文件 README.wds-ap / UPSTREAM-SYNC 末尾带现行门禁指针（正文不改写）',
@@ -947,9 +947,10 @@ ck('㊻ 命名 R219 + 363/363 + 主日志 ## R219 + 两份门禁/workflow 一致
 
 # ㊼ R220 / 主题仓「拉的不是最新 / 混存老包」核验：权威清单 + 精确资产 + 三方强校验，防回归
 _pp=rd('nwrt/scripts/ci/ztjm-prefetch-api.py')
-ck('㊼ prefetch 读权威清单（schema=5，唯一真值）+ 精确资产名 + 清 DEST 残留',
+ck('㊼ prefetch 读权威清单（schema=5，唯一真值）+ 精确资产名 + 清 DEST 残留 + R408 动态最新',
    all(k in _pp for k in ('/releases/latest/download/latest-release.json','schema','assets','recommended',
-      'formats','ZTJM_PKG_NAME','清残留旧包','authoritative_tag()','pkg_sha256'))
+      'formats','ZTJM_PKG_NAME','清残留旧包','authoritative_tag()','pkg_sha256',
+      'R408 用户定调','永不锁版本','R408 本轮权威 tag（动态取'))
    and 'api-assets(权威tag)' not in _pp and 'expanded_assets' not in _pp
    and "next((x for x in r.get('assets'" not in _pp)
 ck('㊼ prefetch 三方强校验：清单 tag == 权威 tag == 资产名版本 / sha == 清单 sha == .sha256 资产 / size',
@@ -966,7 +967,7 @@ ck('㊼ 现行文档口径不写死版本：权威清单 + 本轮锁定真 tag�
 ck('㊼ 命名 R220 + 363/363 + 主日志 ## R220 + 主件 R405 双轨 sha 锚点 + 两份门禁/workflow 一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R221' in _main
    and '363/363' in _cur
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
@@ -978,10 +979,12 @@ ck('㊽ publish 先 checkout 再下载产物（生成器路径存在且 out-all 
 ck('㊽ 生成下载页 step 有 env.TAG（set -eu 下不再 unbound variable）',
    (_pub[2].get('env') or {}).get('TAG')=='25.12-6.18.64-${{ needs.meta.outputs.batch }}'
    and '--tag "$TAG"' in str(_pub[2].get('run','')))
-ck('㊽ 每次编译强制最新：失败 fail-fast / 来源必须权威清单 / 拒回退旧链',
-   all(k in y for k in ('拒绝回退旧三路链','latest-release.json+api-assets','拒绝降级/混存老包'))
+ck('㊽ 每次编译强制最新 / R408 永不锁版本：失败 fail-fast / 来源必须权威清单 / 拒回退旧链',
+   all(k in y for k in ('拒绝回退旧三路链','latest-release.json+api-assets','拒绝降级/混存老包',
+      'R408 用户定调','永不锁版本','每次编译都拉 /releases/latest 最新主题包','无线一定要 AX 模式'))
    and 'unset ZTJM_LOCAL_PKG' not in y and 'ZTJM_PKG_TAG=$PKG_TAG' in y
-   and 'out/ztjm-version.txt' in y)
+   and 'out/ztjm-version.txt' in y
+   and 'v1.0.61 单合包' not in _sum and '尚未发版' not in _sum)
 ck('㊽ 旧主题安装文件已清空：nwrt/files / vendor 主题快照 / 未调用旧链脚本全不在',
    all(not (R/k).exists() for k in ('nwrt/files','nwrt/vendor/ztjm-theme'))
    and all(not (R/k).exists() for k in ('nwrt/scripts/ci/ztjm-preflight.sh','nwrt/scripts/ci/ztjm-fill-vendor.sh',
@@ -990,7 +993,7 @@ ck('㊽ 旧主题安装文件已清空：nwrt/files / vendor 主题快照 / 未�
 ck('㊽ 命名 R221 + 363/363 + 主日志 ## R221 + 主件 R405 双轨 sha 锚点 + 两份门禁/workflow 一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R221' in _main
    and '363/363' in _cur
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 
@@ -1007,8 +1010,8 @@ ck('㊾ B③ 解包前清空隔离目录 + ZTJM_FILES 指干净树 + 解前后 s
       'sha256sum -c "$DEST/pkg.sha256"','拒解包','拒落地','cp -a "$UNPACK/."'))
    and y.count('sha256sum -c "$DEST/pkg.sha256"')>=2)
 ck('㊾ B③ 主件 R405 双轨版 sha 锚点（隔离靠环境变量）',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and 'ZTJM_FILES' in rd('nwrt/scripts/ci/ztjm-fetch-apk.sh'))
 ck('㊾ B 三处现行口径 + 363/363 + 两份门禁/workflow 一致',
    all(k in _cur for k in ('B（一次性）','no-cache','sha256sum -c','不缓存'))
@@ -1029,8 +1032,8 @@ ck('㊿ 拉最新包通道五件套齐且主件 = R405 双轨版 sha 锚点',
    all(ex(x) for x in ('nwrt/scripts/ci/ztjm-prefetch-api.py','nwrt/scripts/ci/ztjm-install-suite.sh',
       'nwrt/scripts/ci/ztjm-fetch-apk.sh','nwrt/scripts/ci/ztjm-apk-extract-shim.py',
       'nwrt/scripts/ci/make-release-page.py'))
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and 'latest-release.json+api-assets' in y and '拒绝回退旧三路链' in y)
 ck('㊿ 本仓自有 TTL/TTYD/shadow 实体仍在（非主题包内容，用户明确要的功能）',
    all(ex(x) for x in ('nwrt/config/ttl-login.sh','nwrt/config/ttyd.config','nwrt/config/shadow.default'))
@@ -1066,8 +1069,8 @@ ck('㊿ build.yml 收回单一可信源 + ZTJM_AUTH_SOURCE 交叉校验 + 拒其
    and '拒绝回退旧三路链' in y and 'unset ZTJM_LOCAL_PKG' not in y
    and '"api-assets(权威tag)"' not in y)
 ck('㊿ 主件 R405 双轨 sha 锚点 + 363/363 + 主日志 ## R221-C 修复轮 + 清单 §3.14 + 两份一致',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and '363/363' in _cur and '## R221-C 修复轮' in _main and '§3.14' in _cur
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
@@ -1290,16 +1293,16 @@ _ck=rd('VS010-6.18-配置清单-R179.md'); _home=rd('nwrt/README.home.md')
 ck('㊿·R221-K/R405 主件 R405 双轨版：4 类断言齐 + 无旧断言 + 新 sha 锚点同步',
    all(k in _i25 for k in ("option ssid_5g 'WDS-Z'","option lan_proto 'static'",'hn="AP-$mid" ;;','hn="WDS-Z" ;;','hn="WDS-K" ;;'))
    and all(k not in _i25 for k in ("option ssid_5g 'WDS_AP'","option lan_proto 'dhcp_fallback'",'WDS_Z-\$mid','WDS_C-\$mid'))
-   and hashlib.sha256(_i25.encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and y.count('9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3')==0
+   and hashlib.sha256(_i25.encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and y.count('9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee')==0
    and 'R221-K：主件已同步主题仓 R384' in y)
 ck('㊿·R221-K 现行清单 §3.23 真值齐 + 历史段加勘误指针 + 不照抄旧值',
    all(k in _ck for k in ('3.23 🔴 R221-K','AP_WIFI','WDS-Z','WDS123456','psk2+ccmp','WDS-K','lan_proto','static',
-       '9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3','R221-K 勘误','§3.23'))
+       '9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee','R221-K 勘误','§3.23'))
    and 'R213 消歧（R221-K 起作废）' in _ck)
 ck('㊿·R221-K 主日志：头部 R221-K 现行速查 + ## R221-K 章 + 历史 sha 留痕',
    'R221-K 现行口径权威速查' in _mh and '## R221-K ·' in _main
-   and '9f937a9f…' in _mh and '9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3' in _main
+   and '9f937a9f…' in _mh and '9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee' in _main
    and 'R221-C 历史速查块' in _mh)
 ck('㊿·R221-K 首页 / 首页副本 / 下载页 / 汇总四处同口径换 R384 真值 + 旧流程勘误',
    all(all(k in t for k in ('AP_WIFI','WDS-Z','psk2+ccmp','R221-K','WDS-K')) for t in (_rd_r,_home,_page,_sum))
@@ -1308,7 +1311,7 @@ ck('㊿·R221-K 首页 / 首页副本 / 下载页 / 汇总四处同口径换 R38
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml'))
 ck('㊿·R221-K 363/363 + 两份门禁一致 + 编译链其余零改动（转发版/shim sha 不动）',
    '363/363' in _cur and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb')
 
 # ㊿·R221-L 编译失败修复：NSS ECM 硬依赖豁免（防回归），5 项
 _cs3=rd('nwrt/config/common.seed'); _fs3=rd('nwrt/config/flyfish-6.18-nss.seed')
@@ -1327,8 +1330,8 @@ ck('㊿·R221-L 清单 §3.24 / §3.22 消歧 + 主日志 ## R221-L + README 现
    '3.24 🔴 R221-L' in _cur and '49 条真禁拉' in _cur and '51872645838' in _cur
    and '## R221-L' in _main and 'R221-L 编译失败修复' in _rd_r and '51872645838' in _rd_r)
 ck('㊿·R221-L 主件 R405 双轨 sha 锚点与编译链其余口径',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㊿·R221-L 363/363 + principles 口径未变 + 全量干净树',
@@ -1357,8 +1360,8 @@ ck('㊿·R221-M 原满速护栏一个不松：A级12项 / R211四项 / 12.5-MEDI
 ck('㊿·R221-M 三源 CONFIG 开关零改动（51 条 off 一字未删）+ 两件主件 sha 未动',
    all(len([l for l in t.splitlines() if l.startswith('# CONFIG_') and l.endswith(' is not set')])==n
        for t,n in ((rd('nwrt/config/common.seed'),88),(rd('nwrt/config/flyfish-6.18-nss.seed'),90),(rd('nwrt/config/wds-ap.fragment'),93)))
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㊿·R221-M 清单 §3.25 / 主日志 ## R221-M / README 现行段 / 363/363 口径',
@@ -1386,8 +1389,8 @@ ck('㊿·R221-N 三源开关零改动 + 两件主件 sha 未动 + 主题仓唯�
    all(len([l for l in t.splitlines() if l.startswith('# CONFIG_') and l.endswith(' is not set')])==n
        for t,n in ((rd('nwrt/config/common.seed'),88),(rd('nwrt/config/flyfish-6.18-nss.seed'),90),(rd('nwrt/config/wds-ap.fragment'),93)))
    and all('#61 实证' in rd(f'config/{x}') or True for x in ('common.seed',))
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㊿·R221-N 清单 §3.26 / 主日志 ## R221-N / README 现行段 / 363/363 口径',
@@ -1415,8 +1418,8 @@ ck('㊿·R221-O 三源开关零改动 + 两件主件 sha 未动 + 主题仓唯�
    all(len([l for l in t.splitlines() if l.startswith('# CONFIG_') and l.endswith(' is not set')])==n
        for t,n in ((rd('nwrt/config/common.seed'),88),(rd('nwrt/config/flyfish-6.18-nss.seed'),90),(rd('nwrt/config/wds-ap.fragment'),93)))
    and all('R221-O 整链一次列全' in rd(f'nwrt/config/{x}') for x in ('common.seed','flyfish-6.18-nss.seed','wds-ap.fragment'))
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㊿·R221-O 清单 §3.27 / 主日志 ## R221-O / README 现行段 / 363/363 口径',
@@ -1437,7 +1440,7 @@ ck('㊿·R221-P 主题包真 tag 从 stamp 注入正文/卡片页，写死 v1.0.
    and "a.ztjm_version or '以固件内 /etc/ztjm-release 为准'" in _pg
    and 'v1.0.49 / R373' not in _pg
    and "grep -hE '^ZTJM_(PKG_)?TAG='" in y
-   and 'ztjm-suite 1.0.47' not in _sum and '不写死版本' in _sum)
+   and 'ztjm-suite 1.0.47' not in _sum and '不写死版本' in _sum and 'R408' in _sum)
 ck('㊿·R221-P 正文写明文件传输入口与刷机槽位/保留配置四处验收，不新增停编点',
    all(k in _pg for k in ('cgi-bin/luci/admin/system/filebrowser','刷完看不到界面','不用的系统槽',
                           '不勾保留配置','34_ztjm-entry-guard','/etc/ztjm-release'))
@@ -1447,8 +1450,8 @@ ck('㊿·R221-P 5.4 式发布链与编译链零改动（主件 R405 双轨 sha �
    'gh release create "$TAG"' in _cre and 'gh release create' in _cre
    and 'xargs -0' not in _cre and 'gh release upload' not in '\n'.join(l for l in _cre.splitlines() if not l.lstrip().startswith('#'))
    and '--notes-file release/release-body.md' in _cre
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㊿·R221-P 清单 §3.28 / 主日志 ## R221-P / README 现行段 / 363/363 口径',
@@ -1472,8 +1475,8 @@ ck('㊿·R221-Q 产物 rootfs 层硬断言：8 件 + ztjm-entry + 缺一停编�
       'etc/init.d/nwrt-entry-heal','grep -q \'ztjm-entry\' "$ROOT/www/index.html"'))
    and y.count('prepare_rootfs(...,$(TOPDIR)/files)')>=1)
 ck('㊿·R221-Q 主件 R405 双轨 sha 锚点 / 编译链 / 5.4 式发布链 / 权威清单口径',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and 'gh release create' in y and 'latest-release.json+api-assets' in y)
@@ -1484,9 +1487,11 @@ ck('㊿·R221-Q 清单 §3.29 / 主日志 ## R221-Q / README / 汇总 / 生成�
 
 # ㊿·R221-R #1733 实机四问题归仓与修复（防回归），5 项
 _wr=rd('nwrt/scripts/ci/nwrt-wifi-heal.initd')
-ck('㊿·R221-R S97 无线自愈实体：只补 wifi config 探测段 + VAP 兜底，不写业务配置',
-   all(k in _wr for k in ('START=97','USE_PROCD=0','wifi config','wifi reload','config[[:space:]]*wifi-device','config[[:space:]]*wifi-iface'))
-   and all(k not in _wr for k in ('ssid','encryption','psk2','uci -q set'))
+ck('㊿·R221-R/R408 S97 无线自愈实体：补 wifi config + VAP 兜底 + AX-only 归一，不写业务配置',
+   all(k in _wr for k in ('START=97','USE_PROCD=0','wifi config','wifi reload','config[[:space:]]*wifi-device','config[[:space:]]*wifi-iface',
+      'R408 用户定调','uci -q set "wireless.$_d.htmode=$_new"','其它模式不要'))
+   and all(k not in _wr for k in ('ssid','encryption','psk2'))
+   and _wr.count('uci -q set')==1
    and subprocess.run(['sh','-n',str(R/'nwrt/scripts/ci/nwrt-wifi-heal.initd')],capture_output=True).returncode==0)
 ck('㊿·R221-R 三源 openssl-util=y + Assemble 硬断言（主题仓 check_syspass 依赖）',
    all(rd('nwrt/config/'+x).count('CONFIG_PACKAGE_openssl-util=y')==1 for x in ('common.seed','flyfish-6.18-nss.seed','wds-ap.fragment'))
@@ -1499,8 +1504,8 @@ ck('㊿·R221-R/R221-X S97 编译期三件 + 产物层 openssl/S97 软链升硬�
    and '::error::R221-X 产物 rootfs 缺 S97 软链' in y
    and 'MUST CONFIG_PACKAGE_openssl-util' in rd('nwrt/config/plugin-manifest.conf'))
 ck('㊿·R221-R 两件主件 sha / 权威清单 / 5.4 式发布链 / R221-O 整链 / R221-Q 八件硬断言全未动',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and all(len([l for l in rd('nwrt/config/'+x).splitlines() if l.startswith('# CONFIG_') and l.endswith(' is not set')])==n
            for x,n in (('common.seed',88),('flyfish-6.18-nss.seed',90),('wds-ap.fragment',93)))
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
@@ -1529,8 +1534,8 @@ ck('㊿·R221-S/R221-W/R406 资产 = 18 固件 glob + 3 页面文件（中文页
    and all(("(rel / '%s')" % n) in _pg for n in ('固件下载页.html','default.html','sha256sums-all.txt','download-summary.json'))
    and _cre2.count('--notes-file release/release-body.md')==1)
 ck('㊿·R221-S 编译链/两主件 sha/R221-O off 行/R221-Q 产物断言/R221-R S97 全未动',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and all(len([l for l in rd('nwrt/config/'+x).splitlines() if l.startswith('# CONFIG_') and l.endswith(' is not set')])==n
            for x,n in (('common.seed',88),('flyfish-6.18-nss.seed',90),('wds-ap.fragment',93)))
    and '[rootfs] R221-Q 产物层实证' in y and 'S97nwrt-wifi-heal' in y
@@ -1548,8 +1553,8 @@ ck('㊿·R221-T 主题仓三条归仓项复核：shadow admin hash / filebrowser
    and all(rd('nwrt/config/'+x).count('CONFIG_PACKAGE_luci-app-filebrowser=y')==1
            for x in ('common.seed','flyfish-6.18-nss.seed','wds-ap.fragment'))
    and all(k in rd('nwrt/config/common.seed') for k in ('CONFIG_PACKAGE_luci-base=y','CONFIG_PACKAGE_uhttpd=y'))
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and 'verify-runtime-contract.sh' not in y)
 ck('㊿·R221-T 测速链编译期闭环：三源 iperf3=y + wds-ap jsonfilter=y + Assemble 双硬断言',
    all(rd('nwrt/config/'+x).count('CONFIG_PACKAGE_iperf3=y')==1 for x in ('common.seed','flyfish-6.18-nss.seed','wds-ap.fragment'))
@@ -1596,8 +1601,8 @@ ck('㊿·R221-U 三仓互核与两仓意见：只修本仓，5.4/主题仓零改
    '3.33 🔴 R221-U' in _cur and '## R221-U' in _main
    and all(k in _cur for k in ('8075cc8','6314a3b','ea471f76','给 5.4 仓','给主题仓','wifi_ensure_config'))
    and '零改动' in _cur
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 ck('㊿·R221-U 既有链全未动：R221-T 双断言 / S97 / S02 / 一条 create / off 行 88/90/93',
@@ -1610,7 +1615,7 @@ ck('㊿·R221-U 既有链全未动：R221-T 双断言 / S97 / S02 / 一条 creat
 
 # ㊿·R221-V 同步主题仓 R393/R396 主件（防回归），5 项
 _iv=rd('nwrt/scripts/ci/ztjm-install-suite.sh')
-_NEWSHA='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
+_NEWSHA='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
 ck('㊿·R221-V 主件 = R405 双轨版（新 sha / sh -n / 34 项映射不删）',
    hashlib.sha256(_iv.encode()).hexdigest()==_NEWSHA
    and all(k in _iv for k in ('34 项装机映射','R393/R396','R396 前移到 34 项映射之前',
@@ -1633,7 +1638,7 @@ ck('㊿·R221-V 现行口径：build.yml/README/清单头部/全仓文件清单 
    and '95d4673f1a404e3' in rd('VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-全仓文件清单.txt')
    and 'R221-K：主件已同步主题仓 R384' in y)
 ck('㊿·R221-V 主题仓零改动 / 转发版与其余链全未动 + 363/363',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and 'gh release create "$TAG"' in y and 'S99nwrt-iperf3-server' in y
@@ -1666,8 +1671,8 @@ ck('㊿·R221-W 两份 workflow 逐字节一致 + 现行口径四处 + YAML/run 
    and '3.35 🔴 R221-W' in _cur and '## R221-W' in _main and '363/363' in _cur
    and '363/363' in _rd_r and '363/363' in _main)
 ck('㊿·R221-W 其余链全未动：主件 R396 / 转发版 / 接入 / S99 / 一条 create / off 88/90/93',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and 'S99nwrt-iperf3-server' in y and 'S97nwrt-wifi-heal' in y
    and all(len([l for l in rd('nwrt/config/'+x).splitlines() if l.startswith('# CONFIG_') and l.endswith(' is not set')])==n
            for x,n in (('common.seed',88),('flyfish-6.18-nss.seed',90),('wds-ap.fragment',93))))
@@ -1677,7 +1682,8 @@ _wx=rd('nwrt/scripts/ci/nwrt-wifi-heal.initd')
 ck('㊿·R221-X S97 改为有限后台重试：等 ieee80211 射频就绪才 wifi config，60s 上限不常驻',
    all(k in _wx for k in ('START=97','USE_PROCD=0','MAXTRY=30','/sys/class/ieee80211/phy*',
       'wifi config','wifi reload','logger -t nwrt-wifi-heal','exit 0'))
-   and all(k not in _wx for k in ('ssid','encryption','psk2','uci -q set'))
+   and all(k not in _wx for k in ('ssid','encryption','psk2'))
+   and _wx.count('uci -q set')==1 and 'R408 用户定调' in _wx
    and subprocess.run(['sh','-n',str(R/'nwrt/scripts/ci/nwrt-wifi-heal.initd')],capture_output=True).returncode==0)
 ck('㊿·R221-X 产物 rootfs 硬断言：openssl / S97 init.d / S97 软链三件缺一停编',
    all(k in y for k in ('::error::R221-X 产物 rootfs 缺 $q','::error::R221-X 产物 rootfs 缺 S97 软链',
@@ -1693,8 +1699,8 @@ ck('㊿·R221-X 清单 §3.36 / 主日志 ## R221-X / README / 汇总 / 生成�
    and '363/363' in _cur and '363/363' in _rd_r and '363/363' in _main
    and '给主题仓' in _cur and 'wifi_ensure_config' in _cur)
 ck('㊿·R221-X 既有链全未动：主件 R405 双轨 sha 锚点 / 接入 / 发布 / off 行 88/90/93 / 两份文件一致',
-   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
-   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1'
+   hashlib.sha256(rd('nwrt/scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()=='9e283a710aab66ad1ca2f3959beb431054d02f10309d796d4d0e63ebc4048fee'
+   and hashlib.sha256(rd('nwrt/scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()=='9cdfb981c1ed0557c4bfce3be9aab12693b5abd26b3b0c9151c426fb89878edb'
    and all(len([l for l in rd('nwrt/config/'+x).splitlines() if l.startswith('# CONFIG_') and l.endswith(' is not set')])==n
            for x,n in (('common.seed',88),('flyfish-6.18-nss.seed',90),('wds-ap.fragment',93)))
    and 'gh release create "$TAG"' in y and '[rootfs] R221-U 测速服务端实证' in y
@@ -1722,7 +1728,10 @@ ck('㊿·R222-B apply-mode-profile.sh 固化三件 + 本仓 uci 真值 + 锁模�
       'etc/config/ztjm','data-tab="mode" hidden','data-ztjm-role-hidden','cmp -s',
       '99-nwrt-mode-profile','mode-profile.env','network.lan.ipaddr','system.@system[0].hostname',
       'dhcp.lan.ignore','ztjm.global.stp','MODE_STP','uci -q commit',
-      'MODE_HOST_KIND','/etc/ztjm/user-config','_hn="AP-$_mid"','ila_mac','br-lan/address'))
+      'MODE_HOST_KIND','/etc/ztjm/user-config','_hn="AP-$_mid"','ila_mac','br-lan/address',
+      'MODE_WIFI=\'AX-ONLY\'','R408 · AX-only 硬断言','R408 · AX 唯一模式收敛',
+      "option htmode 'HE160'","option htmode 'HE40'",'其它模式不要',
+      'R408 补记用户定调','WDS 2.4G 整段关','AP 双频全开','check-dualband.py','_exp=$((1 - BAND24))'))
    and '不覆盖整份 /etc/config/network' in _mp
    and 'wifi-device(radio)' in _mp
    and subprocess.run(['sh','-n',str(R/'nwrt/scripts/ci/apply-mode-profile.sh')],capture_output=True).returncode==0)
@@ -1730,7 +1739,11 @@ ck('㊿·R222-A 产物名带 <模式> + 产物 rootfs 模式硬断言 + 生成�
    all(k in y for k in ('name: ${{ matrix.device }}-${{ matrix.mode }}-6.18-','R222-A 产物 rootfs 缺 $q','[rootfs] R222-A 模式真值实证'))
    and all(k in _pg for k in ('MODES = [','MODE_ORDER','def parse(p, tag=None)','R406 = re.compile',
       'MSLUG = ',"3 机型 × 3 模式 = 9 套","刷哪个包就是哪个模式","无需切换"))
-   and '18 份固件 + 3 件页面资产' in y)
+   and '18 份固件 + 3 件页面资产' in y
+   and 'R408 产物 rootfs 的 wireless 混入非 AX' in y
+   and 'R408 AX-only 实证' in y and 'VHT|HT|NOHT' in y
+   and 'R408 补记 产物 rootfs 双频开闭' in y and 'check-dualband.py' in y
+   and 'ap) D24=0' in y and 'wds-master|wds-client) D24=1' in y)
 ck('㊿·R222-A 全仓修复日志/主页面消歧 + 363/363 口径 + 两仓零改动意见',
    all(k in _cur for k in ('3.37 🔴 R222-A','现行架构覆盖声明','给另两仓的意见','v1.0.61'))
    and '## R222-A' in _main and 'R222-A 现行覆盖声明' in _main
@@ -1740,7 +1753,10 @@ ck('㊿·R222-A 全仓修复日志/主页面消歧 + 363/363 口径 + 两仓零�
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
    and 'R405 主题仓建议' in _rd_r and 'mode_packages' in y
-   and 'ZTJM_PACKAGE_TRACK' in y and 'ztjm.html' in _mp and 'R405 mode 轨' in _mp)
+   and 'ZTJM_PACKAGE_TRACK' in y and 'ztjm.html' in _mp and 'R405 mode 轨' in _mp
+   and 'compat.apk.MODE' in _pp and 'ZTJM_MODE_TAG_URL' in _pp
+   and 'R407 模式包装机完成' in _i25 and 'R407 mode 轨实证' in y
+   and 'mkdir -p "$FILES/etc/config"' in _mp)
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)

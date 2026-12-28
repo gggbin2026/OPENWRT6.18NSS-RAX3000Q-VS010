@@ -29,9 +29,16 @@ esac
 [ -n "$FILES" ] && [ -d "$FILES" ] || { echo "::error::R222-A files 目录不存在：$FILES"; exit 1; }
 SRC="$(cd "$(dirname "$0")/../../config/ztjm-mode-profiles" && pwd)/$MODE.conf"
 [ -s "$SRC" ] || { echo "::error::R222-A 模式出厂真值缺失：$MODE.conf"; exit 1; }
-# 主题包必须已解包进 files/（34 项映射由主件保证），本仓只覆盖出厂配置三件
-[ -s "$FILES/etc/config/ztjm" ] || { echo "::error::R222-A 主题包 /etc/config/ztjm 未落地，不能覆写"; exit 1; }
+# 🔴 R407 分轨前置：
+#   suite 轨（旧合包）→ 主题包必须已解包 /etc/config/ztjm（34 项映射由主件保证），本仓覆写；
+#   mode 轨（v1.0.62 三模式包）→ 主题包零配置下发、不装 /etc/config/ztjm，
+#     由本仓下面 cp "$SRC" 自己创建（固件仓出厂真值，不依赖主题包）。
+if [ "$TRACK" != "mode" ]; then
+  [ -s "$FILES/etc/config/ztjm" ] || { echo "::error::R222-A 主题包 /etc/config/ztjm 未落地，不能覆写"; exit 1; }
+fi
 mkdir -p "$FILES/etc/ztjm"
+# 🔴 R407：mode 轨主题包零配置下发、不装 /etc/config/ 目录；本仓自己建目录再 cp 出厂 conffile。
+mkdir -p "$FILES/etc/config"
 cp -f "$SRC" "$FILES/etc/config/ztjm"
 printf '%s\n' "$ROLE" > "$FILES/etc/ztjm/role"
 printf '%s\n' "$MODE" > "$FILES/etc/ztjm/mode-locked"
@@ -69,11 +76,15 @@ MODE_WDS='$WDS'
 MODE_BAND24='$BAND24'
 MODE_TRACK='$TRACK'
 MODE_ENTRY_PAGE='ztjm.html'
+MODE_WIFI='AX-ONLY'
 EOF
 cat > "$FILES/etc/uci-defaults/99-nwrt-mode-profile" <<'EOS'
 #!/bin/sh
 # R222-B · 固件仓按模式固化出厂真值（uci-defaults 首次开机跑一次后自删）
 # 只 uci set 关键键；不覆盖整份 /etc/config/network、不写 wifi-device(radio) 探测段。
+# 🔴 R408 用户定调「无线一定要 AX 模式，其它模式不要」：出厂链把任何非 HE 的 htmode
+#   归一回 5G HE160 / 2G HE40，不动用户 SSID / 信道 / 加密 / 功率；用户配置标记存在时
+#   仍按 R222-C 守卫整体跳过，不回滚用户值（只拦「非 AX 模式」，不拦 AX 内频宽）。
 . /etc/ztjm/mode-profile.env 2>/dev/null || exit 0
 # 🔴 R222-C · 用户已在系统后台保存过配置（改 IP / 设备名等）→ 本仓出厂链一律不碰 uci，
 #   用户值原样保留、开机不回滚。/etc/ztjm/user-config 由后台 cfgsave 落的标记，
@@ -106,6 +117,22 @@ fi
   uci -q commit system
 }
 [ -f /etc/config/dhcp ] && { uci -q set dhcp.lan.ignore='1'; uci -q commit dhcp; }
+# 🔴 R408 · AX 唯一模式收敛（用户定调：无线一定要 AX，其它模式不要）
+#   运行期 wifi config / 引擎若写出 VHT/HT/NOHT 等非 HE htmode，首启即按 band 归一回 HE；
+#   只改 htmode 一项，SSID/信道/加密/功率/用户配置一律不动；R222-C 守卫已在上方先行生效。
+if [ -f /etc/config/wireless ] && uci show wireless 2>/dev/null | grep -q '=wifi-device$'; then
+  _axfix=0
+  for _d in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-device$/\1/p'); do
+    _hm=$(uci -q get "wireless.$_d.htmode" 2>/dev/null || true)
+    case "$_hm" in HE20|HE40|HE80|HE160) continue ;; *) ;; esac
+    _bd=$(uci -q get "wireless.$_d.band" 2>/dev/null || true)
+    case "$_bd" in 5g) _new=HE160 ;; 2g) _new=HE40 ;; *) _new=HE160 ;; esac
+    uci -q set "wireless.$_d.htmode=$_new"
+    logger -t nwrt-mode-profile "R408 AX-only 归一：wireless.$_d.htmode $_hm -> $_new（拒绝非 AX 模式）"
+    _axfix=1
+  done
+  [ "$_axfix" = "1" ] && uci -q commit wireless
+fi
 [ -f /etc/config/ztjm ] && {
   uci -q set ztjm.global.ip_ap='172.10.10.241'
   uci -q set ztjm.global.ip_master='172.10.10.241'
@@ -165,13 +192,15 @@ config uhttpd 'main'
 	list index_page 'ztjm.html'
 EOU
   # ② 无线：编译期就产出带 wifi-device(radio) 的段，按模式分 AP 双频 / WDS 主 5G / WDS 客 5G。
+  #    🔴 R408 补记用户定调：WDS 2.4G 整段关（radio0 + iface 均 disabled=1）、只开 5G；
+  #    AP 双频全开（radio0 + radio1 均 disabled=0）。下面 _d24=$((1 - BAND24)) 即该口径。
   #    6.18 mainline mac80211：只写 band/type/htmode/country/channel/txpower 与业务 iface，
   #    path/phy 由驱动探测（不编造），S97 在射频就绪后仍作有限兜底。
   _wdsopt=''; [ "$WDS" = "1" ] && _wdsopt="	option wds '1'
 "
   _d24=$((1 - BAND24))
   cat > "$FILES/etc/config/wireless" <<EOW
-# R405 · 固件仓编译期固化的模式无线真值（$LABEL / role=$ROLE）
+# R408 · 固件仓编译期固化的模式无线真值（$LABEL / role=$ROLE / AX-ONLY：仅 802.11ax HE）
 config wifi-device 'radio1'
 	option type 'mac80211'
 	option band '5g'
@@ -208,16 +237,47 @@ config wifi-iface 'default_radio0'
 	option key '$KEY24'
 	option disabled '$_d24'
 EOW
+  # 🔴 R408 · AX-only 硬断言：编译期 wireless 里每个 wifi-device 的 htmode 只允许 HE*，
+  #   禁止 VHT/HT/NOHT/11a/11g/11ac/11n 等任何非 AX 模式；radio1 必 HE160、radio0 必 HE40。
+  W="$FILES/etc/config/wireless"
+  ! grep -qE "option htmode '(VHT|HT|NOHT|11a|11g|11ac|11n)" "$W" \
+    || { echo "::error::R408 编译期 wireless 混入非 AX 的 htmode（只允许 HE160/HE40）"; exit 1; }
+  [ "$(grep -c "^[[:space:]]*option htmode 'HE" "$W")" = "2" ] \
+    || { echo "::error::R408 编译期 wireless 的 HE htmode 段数不是 2"; exit 1; }
+  grep -qF "option htmode 'HE160'" "$W" || { echo "::error::R408 5G 未固化 HE160（AX 160MHz）"; exit 1; }
+  grep -qF "option htmode 'HE40'" "$W" || { echo "::error::R408 2.4G 未固化 HE40（AX 40MHz）"; exit 1; }
+  ! grep -qE "option (hwmode|htmode) '[^H]" "$W" \
+    || { echo "::error::R408 编译期 wireless 混入非 HE 模式项"; exit 1; }
+  # 真值源 conffile 同样锁 AX（主题仓 R386 口径：11axa/11axg + HE160/HE40）
+  grep -qF "option hwmode_5g '11axa'" "$SRC" || { echo "::error::R408 真值源 5G 非 11axa"; exit 1; }
+  grep -qF "option hwmode_24 '11axg'" "$SRC" || { echo "::error::R408 真值源 2.4G 非 11axg"; exit 1; }
+  grep -qF "option htmode_5g 'HE160'" "$SRC" || { echo "::error::R408 真值源 5G 非 HE160"; exit 1; }
+  grep -qF "option htmode_24 'HE40'" "$SRC" || { echo "::error::R408 真值源 2.4G 非 HE40"; exit 1; }
+  echo "[mode] R408 AX-only 硬断言：wireless 仅 HE160/HE40 + conffile 11axa/11axg，其它模式不要 ✅"
+  # 🔴 R408 补记 · 用户补充定调：WDS 模式下 2.4G 关闭、只开启 5G；AP 模式 2.4G 和 5G 都开启。
+  #   与产物 rootfs 断言共用 check-dualband.py 一份真值：逐段核 radio + iface 的 disabled。
+  _exp=$((1 - BAND24))
+  python3 "$(dirname "$0")/check-dualband.py" "$W" "$_exp" \
+    || { echo "::error::R408 补记 编译期 wireless 双频开闭与模式不符（WDS 只开 5G / AP 双频全开）"; exit 1; }
   # ③ 登录口令：files/etc/shadow 由本仓 R209 已固化 admin hash，此处只回读不重写。
   grep -qF 'root:$1$nwrt2026$' "$FILES/etc/shadow" 2>/dev/null || { echo "::error::R405 固件仓 root 口令 hash 缺失（主题包不碰 /etc/shadow）"; exit 1; }
   echo "[mode] R405 mode 轨：uhttpd index_page=ztjm.html / wireless radio 段($LABEL) / shadow 口令回读 OK"
 fi
-# 系统后台仍可设置配置；只隐藏「切换模式」页签与三枚模式切换按钮，消除"还要切模式"的歧义
+# 系统后台仍可设置配置；R407 分轨处理「切换模式」歧义：
+#   suite 轨（旧合包带模式页签）→ 隐藏页签与三枚切模式按钮；
+#   mode 轨（R405 三模式包天然无切换、无角色按钮）→ 反向核验不许混入，天然锁定。
 ADMIN="$FILES/www/luci-static/ztjm/admin.htm"
-if [ -s "$ADMIN" ]; then
-  sed -i 's/data-tab="mode"/data-tab="mode" hidden/' "$ADMIN"
-  sed -i 's/data-ztjm-role=/data-ztjm-role-hidden=/g' "$ADMIN"
-  grep -q 'data-tab="mode" hidden' "$ADMIN" || { echo "::error::R222-A 系统后台模式页签未锁定"; exit 1; }
+if [ "$TRACK" = "mode" ]; then
+  [ -s "$ADMIN" ] || { echo "::error::R407 模式包装配树缺 admin.htm（系统后台）"; exit 1; }
+  ! grep -qE 'data-tab="mode"|data-ztjm-role=' "$ADMIN" \
+    || { echo "::error::R407 模式包混入切换模式页签/按钮（R405 真包应天然无）"; exit 1; }
+  echo "[mode] R407 mode 轨：admin.htm 天然无模式切换页签/按钮，无需注入 hidden"
+else
+  if [ -s "$ADMIN" ]; then
+    sed -i 's/data-tab="mode"/data-tab="mode" hidden/' "$ADMIN"
+    sed -i 's/data-ztjm-role=/data-ztjm-role-hidden=/g' "$ADMIN"
+    grep -q 'data-tab="mode" hidden' "$ADMIN" || { echo "::error::R222-A 系统后台模式页签未锁定"; exit 1; }
+  fi
 fi
 # 硬断言：三件逐字节一致 + role 真值 + 入口分流目标
 [ "$(cat "$FILES/etc/ztjm/role")" = "$ROLE" ] || { echo "::error::R222-A role 真值不符"; exit 1; }
