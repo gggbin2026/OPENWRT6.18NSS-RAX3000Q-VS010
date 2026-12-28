@@ -1,6 +1,11 @@
 #!/bin/sh
 # ============================================================
-# R325 · 6.18 固件仓编译期接入：拉主题仓【单包 ztjm-suite apk】→ 解包进 openwrt/files/
+# R325 / R405 对接 · 6.18 固件仓编译期接入：按模式拉主题仓【对应模式主题包 apk】→ 解包进 openwrt/files/
+# 🔴 R405 主题仓建议：每内核出三个模式主题包，主题包不再下发任何配置（不写 uhttpd /
+#   /www/index.html / shadow / wireless / 网络），全部配置由固件仓编译期固化。
+#   本主件双轨：ZTJM_PACKAGE_TRACK=mode（或包名 ztjm-theme-*.apk）→ 走 mode 轨，
+#   只解包 + 校验 R405 界面装配预期 + 写版本戳，跳过 34 项映射/补 /www/index.html；
+#   现行 v1.0.61 权威合包（track=suite）→ 下面原链一字不动，编译链不因未发版而挂。
 # ------------------------------------------------------------
 # 覆盖谁：6.18 仓 nwrt/scripts/ci/ztjm-fetch-apk.sh（R170 三包时代）。
 # 失配根因：旧脚本按 /releases 找 3 个旧 apk 名（luci-theme-ap-wds-ztjm/ztjm-rpcd/ztjm-role），主题仓 R318 起只发
@@ -21,6 +26,9 @@ DEST="${ZTJM_DEST:-$WS/openwrt/ztjm-latest}"
 FMT=apk
 STRICT="${ZTJM_STRICT:-1}"
 PROFILE="${ZTJM_FIRMWARE_PROFILE:-}"      # ap / wds，只写版本戳，不删页面
+TRACK="${ZTJM_PACKAGE_TRACK:-}"
+FW_MODE="${ZTJM_FIRMWARE_MODE:-${NWRT_MODE:-}}"
+MODE_PKG="${ZTJM_MODE_PACKAGE:-}"
 FETCH="${ZTJM_FETCH:-$WS/scripts/ztjm-latest-fetch.sh}"
 [ -f "$FETCH" ] || FETCH="${ZTJM_FETCH_URL:-https://raw.githubusercontent.com/gggbin2026/AP-WDS-ZTJM/main/scripts/ztjm-latest-fetch.sh}"
 say(){ echo "[ztjm-suite-6.18] $*"; }
@@ -41,6 +49,13 @@ else
   PKG="$(find "$DEST" -maxdepth 1 -name 'ztjm-suite*.apk' -size +4k | head -1)"
   [ -n "$PKG" ] || die "未找到 ztjm-suite 单包 apk（不认旧三包名）"
 fi
+
+# R405 双轨判定：转发版 ztjm-fetch-apk.sh 原签名不变，靠继承环境变量传 track。
+if [ -z "$TRACK" ]; then
+  case "$(basename "$PKG")" in ztjm-theme-*.apk) TRACK=mode ;; *) TRACK=suite ;; esac
+fi
+[ -n "$MODE_PKG" ] || MODE_PKG="$(basename "$PKG")"
+say "R405 轨=$TRACK / 模式=${FW_MODE:-unset} / 包名=$MODE_PKG"
 
 # ---- R336：包体格式硬断言（内核↔格式，别把 6.18 的 apk 装进 5.4 / 反之）----
 python3 - "$PKG" "$FMT" <<'PY' || die "包体格式与内核不符（拒绝把错格式包装进固件）"
@@ -178,9 +193,43 @@ PY
 # 解包循环只取 isfile 会跳过 symlink，故由主件在装配树里幂等补一条相对软链。
 # 作用：开机 S96 跑 ztjm-role boot → R328 双分支 / 按已存角色回灌 / 出厂配置落 uci 全活，
 #       非常驻、不启服务、不写 uci，WDS 主/客重启不乱。
-mkdir -p "$FILES/etc/rc.d"
-ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
-[ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
+# R405：mode 轨主题包零配置下发、不装开机链，本主件也不替它补悬空 S96；
+#   suite 轨（现行合包）仍按 R331 原链补 S96 角色收敛软链。
+if [ "$TRACK" != "mode" ]; then
+  mkdir -p "$FILES/etc/rc.d"
+  ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
+  [ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
+fi
+
+# ---- R405 mode 轨：主题包只装界面，配置全由固件仓固化（不走 34 项映射）----
+if [ "$TRACK" = "mode" ]; then
+  MMISS=0
+  for p in www/ztjm.html \
+    www/luci-static/ztjm/css/cascade.css www/luci-static/ztjm/js/ztjm.js \
+    www/luci-static/ztjm/login.htm www/luci-static/ztjm/admin.htm \
+    www/cgi-bin/ztjm-data www/cgi-bin/ztjm-role www/cgi-bin/ztjm-entry; do
+    [ -s "$FILES/$p" ] || { say "❌ R405 模式包缺 $p"; MMISS=$((MMISS+1)); }
+  done
+  # 按模式页：AP → ap.htm；WDS 主/客 → wds.htm（主题仓三模式包各自只带本模式界面）
+  case "$FW_MODE" in
+    ap) MP=ap.htm ;; wds-master|wds-client) MP=wds.htm ;; *) MP=ap.htm ;;
+  esac
+  [ -s "$FILES/www/luci-static/ztjm/$MP" ] || { say "❌ R405 模式包缺本模式界面 $MP"; MMISS=$((MMISS+1)); }
+  grep -q 'ztjm-entry' "$FILES/www/ztjm.html" 2>/dev/null || { say "❌ R405 /www/ztjm.html 未指向 ztjm-entry"; MMISS=$((MMISS+1)); }
+  # 主题包不再下发任何配置：不许装 /www/index.html、不许写 uhttpd 配置 / 34 入口守卫
+  [ ! -s "$FILES/www/index.html" ] || { say "❌ R405 主题包装了 /www/index.html（应归 luci-base）"; MMISS=$((MMISS+1)); }
+  [ ! -s "$FILES/etc/config/uhttpd" ] || { say "❌ R405 主题包写了 /etc/config/uhttpd（配置应全归固件仓）"; MMISS=$((MMISS+1)); }
+  [ ! -s "$FILES/etc/uci-defaults/34_ztjm-entry-guard" ] || { say "❌ R405 主题包仍带 34 根入口唯一写者"; MMISS=$((MMISS+1)); }
+  [ "$MMISS" -eq 0 ] || die "R405 模式包装配树缺 $MMISS 项（主题包只装界面，配置由固件仓固化）"
+  mkdir -p "$FILES/etc"
+  { echo "ZTJM_PKG_FMT=$FMT"; echo "ZTJM_SINGLE_PACKAGE=$MODE_PKG";
+    echo "ZTJM_PACKAGE_TRACK=mode"; echo "ZTJM_FIRMWARE_MODE=${FW_MODE:-unset}";
+    echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_PKG_MANAGER=apk";
+    echo "ZTJM_INSTALL_NOTE=R405 主题包只装界面；uhttpd/shadow/wireless/network/主机名/NTP/时区全由固件仓编译期固化"; } \
+    >> "$FILES/etc/ztjm-release"
+  say "✅ R405 模式包装机完成：$MODE_PKG / 模式=${FW_MODE:-unset} / 界面=$MP / ztjm.html 入口 / 零配置下发（34 项映射不适用）"
+  exit 0
+fi
 
 # ---- 3. 34 项装机映射逐项断言（R347 对齐合包真值：.htm 独立界面，非 .ut）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
 # R347：合包对 5.4/6.18 铺同一套独立界面 .htm（R311 起不走 LuCI ucode 模板体系），

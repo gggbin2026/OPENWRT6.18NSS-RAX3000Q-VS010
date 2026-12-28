@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-# R221-C 收敛版 · ZTJM 单包预下载：锁死「权威 latest tag ↔ 权威清单 ↔ 精确资产 ↔ sha256」
+# R405 对接版 · ZTJM 主题包预下载：优先按编译模式拉【对应模式主题包】，兼容现行权威合包
+# 🔴 主题仓 R405 建议（本轮采纳）：每内核出三个模式主题包，固件仓按模式拉对应包，
+#   从 latest-release.json 读 mode_packages / assets[apk][<包名>].latest_url /
+#   recommended[apk][<包名>] / compat.MODE；不再按 v<VERSION> 拼固定名、不再找 ztjm-suite。
+#   🔴 线上实证（2026-12-28）：主题仓 /releases/latest 仍是 v1.0.61 单合包、HEAD 未变，
+#      R405 三模式包尚未发版。故本脚本做双轨：清单含 mode_packages → 按模式精确拉三包之一（mode 轨）；
+#      清单仍是合包 schema → 逐字沿用 R221-C 权威合包轨并打 ::warning:: 如实标注（不是静默降级）。
+#      主题仓一发版，本仓无需改脚本即自动切到 mode 轨；两轨都只走权威清单 + API 资产表，
+#      不拼版本名、不回退三路链、不放行无 sha256 的包。
 # 工作方式对齐 5.4 仓 tools/fetch-ztjm-clean.sh（R249/R250/B 三处），6.18 侧接 .apk；
 # 🔴 R221-C 收敛（采纳主题仓 #55 定位建议）：**权威清单是唯一真值来源，不放行任何降级**。
 #   · 权威 latest tag 独立取（API /releases/latest 优先，releases.atom 兜底），
@@ -32,6 +40,9 @@
 import os, sys, json, urllib.request, hashlib, re, time, subprocess
 dest = sys.argv[1] if len(sys.argv) > 1 else 'ztjm-latest'
 repo = 'gggbin2026/AP-WDS-ZTJM'
+# R405：本次编译的固件模式由 build.yml 的 matrix.mode 传入（ap / wds-master / wds-client）
+MODE = os.environ.get('NWRT_MODE', '').strip()
+MODE_SLUG = {'ap': 'ap', 'wds-master': 'wds-master', 'wds-client': 'wds-client'}
 tok = os.environ.get('GH_TOKEN', '')
 h = {'User-Agent': 'nwrt-r221-c', 'Accept': 'application/vnd.github+json'}
 if tok: h['Authorization'] = 'Bearer ' + tok
@@ -92,7 +103,8 @@ def authoritative_tag():
 def die(m):
     # R220：任何失败都清掉 DEST 里的 apk，绝不给主件的回退链（find | head -1）留坏包/旧包。
     for f in os.listdir(dest):
-        if (f.startswith('ztjm-suite') and f.endswith('.apk')) or f in ('latest-release.json', 'pkg.sha256'):
+        if (f.startswith('ztjm-suite') or f.startswith('ztjm-theme-')) and f.endswith('.apk') \
+           or f in ('latest-release.json', 'pkg.sha256'):
             os.remove(os.path.join(dest, f)); print('[ztjm-pre] 失败清理: %s' % f)
     print('::error::[ztjm-pre] ' + m); sys.exit(1)
 try:
@@ -104,27 +116,61 @@ try:
     auth_ver = auth_tag.lstrip('v')
     # ---- ① 权威固定清单（主题仓 release.yml 每次发版生成，永远指向最新 Release）----
     info = None; ctag = ''; cname = ''; csha = ''; csize = 0; src = ''
+    track = 'suite'; pkg_key = 'ztjm-suite'; latest_url = ''
     try:
         info = json.loads(fetch_manifest())
         ctag = info.get('tag', '')
         grp = (info.get('assets') or {}).get('apk', {}) or {}
-        a = grp.get('ztjm-suite') or {}
-        cname = a.get('name', '')
-        csha = (a.get('sha256') or '').strip().lower()
-        csize = int(a.get('size') or 0)
-        # 前向兼容：主题仓下轮「版本真值 4 样」若给 pkg_sha256，须与 assets.apk sha 一致
-        psha = str(info.get('pkg_sha256') or '').strip().lower()
-        if psha and csha and psha != csha:
-            die('清单 pkg_sha256=%s 与 assets.apk.ztjm-suite.sha256=%s 不一致（拒绝信任自相矛盾的清单）' % (psha[:12], csha[:12]))
-        rec = (info.get('recommended') or {}).get('apk', '')
-        if rec and cname and rec != cname: die('清单 recommended.apk=%s 与 assets.apk=%s 不一致' % (rec, cname))
+        mp = info.get('mode_packages')
+        compat_mode = (info.get('compat') or {}).get('MODE') or {}
+        # ---- R405 mode 轨：清单给出三模式包名 → 按本次 matrix.mode 精确选一个 ----
+        if isinstance(mp, (list, dict)) and mp and MODE in MODE_SLUG:
+            if isinstance(mp, dict): keys = list(mp.keys())
+            else: keys = [str(x) if isinstance(x, str) else str(x.get('name', '')) for x in mp]
+            slug = MODE_SLUG[MODE]
+            cand = [k for k in keys if slug in k and not (slug == 'ap' and 'wds' in k)]
+            if len(cand) != 1: die('R405 清单 mode_packages 无法唯一定位 %s（候选=%s）' % (slug, cand))
+            pkg_key = cand[0]
+            if isinstance(compat_mode, dict) and compat_mode.get(MODE) and compat_mode[MODE] != pkg_key:
+                die('R405 compat.MODE[%s]=%s 与 mode_packages 定位 %s 不一致' % (MODE, compat_mode[MODE], pkg_key))
+            a = grp.get(pkg_key) or {}
+            cname = a.get('name', '') or a.get('latest_name', '')
+            csha = (a.get('sha256') or '').strip().lower()
+            csize = int(a.get('size') or 0)
+            latest_url = str(a.get('latest_url') or '')
+            rec = (info.get('recommended') or {}).get('apk', {})
+            recv = rec.get(pkg_key, '') if isinstance(rec, dict) else ''
+            if isinstance(recv, dict): recv = recv.get('name', '')
+            if recv and cname and recv != cname: die('R405 recommended.apk[%s]=%s 与 assets.apk[%s].name=%s 不一致' % (pkg_key, recv, pkg_key, cname))
+            if latest_url and cname and not latest_url.rstrip('/').endswith(cname):
+                die('R405 latest_url=%s 与精确资产名 %s 不一致' % (latest_url, cname))
+            track = 'mode'
+            print('[ztjm-pre] R405 mode 轨：本次模式=%s → 包名=%s / 精确资产=%s / latest_url=%s'
+                  % (MODE, pkg_key, cname, latest_url or '(清单未给)'))
+        else:
+            # ---- 现行合包轨（R221-C 逐字口径）：主题仓 R405 三模式包发版前不破坏可编译性 ----
+            if mp: warn('清单含 mode_packages 但 NWRT_MODE=%r 非三模式之一，走现行权威合包轨' % MODE)
+            else: warn('R405 三模式主题包尚未发版（清单无 mode_packages），本轮仍拉权威合包 %s；发版后自动按模式切三包' % auth_tag)
+            a = grp.get('ztjm-suite') or {}
+            cname = a.get('name', '')
+            csha = (a.get('sha256') or '').strip().lower()
+            csize = int(a.get('size') or 0)
+            psha = str(info.get('pkg_sha256') or '').strip().lower()
+            if psha and csha and psha != csha:
+                die('清单 pkg_sha256=%s 与 assets.apk.ztjm-suite.sha256=%s 不一致（拒绝信任自相矛盾的清单）' % (psha[:12], csha[:12]))
+            rec = (info.get('recommended') or {}).get('apk', '')
+            if rec and cname and rec != cname: die('清单 recommended.apk=%s 与 assets.apk=%s 不一致' % (rec, cname))
         if not (ctag and cname and cname.endswith('.apk')): die('固定清单缺 tag 或精确 .apk 资产名（schema=%s）' % info.get('schema'))
         # 5.4 R249①：清单 tag 必须等于权威 latest tag（防 CDN 缓存老清单）
         if ctag != auth_tag:
             die('清单 tag=%s 与权威 latest=%s 不一致（来源=%s）→ /releases/latest/download CDN 缓存了老清单，禁止用老包编译' % (ctag, auth_tag, auth_src))
-        v = info.get('version', '') or auth_ver
-        if v and ('-' + v + '-') not in cname and ('_' + v + '-') not in cname:
-            die('清单 version=%s 与资产名 %s 不匹配（拒绝信任说谎的清单）' % (v, cname))
+        # R405：mode 轨不按 v<VERSION> 拼固定名 / 不校验资产名版本串（包名由清单精确给出）
+        if track == 'suite':
+            v = info.get('version', '') or auth_ver
+            if v and ('-' + v + '-') not in cname and ('_' + v + '-') not in cname:
+                die('清单 version=%s 与资产名 %s 不匹配（拒绝信任说谎的清单）' % (v, cname))
+        else:
+            if not csha: die('R405 mode 轨缺 assets.apk[%s].sha256（拒绝无校验和的模式包）' % pkg_key)
         # 5.4 R336 格式契约硬隔离（6.18 侧只接 apk / apk-tools）
         f = (info.get('formats') or {}).get('apk')
         if isinstance(f, dict):
@@ -133,8 +179,8 @@ try:
             if ks and '6.18' not in ks: die('formats.apk.kernel_series=%s 不是 6.18（拉到 5.4 口径的发布）' % ks)
             if pm and pm != 'apk': die('formats.apk.package_manager=%s != apk' % pm)
         src = 'latest-release.json+api-assets'
-        print('[ztjm-pre] ① 权威清单: tag=%s schema=%s asset=%s sha=%s size=%d'
-              % (ctag, info.get('schema'), cname, csha[:12] or '(无)', csize))
+        print('[ztjm-pre] ① 权威清单: tag=%s schema=%s track=%s asset=%s sha=%s size=%d'
+              % (ctag, info.get('schema'), track, cname, csha[:12] or '(无)', csize))
     except SystemExit: raise
     except Exception as e:
         # 主题仓 #55 建议：权威清单（tag+包名+包体 sha256）一直在发，curl 修好后必然可达；
@@ -159,21 +205,24 @@ try:
     src = 'latest-release.json+api-assets'
     print('[ztjm-pre] ② 精确资产归属核对通过：权威=%s(%s) / 资产=%s' % (auth_tag, auth_src, name))
     # 5.4 R249②：资产名版本串必须含权威版本号（防清单/资产串档）
-    if ('-' + auth_ver + '-') not in name and ('_' + auth_ver + '-') not in name:
+    if track == 'suite' and ('-' + auth_ver + '-') not in name and ('_' + auth_ver + '-') not in name:
         die('资产名 %s 不含权威版本 %s（清单与资产串档，禁止编固件）' % (name, auth_ver))
     a = assets[name]
     asize = int(a.get('size') or 0)
     if csize and asize and csize != asize: die('清单 size=%d 与 API size=%d 不一致' % (csize, asize))
     # ---- ③ 清 DEST 里残留的其它 apk，杜绝混存 ----
     for f in os.listdir(dest):
-        if f.startswith('ztjm-suite') and f.endswith('.apk') and f != name:
+        if (f.startswith('ztjm-suite') or f.startswith('ztjm-theme-')) and f.endswith('.apk') and f != name:
             os.remove(os.path.join(dest, f)); print('[ztjm-pre] 清残留旧包: %s' % f)
     # ---- ④ 下载精确资产：优先 API 返回的 browser_download_url（5.4 R249，不经 latest CDN 缓存）----
     # 不是改拉包地址：直链取自 API /releases/latest 的 assets[].browser_download_url，
     # asset id 通道仍兜底；包体真值由清单 sha256 + 同名 .sha256 资产三方锁定。
     p = os.path.join(dest, name)
     bdl = str(a.get('browser_download_url') or '')
-    dl = bdl if ('/releases/download/%s/' % auth_tag) in bdl else '%s/releases/download/%s/%s' % (BASE, auth_tag, name)
+    if track == 'mode' and latest_url and latest_url.startswith('https://'):
+        dl = latest_url   # R405：清单给的精确 latest_url，不按 v<VERSION> 拼名
+    else:
+        dl = bdl if ('/releases/download/%s/' % auth_tag) in bdl else '%s/releases/download/%s/%s' % (BASE, auth_tag, name)
     try:
         curl(dl, p, timeout=300)
         print('[ztjm-pre] ④ 用 API 给的具体 tag 资产直链（不经 latest 缓存）: %s' % dl)
@@ -204,14 +253,16 @@ try:
         die('清单与 .sha256 资产都缺 sha256，无法证明包体真值（拒绝静默降级装老包）')
     else:
         warn('清单给了 sha256 但无同名 .sha256 资产，本轮以清单 sha 为准')
-    print('[ztjm-pre] ✅ %s / %s / %d B / sha256=%s / 来源=%s / 权威=%s(%s)'
-          % (auth_tag, name, sz, sha[:12], src, auth_tag, auth_src))
+    print('[ztjm-pre] ✅ %s / %s / %d B / sha256=%s / 轨=%s / 模式=%s / 包名=%s / 来源=%s / 权威=%s(%s)'
+          % (auth_tag, name, sz, sha[:12], track, MODE or 'unset', pkg_key, src, auth_tag, auth_src))
     open(os.path.join(dest, 'release-stamp.txt'), 'w').write('\n'.join([
         'ZTJM_REPO=' + repo, 'ZTJM_TAG=' + auth_tag, 'ZTJM_PKG_TAG=' + auth_tag,
         'ZTJM_PKG_NAME=' + name, 'ZTJM_PKG_SHA256=' + sha,
         'ZTJM_FMT=apk', 'ZTJM_SINGLE_PACKAGE=1', 'ZTJM_SOURCE=' + src,
         'ZTJM_AUTH_TAG=' + auth_tag, 'ZTJM_AUTH_SOURCE=' + auth_src,
-        'ZTJM_PKG=ztjm-suite|%s|%s' % (name, sha)]) + '\n')
+        'ZTJM_MODE=' + MODE, 'ZTJM_PACKAGE_TRACK=' + track,
+        'ZTJM_MODE_PACKAGE=' + pkg_key, 'ZTJM_LATEST_URL=' + latest_url,
+        'ZTJM_PKG=%s|%s|%s' % (pkg_key, name, sha)]) + '\n')
 except SystemExit: raise
 except Exception as e:
     warn('API 资产预下载失败：%s' % str(e)[:160])

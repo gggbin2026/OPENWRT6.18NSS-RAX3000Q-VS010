@@ -2,18 +2,22 @@
 # -*- coding: utf-8 -*-
 """R218 · 固件下载页生成器（对齐 5.4 仓 tools/make-download-page.py 的「介绍页可点直链」体验）
 
-本仓形态：3 机型 × 1 套 = 每机型 2 份（factory.ubi 首次刷 / sysupgrade.bin 系统内升级）= 6 份固件。
+本仓形态（R222-A 现行）：3 机型 × 3 模式（ap / wds-master / wds-client）= 9 套，
+每套 2 份（R406：`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-UBOOT.ubi` /
+`-SYS.bin`，不标识大小）= 18 份固件；每机型 3 模式 × 2 用途 = 6 包。
 产出（全部进 --release-dir）：
   固件下载页.html       卡片页：每机型一张卡，每行一个 ⬇ 下载 按钮（releases/download 直链）
   release-body.md       GitHub Release 介绍页正文：表格里 [⬇ 下载](直链) 可点 + 完整刷机/配置口径
   step-summary.md       Actions 汇总页：表格里 [⬇ 下载](直链) 可点
-  sha256sums-all.txt    6 份固件逐字节校验和
+  sha256sums-all.txt    18 份固件逐字节校验和
   download-summary.json 机器可读汇总
 
 铁律：只给【真实存在】的固件出直链；缺的如实标「本次未产出，不提供假链接」。
-      固件仓只出精简固件，配置 100% 由主题仓 ztjm-suite 单包决定；页面写清这一点。
+      R222-A 现行口径：配置由固件仓编译期按模式自己固化（role / conffile / 界面页签），
+      刷完输 IP 就是该模式界面、无需切换；🔴 R405 主题仓建议已采纳：每内核三个模式主题包、
+      按模式拉对应包；线上 v1.0.61 单合包未发版 → 双轨兼容，发版自动切三包，合包轨每套仍拉同一权威包。
 """
-import argparse, pathlib, html, hashlib, json, datetime
+import argparse, pathlib, html, hashlib, json, datetime, re
 from urllib.parse import quote
 
 DEVICES = {
@@ -22,10 +26,21 @@ DEVICES = {
     'mr3000d-ci':  ('中国移动 MR3000D-CI',   'ipq5018 / 256M · MP03.3-M1 板 · 上游自带 BDF（无实机验证）'),
 }
 ORDER = ['vs010', 'rax3000q', 'mr3000d-ci']
+# R222-A · 3 个模式包，刷哪个包就是哪个模式，无需运行期切换
+MODES = [
+    ('ap',          'AP 模式',        'ap',      '172.10.10.241/22', 'ap.htm',
+     'AP 双频全开 / AP_WIFI / 无 WDS / 输 IP 直接 AP 界面'),
+    ('wds-master',  'WDS 主模式',     'master',  '172.10.10.241/22', 'wds.htm',
+     '仅 5G / WDS-Z / ap+wds 1 / 输 IP 直接 WDS 主界面'),
+    ('wds-client',  'WDS 客户端模式', 'client',  '172.10.10.242/22', 'wds.htm',
+     '仅 5G / 连 WDS-Z / sta+wds 1 / 输 IP 直接 WDS 客户端界面'),
+]
+MODE_ORDER = [m[0] for m in MODES]
+MODE_BY = {m[0]: m for m in MODES}
 KINDS = [
-    ('factory',    'UBOOT 首次刷机（UBI 卷）', 't-factory', 'green',
+    ('factory',    'UBOOT 首次刷机（UBI 卷 .ubi）', 't-factory', 'green',
      'U-Boot 救援页 → 固件更新 → 写进不用的系统槽；UBI 卷镜像，不是 raw .bin，别改扩展名、别整片写 mtd；首次刷别勾「保留配置」'),
-    ('sysupgrade', 'SYS 系统内升级',          't-sys',     '',
+    ('sysupgrade', 'SYS 系统内升级（.bin）',      't-sys',     '',
      '已进系统后 LuCI / sysupgrade 升级用，可保留配置；别拿它去原厂 Web 或 U-Boot 救援页刷'),
 ]
 REPO_URL_TPL = 'https://github.com/{repo}/releases/download/{tag}/'
@@ -71,42 +86,50 @@ ul{margin:8px 0 0 18px;padding:0}li{margin:5px 0}
 @media(max-width:600px){.critical{font-size:13.5px;padding:13px 14px}.critical .big{font-size:17px}}
 '''
 
-MODE_TABLE = '''| 模式 | 管理 IP | 5G SSID / 密码 / 加密 / 形态 | 2.4G | 主机名 | 本机 DHCP 服务端 | STP |
+MODE_TABLE = """| 模式包（固件名段） | role | 管理 IP | 界面 | 5G SSID / 密码 / 加密 / 形态 | 2.4G | 主机名 |
 |---|---|---|---|---|---|---|
-| WDS 主 `master` | `172.10.10.241/22` | `WDS-Z` / `WDS123456` / `psk2+ccmp` / `ap`+`wds 1` 4addr (HE160) | 整段关 | `WDS-Z` | 关 | 开（R370 双路径防环） |
-| WDS 客 `client` | `172.10.10.242/22` | 连 `WDS-Z` / `WDS123456` / `psk2+ccmp` / `sta`+`wds 1`（可锁 bssid/信道） | 整段关 | `WDS-K` | 关 | 开（R370） |
-| AP `ap`（默认） | `172.10.10.241/22` | `AP_WIFI` / `12345678` / `psk2+ccmp` / 纯 `ap` (HE160) | `AP_WIFI` / `12345678`，HE40 | `AP` | 关 | **关**（R370 角色自适应，AP 单上行） |
-'''
+| `ap` | `ap` | `172.10.10.241/22` | `ap.htm` | `AP_WIFI` / `12345678` / `psk2+ccmp` / 纯 `ap` (HE160) | `AP_WIFI` / HE40 开 | `AP-<本机 MAC>` |
+| `wds-master` | `master` | `172.10.10.241/22` | `wds.htm` | `WDS-Z` / `WDS123456` / `psk2+ccmp` / `ap`+`wds 1` (HE160) | 整段关 | `WDS-Z` |
+| `wds-client` | `client` | `172.10.10.242/22` | `wds.htm` | 连 `WDS-Z` / `WDS123456` / `psk2+ccmp` / `sta`+`wds 1` | 整段关 | `WDS-K` |
 
-MODE_TABLE_HTML = '''<h2>🔴 选模式后哪些配置会变</h2>
-<p class="sub">模式由主题包系统后台切换，<b>不是两套固件</b>；三模式 DHCP 服务端恒定关闭。
-R384 现行：<b>输 IP 默认就是 AP 模式及界面</b>（按 <code>/etc/ztjm/role</code> 真值分流），去系统后台自行切 AP / WDS 主 / WDS 客，主客切换 IP 随之切换；首刷即 <code>role=ap</code> + <code>apply ap force=1</code> 一次落齐双频无线，不停在上游 <code>OpenWrt</code> 默认。
-逐项真值见仓库 <code>VS010-6.18-配置清单-R179.md</code> §3.23。</p>
-<table><tr><th>模式</th><th>管理 IP</th><th>5G SSID / 密码 / 形态</th><th>2.4G</th><th>主机名</th><th>本机 DHCP 服务端</th><th>STP</th></tr>
-<tr><td>WDS 主</td><td><code>172.10.10.241/22</code></td><td><code>WDS-Z</code> / <code>WDS123456</code> / AP+WDS 4addr (HE160)</td><td>整段关</td><td><code>WDS-Z</code></td><td>关</td><td>开（R370）</td></tr>
-<tr><td>WDS 客</td><td><code>172.10.10.242/22</code></td><td>连 <code>WDS-Z</code> / <code>WDS123456</code> / STA+WDS</td><td>整段关</td><td><code>WDS-K</code></td><td>关</td><td>开（R370）</td></tr>
-<tr><td>AP（默认）</td><td><code>172.10.10.241/22</code></td><td><code>AP_WIFI</code> / <code>12345678</code> / 纯 AP (HE160)</td><td><code>AP_WIFI</code> / HE40</td><td><code>AP</code></td><td>关</td><td><b>STP 关</b>（R370 角色自适应，AP 单上行）</td></tr></table>
-<p class="sub">三模式共同（R384 备份真值）：加密 <code>psk2+ccmp</code>（WPA2-PSK 强制 AES）、<code>network.lan.proto=static</code>、28dBm / 自动信道 / 只 AX、NTP 客户端服务端 <code>172.10.10.254</code> / 24h；5G <code>HE160</code>、2.4G <code>HE40</code> 按驱动族归一，radio 能力上限按 R353 如实降级。</p>'''
+R384 现行口径 / R221-K 主件锚点 / 本仓 R222-B 出厂 `lan_proto=static`（由 `99-nwrt-mode-profile` 落 uci）；
 
-IP_HTML = '''<h2>🔴 刷机后实际 IP 与配置（R221-K / 主题仓 R384 现行口径）</h2>
-<div class="notice"><b>固件仓不写</b> <code>/etc/config/network</code> / <code>/etc/config/system</code>；
-管理 IP / 掩码 / NTP / SSID / 密码 / DHCP / 模式配置 <b>100% 由主题仓 <code>ztjm-suite</code> 单包</b>
-<code>/etc/config/ztjm</code> 决定，开机由 uci-defaults 直调 <code>ztjm-role boot</code> + hotplug 第二触发点 +
-<code>lan_baseline_selfcheck()</code> 兜底收敛。<br>
-<b>首刷直接落 static <code>172.10.10.241/22</code></b>（WDS 客 <code>.242</code>、掩码 <code>255.255.252.0</code>）：
-R384 出厂 <code>lan_proto='static'</code> 三态全静态，<code>role=ap</code> + <code>apply ap force=1</code> 一次落齐；
-旧 <code>dhcp_fallback</code> 已作废，仅用户显式改回并走 <code>apply()</code> 时生效。<br>
-NTP <b>服务端 <code>172.10.10.254</code>、客户端模式、24h</b>（用户定调）；附加管理别名 <code>.254</code>；
-<b>本机不发 DHCP 服务端</b>，电脑手动设同段 <code>172.10.10.x / 255.255.252.0</code> 才 ping 得通。<br>
-<b>输 IP 默认就是 AP 模式及界面</b>（裸根 IP 按 <code>/etc/ztjm/role</code> 分流，不登录不选模式）；
-点「系统后台」登录 → <code>admin.htm</code> 选 AP / WDS 主 / WDS 客，切到 WDS 客管理 IP 变 <code>.242/22</code>；
-<code>http://192.168.1.1</code> 出现「网上营业厅 / 10010 / SK-D740-C」不是本固件页面，是同网段其它设备或浏览器缓存。</div>'''
+三模式共同：`network.lan.proto=static`、掩码 `255.255.252.0`、WPA2-PSK 强制 CCMP(AES)、仅 802.11ax、28dBm / 自动信道、NTP 客户端 `172.10.10.254`、本机不发 DHCP、IPv6 关、防火墙关；WDS 主/客开网桥 STP、AP 关；AP 开无线侧 DHCP Snooping。
+
+**R222-C 现行补充**：设备名 AP = `AP-<本机 MAC>`（本仓 uci-defaults 按 `mac_id()` 同取法生成，取不到回退 `000000000000`）、WDS 主 `WDS-Z`、WDS 客 `WDS-K`；后台改管理 IP / 设备名等配置**可以保存**，本仓出厂链见 `/etc/ztjm/user-config` 标记即整体跳过、开机不回滚，所有出厂配置由固件仓编译期自己解决。"""
+
+MODE_TABLE_HTML = """<h2>🔴 三个模式包，刷哪个包就是哪个模式（无需切换）</h2>
+<p class="sub">R222-A 现行架构：<b>3 机型 × 3 模式 = 9 套编译、18 份固件</b>。每套的出厂角色由本仓编译期
+<code>apply-mode-profile.sh</code> 固化进 <code>/etc/ztjm/role</code> 与 <code>/etc/config/ztjm</code>，
+系统后台「切换模式」页签已锁定。<b>刷完输 IP 直接是该模式界面，不需要登录选模式、不需要重启切换</b>；
+系统后台仍可改配置/改密码/用高级设置，但不再跨模式切换。真值源：主题仓
+<code>firmware-integration/最新配置与设置清单-R386.md</code>（含 R387~R403 补编）+
+5.4.213 三份备份语义真值，逐字固化在本仓 <code>nwrt/config/ztjm-mode-profiles/</code>。</p>
+<table><tr><th>模式包</th><th>管理 IP</th><th>界面</th><th>5G SSID / 密码 / 形态</th><th>2.4G</th><th>主机名</th></tr>
+<tr><td><code>ap</code> AP 模式</td><td><code>172.10.10.241/22</code></td><td><code>ap.htm</code></td><td><code>AP_WIFI</code> / <code>12345678</code> / 纯 AP (HE160)</td><td><code>AP_WIFI</code> / HE40 开</td><td><code>AP-&lt;本机 MAC&gt;</code></td></tr>
+<tr><td><code>wds-master</code> WDS 主</td><td><code>172.10.10.241/22</code></td><td><code>wds.htm</code></td><td><code>WDS-Z</code> / <code>WDS123456</code> / AP+WDS 4addr</td><td>整段关</td><td><code>WDS-Z</code></td></tr>
+<tr><td><code>wds-client</code> WDS 客</td><td><code>172.10.10.242/22</code></td><td><code>wds.htm</code></td><td>连 <code>WDS-Z</code> / <code>WDS123456</code> / STA+WDS</td><td>整段关</td><td><code>WDS-K</code></td></tr></table>
+<p class="sub">三模式共同：加密 <code>psk2+ccmp</code>、<code>proto=static</code> /22、仅 AX / 28dBm / 自动信道、NTP 客户端 <code>172.10.10.254</code>、本机不发 DHCP、IPv6 关；WDS 主客开 STP、AP 关；AP 开无线侧 DHCP Snooping。逐项见仓库 <code>VS010-6.18-配置清单-R179.md</code> §3.37。</p>"""
+
+IP_HTML = """<h2>🔴 刷机后实际 IP 与配置（R222-A 现行口径）</h2>
+<div class="notice"><b>配置由固件仓编译期自己解决</b>：每个模式包固化 <code>/etc/ztjm/role</code>（模式真值）、
+<code>/etc/ztjm/mode-locked</code> 与本仓 <code>ztjm-mode-profiles/&lt;mode&gt;.conf</code> 出厂 conffile；
+主题仓现行只有一个 <code>ztjm-suite</code> 合包，9 套编译各从 <code>/releases/latest</code> 权威清单拉同一包，
+R405 三模式包发版后按 <code>mode_packages</code> 精确拉对应模式包（主题包零配置下发）；
+      未发版走合包轨，<b>不是三份不同的主题包</b>。<br>
+<b>刷完输 IP 就是该模式界面</b>：裸根 <code>/www/index.html</code> → <code>ztjm-entry</code> 按 role 分流
+<code>ap.htm</code> / <code>wds.htm</code>；引擎 <code>boot</code> 读 role 后 <code>apply</code> 一次落齐该模式全部配置。
+不登录、不选模式、不重启前置，<b>无需切换</b>；系统后台仍可设置配置/密码/高级设置。<br>
+AP / WDS 主 <b><code>http://172.10.10.241</code></b>，WDS 客 <b><code>http://172.10.10.242</code></b>，
+掩码恒定 <code>255.255.252.0</code>（/22）；NTP 客户端 <code>172.10.10.254</code> / 24h；
+<b>本机不发 DHCP 服务端</b>，电脑手动设同段 <code>172.10.10.x/22</code> 才 ping 得通。<br>
+<code>http://192.168.1.1</code> 出现「网上营业厅 / 10010 / SK-D740-C」不是本固件页面，是同网段其它设备或浏览器缓存。</div>"""
 
 ABILITY_HTML = '''<h2>性能底线与随固件能力</h2>
 <ul>
 <li><b>无线满格</b>：机型专属 2 份 BDF 逐字节强制注入（三机型共 6 份，魔数 <code>QCA-ATH11K-BOARD</code>）；<b>开机绿灯</b>由本仓 DTS/LED 三件套全权执行（主题仓不再管、本仓不依赖主题包声明键）。</li>
 <li><b>无线 / 有线满速</b>：NSS 12.2-156 + LOW（256MB 不死机红线）、<code>nss-tools-dwmac</code> / <code>nss-firmware</code> / ath11k 双固件 / 无线 offload；编译期 12 项 A 级硬校验 + 双回读，掉档即停编。</li>
-<li><b>桥接链路测速（R221-U 开箱可用）</b>：编译期 <code>CONFIG_PACKAGE_iperf3=y</code> + <code>S99nwrt-iperf3-server</code>（procd 托管 <code>iperf3 -s</code>，单进程 idle 0% CPU）；<b>两端刷同款固件，WDS 主或客后台点「⇅ 测速」即出实际无线桥接吞吐，无需任何设置、无需手动在对端跑 <code>iperf3 -s</code></b>；测的是桥接吞吐不是外网宽带；别在刷机后 <code>apk add iperf3</code>（离线无索引）。</li>
+<li><b>桥接链路测速（R221-U 开箱可用）</b>：编译期 <code>CONFIG_PACKAGE_iperf3=y</code> + <code>S99nwrt-iperf3-server</code>（procd 托管 <code>iperf3 -s</code>，单进程 idle 0% CPU）；<b>两端刷同批次的 WDS 主 / 客模式包，主或客后台点「⇅ 测速」即出实际无线桥接吞吐，无需任何设置、无需手动在对端跑 <code>iperf3 -s</code></b>；测的是桥接吞吐不是外网宽带；别在刷机后 <code>apk add iperf3</code>（离线无索引）。</li>
 <li><b>TTYD 网页终端</b>：<code>:7681</code>（LuCI → 服务 → 终端），<code>/bin/login</code> 官方认证、不绑 interface；出厂 <code>/etc/shadow</code> 固化 <code>admin</code> hash，紫色框提示改密。</li>
 <li>三模式共同：仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端 / 24h / <code>dhcp_snooping=1</code> / 失联回滚 30s。</li>
 </ul>'''
@@ -122,17 +145,23 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def parse(p, tag):
-    """<dev>-<tag>-factory.ubi / <dev>-<tag>-sysupgrade.bin → (dev, kind)"""
-    n = p.name
-    # 文件名形如 vs010-25.12-6.18.64-<批次>-factory.ubi
-    for d in ORDER:
-        if not n.startswith(d + '-'): continue
-        tail = n[len(d) + 1:]
-        if tail == tag + '-factory.ubi': return d, 'factory'
-        if tail == tag + '-sysupgrade.bin': return d, 'sysupgrade'
-    return None, None
-
+# 🔴 R406 命名（用户定调）：<机型>-<5.4|6.18>-<AP|W-Z|W-K>-<版本号>-<YYYYMMDDHHmm>-<UBOOT|SYS>.<ext>
+#   UBOOT = U-Boot 救援页首次刷（.ubi UBI 卷）/ SYS = 系统内升级（.bin）；不带大小标识。
+#   tag 仍为 25.12-6.18.64-<batch>（5.4 式发布链），仅用于 Release 直链，不参与产物名解析。
+MSLUG = {'ap': 'AP', 'wds-master': 'W-Z', 'wds-client': 'W-K'}
+SLUGMODE = {v: k for k, v in MSLUG.items()}
+R406 = re.compile(r'^(?P<dev>vs010|rax3000q|mr3000d-ci)-(?P<series>5\.4|6\.18)-(?P<slug>AP|W-Z|W-K)-'
+                  r'(?P<ver>[0-9][0-9.]+)-(?P<stamp>\d{12})-(?P<use>UBOOT|SYS)(?:-\d+)?\.(?P<ext>ubi|bin)$')
+def parse(p, tag=None):
+    """R406 六段式产物名 → (dev, mode, kind)；kind 内部沿用 factory/sysupgrade 键"""
+    m = R406.match(p.name)
+    if not m: return None, None, None
+    d, slug, use, ext = m.group('dev'), m.group('slug'), m.group('use'), m.group('ext')
+    if d not in ORDER or slug not in SLUGMODE: return None, None, None
+    if use == 'UBOOT' and ext == 'ubi': kind = 'factory'
+    elif use == 'SYS' and ext == 'bin': kind = 'sysupgrade'
+    else: return None, None, None
+    return d, SLUGMODE[slug], kind
 
 def main():
     ap = argparse.ArgumentParser()
@@ -156,12 +185,14 @@ def main():
     if out.is_dir():
         for p in sorted(out.rglob('*')):
             if not p.is_file(): continue
-            d, k = parse(p, a.tag)
-            if not d or not k: continue
+            d, m, k = parse(p)
+            if not d or not m or not k: continue
             b = p.read_bytes()
-            fw.append({'dev': d, 'kind': k, 'name': p.name, 'size': len(b),
+            fw.append({'dev': d, 'mode': m, 'kind': k, 'name': p.name, 'size': len(b),
                        'sha256': sha(b), 'url': base + quote(p.name)})
     devs = [d for d in ORDER if any(f['dev'] == d for f in fw)]
+    modes = [m for m in MODE_ORDER if any(f['mode'] == m for f in fw)]
+    sets = [(d, m) for d in ORDER for m in MODE_ORDER if any(f['dev'] == d and f['mode'] == m for f in fw)]
     fw_count = len(fw)
 
     # ① 逐字节校验和
@@ -182,34 +213,38 @@ def main():
          % (html.escape(a.repo), html.escape(a.run_id), html.escape(a.build_time), now), crit,
          '<div class="kv"><span>系统版本 <b>OpenWrt 25.12</b>（主线 SNAPSHOT）</span>'
          '<span>内核 <b>Linux 6.18.64</b></span><span>NSS <b>12.2-156 + LOW</b></span>'
-         '<span>机型 <b>%d</b></span><span>固件直链 <b>%d 个</b></span>'
+         '<span>机型 <b>%d</b></span><span>模式 <b>%d</b></span><span>编译套数 <b>%d</b></span><span>固件直链 <b>%d 个</b></span>'
          '<span>Release <b>%s</b></span><span>主题包 <b>%s</b></span>'
-         '<span>主题仓口径 <b>R370</b></span></div>'
-         % (len(devs), fw_count, html.escape(a.tag), html.escape(a.ztjm_version or '以固件内 /etc/ztjm-release 为准')),
-         '<h2>⬇ 按机型下载（每机型 factory.ubi + sysupgrade.bin 两份）</h2>', '<div class="grid">']
+         '<span>主题仓口径 <b>R386 + R387~R403</b></span></div>'
+         % (len(devs), len(modes), len(sets), fw_count, html.escape(a.tag), html.escape(a.ztjm_version or '以固件内 /etc/ztjm-release 为准')),
+         '<h2>⬇ 按机型 × 模式下载（每套 -UBOOT.ubi + -SYS.bin 两份 · 刷哪个包就是哪个模式）</h2>', '<div class="grid">']
     if not fw:
         H.append('<div class="card"><div class="miss">⚠ 没有发现任何固件产物（如实提示，不提供假链接）</div></div>')
-    for d in ORDER:                       # 三张卡恒在，缺的机型/格式如实标注，不造假链接
+    for d in ORDER:                       # 3 机型 × 3 模式 = 9 张卡恒在，缺的如实标注、不造假链接
         title, desc = DEVICES[d]
-        badge = '' if d in devs else '<div class="miss">⚠ 本次 Run 未产出该机型</div>'
-        H.append('<div class="card"><h3>%s</h3><div class="desc">%s</div>%s' % (html.escape(title), html.escape(desc), badge))
-        for kind, label, tcls, btncls, hint in KINDS:
-            one = [f for f in fw if f['dev'] == d and f['kind'] == kind]
-            if not one:
+        for mkey in MODE_ORDER:
+            _, mlabel, role, mip, mpage, mdesc = MODE_BY[mkey]
+            badge = '' if (d, mkey) in sets else '<div class="miss">⚠ 本次 Run 未产出该套</div>'
+            H.append('<div class="card"><h3>%s · %s</h3><div class="desc">%s | %s | %s | %s</div>%s'
+                     % (html.escape(title), html.escape(mlabel), html.escape(desc),
+                        html.escape('管理 ' + mip), html.escape(mpage), html.escape(mdesc), badge))
+            for kind, label, tcls, btncls, hint in KINDS:
+                one = [f for f in fw if f['dev'] == d and f['mode'] == mkey and f['kind'] == kind]
+                if not one:
+                    H.append('<div class="row"><span class="tag %s">%s</span>'
+                             '<div class="miss">⚠ 本次未产出该格式，不提供假链接</div></div>'
+                             % (tcls, html.escape(label)))
+                    continue
+                f = one[0]
                 H.append('<div class="row"><span class="tag %s">%s</span>'
-                         '<div class="miss">⚠ 本次未产出该格式，不提供假链接</div></div>'
-                         % (tcls, html.escape(label)))
-                continue
-            f = one[0]
-            H.append('<div class="row"><span class="tag %s">%s</span>'
-                     '<div class="fn">%s</div>'
-                     '<div class="sub" style="margin:3px 0 0">%s · SHA256 <span class="sha">%s</span></div>'
-                     '<div style="color:var(--dim);font-size:12px;margin-top:4px">%s</div>'
-                     '<a class="btn %s" href="%s">⬇ 下载 %s</a></div>'
-                     % (tcls, html.escape(label), html.escape(f['name']), human(f['size']),
-                        f['sha256'], html.escape(hint), btncls,
-                        html.escape(f['url']), html.escape(label)))
-        H.append('</div>')
+                         '<div class="fn">%s</div>'
+                         '<div class="sub" style="margin:3px 0 0">%s · SHA256 <span class="sha">%s</span></div>'
+                         '<div style="color:var(--dim);font-size:12px;margin-top:4px">%s</div>'
+                         '<a class="btn %s" href="%s">⬇ 下载 %s</a></div>'
+                         % (tcls, html.escape(label), html.escape(f['name']), human(f['size']),
+                            f['sha256'], html.escape(hint), btncls,
+                            html.escape(f['url']), html.escape(label)))
+            H.append('</div>')
     H += ['</div>', IP_HTML, MODE_TABLE_HTML, ABILITY_HTML,
           '<h2>校验与说明</h2>',
           '<div class="notice">每份固件的<b>完整 SHA256</b> 见 <a style="color:var(--blue)" href="%s">sha256sums-all.txt</a>；'
@@ -217,7 +252,11 @@ def main():
           '本页与 Release 正文里的按钮/链接都指向 <b>本 Release（<code>%s</code>）里真实存在的资产</b>，'
           '缺产物如实标「本次未产出，不提供假链接」；Actions 页 Artifacts 是 30 天过期的编译中间产物，'
           '<b>Releases 才是长期下载页</b>。</div>' % (html.escape(base + quote('sha256sums-all.txt')), html.escape(a.tag)),
-          '<div class="foot">本页由 <code>nwrt/scripts/ci/make-release-page.py</code> 在 CI publish job 生成；'
+          '<div class="notice">🔴 <b>R406 产物命名</b>：<code>&lt;机型&gt;-&lt;5.4|6.18&gt;-&lt;AP|W-Z|W-K&gt;-&lt;版本号&gt;-&lt;YYYYMMDDHHmm&gt;-&lt;UBOOT|SYS&gt;.&lt;ubi|bin&gt;</code>；'
+          '<b>UBOOT</b>=U-Boot 救援页首次刷（.ubi UBI 卷），<b>SYS</b>=系统内升级（.bin），'
+          '<b>AP / W-Z / W-K</b>=三种模式，时间精确到分（北京时间），<b>不带大小标识</b>；'
+          '每机型 3 模式 × 2 用途 = 6 包。Release tag 仍是 <code>%s</code>，仅作下载直链与版本锚点。</div>' % html.escape(a.tag),
+                    '<div class="foot">本页由 <code>nwrt/scripts/ci/make-release-page.py</code> 在 CI publish job 生成；'
           '逐项真值见仓库 <a style="color:var(--blue)" href="%s">VS010-6.18-配置清单-R179.md</a>；'
           '主题包口径见 <code>AP-WDS-ZTJM</code>。%s</div>'
           % (html.escape('https://github.com/%s/blob/h3c-magic/VS010-6.18-配置清单-R179.md' % a.repo),
@@ -230,25 +269,27 @@ def main():
     (rel / 'default.html').write_text(HTML, encoding='utf-8')
 
     # ③ Release 介绍页正文（表格里 [⬇ 下载](直链) 可点）
-    M = ['## VS010-6.18 · 3 机型各 factory + sysupgrade 两份 · 本次产出 %d 份固件' % fw_count, '',
+    M = ['## VS010-6.18 · 3 机型 × 3 模式 · 每套 -UBOOT.ubi + -SYS.bin 两份（每机型 6 包）· 本次产出 %d 份固件' % fw_count, '',
          '**系统 OpenWrt 25.12（主线 SNAPSHOT）/ 内核 Linux 6.18.64 / NSS 12.2-156 + LOW**；'
-         '3 套编译一次 make 同时出 6 份固件，不分 WDS/AP 模式维度（模式由主题包运行期切换）。', '',
+         '**9 套编译 = 3 机型 × 3 模式（ap / wds-master / wds-client），共 18 份固件**。'
+         '刷哪个包就是哪个模式，配置由本仓编译期固化，**无需运行期切换模式**。', '',
          '> 🔴 **刷前必看：本固件是 64 位（aarch64）**，必须先刷本仓 `最新UBOOT-RAX3000Q-VS010X64/` 里对应机型的'
          ' **64 位 U-Boot**；32 位原厂 U-Boot 引导不了（卡 `Starting kernel` / 亮红灯）。'
          'MR3000D-CI 是 mp03.3-m1，U-Boot 不能与 mp02.1 机型混用；该机暂无专用 BDF 实体、上游标注无实机测试。'
          'VS010 串口 **1.8V**、`ttyMSM0 115200n8`，3.3V 模块必须加电平转换、禁止直连。详见'
          ' [`64位U-Boot必读.md`](%s)。' % (docs + quote('64位U-Boot必读.md')), '',
-         '> 🔴 **factory.ubi 是上游 Device/UbiFit 的 UBI 卷镜像**（头 4 字节 `UBI#`）：U-Boot 救援页 → 固件更新 →'
-         ' **写进不用的系统槽（UBI 卷，不是 raw .bin）**，别改扩展名、别整片写 mtd、首次刷别勾「保留配置」；'
-         '另一个槽留退路。`sysupgrade.bin` 只用于系统内升级。', '',
-         '### ⬇ 按机型下载', '',
-         '| 机型 | UBOOT 首次刷（factory.ubi） | SYS 系统内升级（sysupgrade.bin） | 大小 | SHA256 |',
-         '|---|---|---|---|---|']
-    for d in (devs or ORDER):
-        ub = [f for f in fw if f['dev'] == d and f['kind'] == 'factory']
-        sy = [f for f in fw if f['dev'] == d and f['kind'] == 'sysupgrade']
-        M.append('| %s | %s | %s | %s | %s |' % (
-            DEVICES[d][0],
+         '> 🔴 **UBOOT 包（`-UBOOT.ubi`，来源即上游 Device/UbiFit 的 `factory.ubi`）是 UBI 卷镜像**（头 4 字节 `UBI#`）：'
+         'U-Boot 救援页 → 固件更新 → **写进不用的系统槽（UBI 卷，不是 raw .bin）**，别整片写 mtd、首次刷别勾「保留配置」；'
+         '另一个槽留退路。`-SYS.bin` 只用于系统内升级。', '',
+         '### ⬇ 按机型 × 模式下载（刷哪个包就是哪个模式）', '',
+         '| 机型 | 模式包 | 管理 IP / 界面 | UBOOT 刷机包（-UBOOT.ubi） | SYS 升级包（-SYS.bin） | 大小 | SHA256 |',
+         '|---|---|---|---|---|---|---|']
+    for d, mkey in ((d, m) for d in (devs or ORDER) for m in (modes or MODE_ORDER)):
+        ub = [f for f in fw if f['dev'] == d and f['mode'] == mkey and f['kind'] == 'factory']
+        sy = [f for f in fw if f['dev'] == d and f['mode'] == mkey and f['kind'] == 'sysupgrade']
+        mm = MODE_BY[mkey]
+        M.append('| %s | `%s` %s | %s / %s | %s | %s | %s | %s |' % (
+            DEVICES[d][0], mkey, mm[1], mm[3], mm[4],
             '[⬇ 下载](%s)' % ub[0]['url'] if ub else '⚠ 本次未产出',
             '[⬇ 下载](%s)' % sy[0]['url'] if sy else '⚠ 本次未产出',
             human(ub[0]['size']) if ub else '—',
@@ -256,21 +297,23 @@ def main():
     M += ['', '每份文件名、大小、完整 SHA256 见 [`默认下载页 default.html`](%s)（卡片页，页内按钮可直接下载）'
           ' 与 [`sha256sums-all.txt`](%s)；下载后 `sha256sum -c sha256sums-all.txt` 逐字节核对。'
           % (base + quote('default.html'), base + quote('sha256sums-all.txt')), '',
-          '### 🔴 刷机后实际 IP 与配置（主题仓 R384 现行口径）', '',
-          '固件仓**只出精简固件**，不写 `/etc/config/network` / `/etc/config/system`；'
-          '管理 IP / 掩码 / NTP / SSID / DHCP / 模式配置 **100% 由主题仓 `ztjm-suite` 单包 `/etc/config/ztjm` 决定**。'
-          'R370 起开机收敛为 uci-defaults 直调 `ztjm-role boot` + hotplug 第二触发点 + `lan_baseline_selfcheck()` 兜底；'
-          '首刷 `set_ip_static_baseline()` **直接落 static `172.10.10.241/22`**（WDS 客 `.242`、掩码 `255.255.252.0`），'
-          'R384 出厂 `lan_proto=static` 三态全静态；旧 `dhcp_fallback` 已作废，仅用户显式改回并走 `apply()` 时生效。',
-          'NTP **服务端 `172.10.10.254`、客户端模式、24h**（用户定调）；附加管理别名 `.254`；'
+          '### 🔴 刷机后实际 IP 与配置（R222-A 现行口径）', '',
+          '**配置由固件仓编译期自己解决**：本仓按模式固化 `/etc/ztjm/role`、`/etc/ztjm/mode-locked` 与'
+          ' `nwrt/config/ztjm-mode-profiles/<mode>.conf` 出厂 conffile，并锁定系统后台「切换模式」页签。'
+          '真值源 = 主题仓 `firmware-integration/最新配置与设置清单-R386.md`（含 R387~R403 补编）'
+          ' + 5.4.213 三份备份语义真值；主题仓现行只有一个 `ztjm-suite` 合包，9 套各从 `/releases/latest`'
+          ' R405 三模式包发版后按 mode_packages 拉对应模式包；合包轨拉同一权威包（**不是三份不同的主题包**）。',
+          '**刷完输 IP 就是该模式界面**：裸根 `ztjm-entry` 按 role 分流 `ap.htm` / `wds.htm`，'
+          '引擎 `boot` 读 role 后 `apply` 一次落齐；不登录、不选模式、不重启前置，**无需切换**。'
+          '系统后台仍可设置配置/改密码/用高级设置。',
+          'AP / WDS 主 `http://172.10.10.241`，WDS 客 `http://172.10.10.242`，掩码恒定 `255.255.252.0`（/22）；'
+          '`network.lan.proto=static` 三态全静态；NTP 客户端服务端 `172.10.10.254` / 24h；'
           '**本机不发 DHCP 服务端**，电脑手动设同段 `172.10.10.x/22` 才 ping 得通。'
-          '**输 IP 默认就是 AP 模式及界面**（裸根按 `/etc/ztjm/role` 分流）；点「系统后台」登录 → `admin.htm` 切 AP/WDS 主/WDS 客，主客切换 IP 随之切换（客 `.242/22`）；'
-          '`http://192.168.1.1` 出现「网上营业厅 / 10010 / SK-D740-C」不是本固件页面。', '',
-          '### 🔴 选模式后哪些配置会变', '',
-          '**SSID、2.4G 开关、WDS、主机名、IP（仅 WDS 客）、STP 随模式变；本机 DHCP 服务端三模式恒关。**'
-          'R384 现行真值：AP 双频 `AP_WIFI`/`12345678`，WDS 组 `WDS-Z`/`WDS123456`，加密 `psk2+ccmp`，'
-          '主机名 `AP`/`WDS-Z`/`WDS-K`；主题仓 R370 `stp_eff()` 角色自适应：**AP/首刷关 STP**，WDS 主/客双路径开。', '', MODE_TABLE,
-          '三模式共同（R384 主题包出厂配置）：`network.lan.proto=static` / `psk2+ccmp` / 仅 802.11ax / 28dBm / 自动信道 / IPv6 关 / NTP 客户端服务端 `172.10.10.254` / 24h /', '',
+          '`http://192.168.1.1` 出现「网上营业厅 / 10010」不是本固件页面。', '',
+          '### 🔴 三个模式包各自锁定的真值', '',
+          '**刷 `ap` / `wds-master` / `wds-client` 哪个包，出厂就是哪个模式**；'
+          'SSID、2.4G 开关、WDS、主机名、管理 IP（仅 WDS 客）、STP 由该包的 role 决定；'
+          '本机 DHCP 服务端三模式恒关。系统后台不再跨模式切换，改配置仍可保存。', '', MODE_TABLE,
           '**PPP / VPN / 隧道类根本不拉取**：51 条 `is not set`，`=y`/`=m` 都停编；文件传输用 `luci-app-filebrowser`（纯 ucode 页面、上传、零常驻）；'
           '除点名插件只留系统必要件；满速/满格/长稳/丝滑/桥接长稳需实机验收（编译期只锁 NSS 12.2+LOW 等护栏）。', '',
           '**所有网口都是 LAN 口**：4 个 RJ45 全在 `br-lan`（`lan1~lan4`），无独立 `wan` 逻辑接口；'
@@ -294,32 +337,38 @@ def main():
           '| 没有文件传输 | `http://<管理IP>/cgi-bin/luci/admin/system/filebrowser` | `luci-app-filebrowser` 是 **LuCI 页面**，ZTJM 独立界面不显示 LuCI 菜单；包已编译进镜像，入口不在 ZTJM 首页 |',
           '| 主题包没落地 | TTL 跑 `ztjm-role boot; uci show ztjm; wifi status` | 编译期 34 项映射 + S96 开机链已由 CI 回读实证，若仍异常先查保留配置与启动槽 |',
           '| 入口被旧 overlay 盖回 | `logread \\| grep entry-heal`、`uci get uhttpd.main.index_page` | **R221-Q 已一次性修好**：本仓 `S02nwrt-entry-heal` 每次 boot 从主题包模板恢复 `/www/index.html` 并幂等回正 `index_page`；编译期还会对产物 rootfs 验 8 件 + ztjm-entry 才发版 |',
-          '| 无线没起 / 后台密码错 | `wifi status`、`command -v openssl`、`logread \\| grep wifi-heal` | **R221-R**：本仓 `S97nwrt-wifi-heal` 补 radio 探测段 + VAP 兜底，并编入 `openssl-util`（主题包 `check_syspass` 依赖）；业务配置仍 100% 由主题包决定 |',
+          '| 无线没起 / 后台密码错 | `wifi status`、`command -v openssl`、`logread \\| grep wifi-heal`、`grep ^root: /etc/shadow` | **R221-X**：`procd init`(~11s) 比 `ath11k` 首个 probe(~33s) 早 20s+，本仓 S97 改为等 `ieee80211` 射频就绪的 60s 有限重试后补 radio 段 + `wifi reload`；`usr/bin/openssl` 与 S97 已是产物 rootfs 硬断言。admin 的 `$1$` hash 经 `openssl passwd -1` 实跑逐字吻合，业务配置仍 100% 由主题包决定 |',
           '| 主/客点测速就出值 | `logread \| grep iperf3-server`、`/etc/init.d/nwrt-iperf3-server status` | **R221-U**：本仓固化 S99 `iperf3 -s` 服务端，两端刷同款即互为客户/服务端，无需界面设置；`iperf3` 是 CLI 不是插件图标，测速入口在主题包后台「⇅ 测速」；文件传输入口 `cgi-bin/luci/admin/system/filebrowser` |',
           '',
-          '🔴 **首次刷机顺序**：先刷 64 位 U-Boot → U-Boot 救援页把 `factory.ubi` **写进不用的系统槽（UBI 卷，不是 raw .bin）** → 不勾保留配置 → 从该槽启动 → 电脑手动设 `172.10.10.x/22` → 输 `http://172.10.10.241` 进主题界面。'
+          '🔴 **首次刷机顺序**：先刷 64 位 U-Boot → U-Boot 救援页把**所选模式包**的 `-UBOOT.ubi` '
+          '**写进不用的系统槽（UBI 卷，不是 raw .bin）** → 不勾保留配置 → 从该槽启动 → '
+          '电脑手动设 `172.10.10.x/22` → 输 `http://172.10.10.241`（WDS 客包用 `.242`）'
+          ' **直接进该模式界面，无需切换**。'
           '构建批次 %s · Run `%s` · Release `%s`。' % (a.build_time or '—', a.run_id, a.tag), '',
           '> %s' % DISCLAIMER]
     (rel / 'release-body.md').write_text('\n'.join(M) + '\n', encoding='utf-8')
 
     # ④ Actions 汇总页（表格里 [⬇ 下载](直链) 可点）
-    S = ['## ✅ 固件下载页已生成（一个 Release · %d 个机型 / %d 个直链）' % (len(devs), fw_count), '',
+    S = ['## ✅ 固件下载页已生成（一个 Release · %d 机型 × %d 模式 = %d 套 / %d 个直链）'
+         % (len(devs), len(modes), len(sets), fw_count), '',
          '- Release tag：`%s` · [下载页 HTML](%s) · [全量校验和](%s)'
          % (a.tag, base + quote('default.html'), base + quote('sha256sums-all.txt')),
-         '- 主题包：编译期拉 `latest-release.json` 权威清单（R221 强制最新不回退） · %s' % (a.build_time or ''), '',
+         '- 主题包：编译期拉 `latest-release.json` 权威清单（R221 强制最新不回退） · %s' % (a.build_time or ''),
+         '- 🔴 R406 命名：`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}`；不标识大小', '',
           '- **系统时间**：开机墙钟由本仓 `S01nwrt-buildtime` 设为本轮编译当天北京时间（精确到分，与上同钟）；主题包 NTP 客户端若可达自行校时。', '',
-         '| 机型 | UBOOT 首次刷 | SYS 系统内升级 |', '|---|---|---|']
-    for d in (devs or ORDER):
+         '| 机型 | 模式包 | 管理 IP | UBOOT 首次刷 | SYS 系统内升级 |', '|---|---|---|---|---|']
+    for d, mkey in ((d, m) for d in (devs or ORDER) for m in (modes or MODE_ORDER)):
         def cell(k):
-            fs = [f for f in fw if f['dev'] == d and f['kind'] == k]
+            fs = [f for f in fw if f['dev'] == d and f['mode'] == mkey and f['kind'] == k]
             return '[⬇ 下载](%s)' % fs[0]['url'] if fs else '⚠ 未产出'
-        S.append('| %s | %s | %s |' % (DEVICES[d][0], cell('factory'), cell('sysupgrade')))
+        S.append('| %s | `%s` | %s | %s | %s |'
+                 % (DEVICES[d][0], mkey, MODE_BY[mkey][3], cell('factory'), cell('sysupgrade')))
     S += ['', '🔴 **刷前必看**：64 位 U-Boot 必须先刷（见仓库 `最新UBOOT-RAX3000Q-VS010X64/`）；'
-          '`factory.ubi` 是 UBI 卷镜像、写进不用的系统槽，别改扩展名、别勾保留配置；VS010 串口 1.8V。',
-          '🔴 **首刷实际管理地址 `172.10.10.241/22`**（R370 直落 static，NTP 服务端 `172.10.10.254`）；'
-          '本机不发 DHCP，电脑手动设同段 `172.10.10.x/22`；首次输 IP → 登录页 → 后台 → 选模式 → 重启 → 模式页。',
-          '选模式后 SSID / 2.4G / WDS / IP（仅 WDS 客）会变，**本机 DHCP 服务端三模式恒关**，AP 下 STP 关（R370）。'
-          '逐项见仓库 `VS010-6.18-配置清单-R179.md`。']
+          '`-UBOOT.ubi` 是 UBI 卷镜像（来源 `factory.ubi`）、写进不用的系统槽，别改扩展名、别勾保留配置；VS010 串口 1.8V。',
+          '🔴 **R222-A 现行**：3 机型 × 3 模式 = 9 套、18 份固件；**刷哪个包就是哪个模式，无需切换**。'
+          '配置由本仓编译期固化（role / conffile / 模式页签锁定），主题仓现行只有一个合包。'
+          'AP / WDS 主 `172.10.10.241/22`、WDS 客 `.242/22`，NTP 客户端 `172.10.10.254`；本机不发 DHCP，电脑手动设同段。'
+          '逐项见仓库 `VS010-6.18-配置清单-R179.md` §3.37。']
     (rel / 'step-summary.md').write_text('\n'.join(S) + '\n', encoding='utf-8')
 
     # ⑤ 机器可读汇总
@@ -327,12 +376,16 @@ def main():
         'repo': a.repo, 'run_id': a.run_id, 'tag': a.tag,
         'sys_version': 'OpenWrt 25.12', 'kernel_version': 'Linux 6.18.64', 'nss': '12.2-156 + LOW',
         'generated_at': now, 'build_time': a.build_time,
-        'ztjm_version': a.ztjm_version, 'devices': devs,
-        'device_count': len(devs), 'firmware_count': fw_count,
-        'firmware': [{'device': f['dev'], 'kind': f['kind'], 'name': f['name'],
+        'ztjm_version': a.ztjm_version, 'devices': devs, 'modes': modes,
+        'device_count': len(devs), 'mode_count': len(modes), 'set_count': len(sets),
+        'firmware_count': fw_count,
+        'name_scheme': '<机型>-<5.4|6.18>-<AP|W-Z|W-K>-<版本号>-<YYYYMMDDHHmm>-<UBOOT|SYS>.<ubi|bin>',
+        'name_note': 'R406：UBOOT=U-Boot救援页(.ubi UBI卷)/SYS=系统内升级(.bin)；时间精确到分；不带大小标识；每机型3模式×2用途=6包',
+        'firmware': [{'device': f['dev'], 'mode': f['mode'], 'kind': f['kind'], 'name': f['name'],
                       'size': f['size'], 'sha256': f['sha256'], 'url': f['url']} for f in fw],
     }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print('[page] ✅ %d 机型 / %d 直链 / 5 份页面产物 → %s' % (len(devs), fw_count, rel))
+    print('[page] ✅ %d 机型 × %d 模式 = %d 套 / %d 直链 / 5 份页面产物 → %s'
+          % (len(devs), len(modes), len(sets), fw_count, rel))
     print('[page] 直链样例: %s' % (fw[0]['url'] if fw else '(无产物, 不造假链接)'))
 
 

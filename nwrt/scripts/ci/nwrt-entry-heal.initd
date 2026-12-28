@@ -1,5 +1,6 @@
 #!/bin/sh /etc/rc.common
-# R221-Q · 根入口自愈（本仓编译期落的开机脚本，每次 boot 都跑，USE_PROCD=0 跑完即退）
+# R221-Q / R405 · 根入口自愈（本仓编译期落的开机脚本，每次 boot 都跑，USE_PROCD=0 跑完即退）
+# R405 mode 轨：回正 ztjm.html、不恢复 /www/index.html；suite 轨：R221-Q 原链（index.html）。
 # 🔴 根因：主题包 34_ztjm-entry-guard 是 etc/uci-defaults，只在首次干净开机执行一次后自删；
 #   一旦「保留配置 / 旧槽启动 / uci-defaults 已执行完」，/www/index.html 与
 #   uhttpd.main.index_page 被旧 overlay 盖回 → 表现为「刷完没有主题和界面」，且再无自愈机会。
@@ -9,6 +10,26 @@ START=02
 USE_PROCD=0
 TPL=/usr/lib/ztjm/ztjm-entry-index.html
 boot() {
+  # 🔴 R405 双轨：mode 轨主题包装 /www/ztjm.html、不装 /www/index.html，
+  #   uhttpd.main.index_page=ztjm.html 由固件仓编译期固化；suite 轨沿用 R221-Q 原链。
+  TRACK=suite
+  [ -f /etc/ztjm/mode-profile.env ] && . /etc/ztjm/mode-profile.env 2>/dev/null
+  [ "$MODE_TRACK" = "mode" ] && TRACK=mode
+  if [ "$TRACK" = "mode" ]; then
+    # ① 不恢复 /www/index.html（R405 归 luci-base）；只如实回读主题包入口页是否在
+    [ -s /www/ztjm.html ] && grep -q 'ztjm-entry' /www/ztjm.html \
+      || echo "[entry-heal] R405 /www/ztjm.html 缺失或不含 ztjm-entry（主题包装配问题，本仓不编页面）"
+    # ② uhttpd 根入口幂等回正到固件仓固化的 ztjm.html
+    [ -s /etc/config/uhttpd ] || return 0
+    CUR="$(uci -q get uhttpd.main.index_page)"
+    if [ "$CUR" != "ztjm.html" ]; then
+      uci -q set uhttpd.main.index_page=ztjm.html && uci -q commit uhttpd
+      echo "[entry-heal] R405 uhttpd.main.index_page: ${CUR:-空} -> ztjm.html"
+    else
+      echo "[entry-heal] R405 根入口已正常（ztjm.html），无需改动"
+    fi
+    return 0
+  fi
   # ① 根入口页被旧 overlay 盖回时，用主题包自愈模板恢复
   if [ ! -s /www/index.html ] || ! grep -q 'ztjm-entry' /www/index.html; then
     [ -s "$TPL" ] || { echo "[entry-heal] R221-Q 主题包自愈模板缺失，无法恢复根入口"; return 0; }

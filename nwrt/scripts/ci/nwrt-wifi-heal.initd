@@ -1,30 +1,57 @@
 #!/bin/sh /etc/rc.common
-# R221-R · 无线开机自愈（本仓编译期落的开机脚本，START=97 在 S96ztjm-role 之后、ath11k probe 之后）
-# 🔴 实机 #1733 串口实证：ath11k c000000.wifi / b00a040.wifi 双射频 probe + q6wcss up +
-#   NSS 12.2 + ECM 全起，但 `ip a` 无 wlan* 接口 → 无线 VAP 没起。
-#   根因：固件仓与主题包都不带 /etc/config/wireless，开机没人跑 `wifi config` →
-#   无 wifi-device(radio) 段；主题仓 wireless_ap() 用 uci set wireless.default_radio1.*
-#   建段时没有 device 可绑；apply() R370 口径「能走 network reload 就只走它」
-#   (reload_network 默认 1) → 不跑 wifi reload → 配置写了也不生成 VAP。
-#   本仓按「配置真值 100% 由主题包决定」原则：不写 SSID/密码/加密/模式，
-#   只补【驱动探测产物】wifi-device 段 + 在已有 iface 段但无 VAP 时重载一次。
+# R221-X · 无线开机自愈（有限后台重试，等 ath11k 射频真正可见后才补探测段）
+# 🔴 实机 #1436 串口时间线实证（这是本轮修的真因，不是缺包/缺 BDF）：
+#   11.046 procd - init -        → /etc/rc.d/S* 全在这阶段跑（含 S96 / S97 / 主题包 apply）
+#   13.040 kmodloader /etc/modules.d/*
+#   32.992 ath11k c000000.wifi probe 开始；35.089 q6wcss up；35.104 第二射频 probe
+#   即：R221-R 的 S97 与主题仓 R394 wifi_ensure_config() 都在 ~11-13s 调 wifi config，
+#   比首个 ath11k probe 早 20 秒以上 → 那时驱动还没建 /sys/class/ieee80211/phy*，
+#   wifi config 探测不到任何射频 → 无 radio 段 → wifi-iface 无 device 可绑 → 永远不建 VAP。
+#   日志实证：双射频 probe / q6wcss up / NSS 12.2 + ECM 全在，ip a 却只有 8 个接口无 wlan*。
+#
+# 修法：把「一次 wifi config」改成**有限后台重试**，硬标志为 /sys/class/ieee80211/phy* 出现；
+#   最多 30×2s=60s，命中即收敛并退出，超时如实记一条日志放弃，**不常驻、不轮询成守护**。
+# 原则不变：只补驱动探测产物（radio 段）+ 在已有 iface 段但无 VAP 时重载一次，
+#   R405：不写 SSID / 密码 / 加密 / 模式 / uci 业务项（真值 100% 由固件仓编译期固化）；
+   编译期已有 radio 段时本脚本不覆盖，只在缺段/无 VAP 时作有限兜底。
 START=97
 USE_PROCD=0
 CONF=/etc/config/wireless
-boot() {
-  [ -x /sbin/wifi ] || { echo "[wifi-heal] R221-R /sbin/wifi 不存在，跳过"; return 0; }
+MAXTRY=30
+
+heal_once() {
+  [ -x /sbin/wifi ] || { logger -t nwrt-wifi-heal 'R221-X /sbin/wifi 不存在，跳过'; return 0; }
   # ① 无 radio 段 → 跑 wifi config 生成驱动探测产物（不覆盖已有 wifi-iface 业务段）
   if ! grep -q '^config[[:space:]]*wifi-device' "$CONF" 2>/dev/null; then
     /sbin/wifi config >/dev/null 2>&1 || true
-    echo "[wifi-heal] R221-R 已补 wifi-device(radio) 探测段"
+    logger -t nwrt-wifi-heal 'R221-X 射频就绪后补 wifi config：已生成 wifi-device(radio) 探测段'
   fi
   # ② 有 wifi-iface 段但无 wlan* 接口 → 一次 wifi reload 让 VAP 落地
   if grep -q '^config[[:space:]]*wifi-iface' "$CONF" 2>/dev/null \
      && ! ip -o link show 2>/dev/null | grep -qE ': (wlan|phy[0-9]+-ap)[0-9]*:'; then
     /sbin/wifi reload >/dev/null 2>&1 || /sbin/wifi up >/dev/null 2>&1 || true
-    echo "[wifi-heal] R221-R 已 wifi reload（有 iface 段但无 VAP）"
+    logger -t nwrt-wifi-heal 'R221-X 有 iface 段但无 VAP：已 wifi reload 一次'
   else
-    echo "[wifi-heal] R221-R 无线态已正常或缺 iface 段（由主题包 wireless_ap 负责），无需改动"
+    logger -t nwrt-wifi-heal 'R221-X 无线态已正常或缺 iface 段（真值由固件仓编译期固化），无需改动'
   fi
+}
+
+boot() {
+  # 后台有限重试：procd init 阶段 ath11k 尚未 probe，不能在这里直接 wifi config。
+  # /etc/rc.common 脚本退出后该子 shell 继续存活（无 job control SIGHUP），命中即 exit 0。
+  (
+    i=0
+    while [ "$i" -lt "$MAXTRY" ]; do
+      if ls -d /sys/class/ieee80211/phy* >/dev/null 2>&1; then
+        # 射频已可见，再给 mac80211 一小段稳定时间（q6wcss/BDF 加载完）
+        sleep 2
+        heal_once
+        exit 0
+      fi
+      i=$((i + 1))
+      sleep 2
+    done
+    logger -t nwrt-wifi-heal "R221-X 等待 ieee80211 射频超时（${MAXTRY}×2s），放弃本次自愈"
+  ) >/dev/null 2>&1 &
 }
 start() { boot; }

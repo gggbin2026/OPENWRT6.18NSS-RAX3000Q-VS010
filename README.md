@@ -1,4 +1,37 @@
-# VS010-6.18 · 三机型 WDS / AP 分固件
+# VS010-6.18 · 三机型 × 三模式分固件
+
+> ## 🔴 R222-A 现行架构（本页下方所有历史小节与此冲突时，一律以本段为准）
+>
+> **每机型出 3 个模式包**：`ap`（AP 模式）/ `wds-master`（WDS 主）/ `wds-client`（WDS 客户端）；
+> **每个包再出 UBOOT 刷机包（`-UBOOT.ubi`，来源即 `factory.ubi`）与系统升级专用包（`-SYS.bin`）**
+> → **3 机型 × 3 模式 × 2 类 = 18 份固件**，一次编译一个 Release 全发齐。
+> **刷哪个包就是哪个模式：输 IP 直接是该模式界面，无需运行期切换模式**；系统后台可设置配置/密码/高级设置。
+> **配置由本仓编译期自己解决**：`apply-mode-profile.sh` 固化 `/etc/ztjm/role`、
+> `/etc/ztjm/mode-locked` 与本仓 `nwrt/config/ztjm-mode-profiles/<mode>.conf` 出厂 conffile，
+> 并锁定系统后台「切换模式」页签；真值源 = 主题仓 `最新配置与设置清单-R386.md`（含 R387~R403 补编）
+> + 5.4.213 三份备份语义真值。主题仓现行只有一个 `ztjm-suite` 合包，9 套各从
+> `/releases/latest` 权威清单拉同一包，**不是三份不同的主题包**。
+> 🔴 **R405 主题仓建议（现行对接口径，已采纳）**：主题仓每内核出三个模式主题包
+> （`ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`），本仓按 `matrix.mode`
+> 从 `latest-release.json` 的 `mode_packages` / `assets[apk][包名].latest_url` /
+> `recommended[apk][包名]` / `compat.MODE` 精确拉**对应模式包**；主题包不再下发任何配置，
+> 全部由固件仓编译期固化（uhttpd `index_page=ztjm.html`、shadow、wireless radio 段、网络、主机名、NTP、时区）。
+> 线上实证 `/releases/latest` 仍是 **v1.0.61 单合包**、主题仓 HEAD 未变，R405 三模式包**尚未发版**：
+> 本仓双轨兼容——发版即自动切 mode 轨，未发版仍走现行权威合包轨，编译链不挂、无歧义。
+> ⚠ 下文 R221 及之前历史小节里「3 套 / 6 份」「不分 WDS/AP 模式」「切换与配置全由主题仓解决」
+> 「输 IP 默认 AP 再切模式」均为**旧单包切换架构口径，已作废**，仅作修复记录保留。
+> 现行逐项真值见 **[`VS010-6.18-配置清单-R179.md`](VS010-6.18-配置清单-R179.md) §3.37** 与主日志 `## R222-A`。
+> **R222-B 补充（配置由本仓编译期自己解决）**：除 `role` / `mode-locked` / 出厂 conffile 外，
+> 本仓再由 `apply-mode-profile.sh` 生成 `/etc/ztjm/mode-profile.env`（模式真值数据）与
+> `/etc/uci-defaults/99-nwrt-mode-profile`（首次开机 `uci set` network / system / dhcp / wireless
+> 业务真值后 commit）；**不覆盖整份 `/etc/config/network`、不写 radio 探测段**，避开 6.18 DSA 与
+> R221-X 的射频时序坑。主题仓现行权威合包为 **v1.0.61**（单包，9 套各拉同一包），
+> 逐项真值另见 **[`最新配置清单-R405.md`](最新配置清单-R405.md)**。
+> **R222-C 现行补充（用户定调）**：WDS 主 IP `.241`、WDS 客户端 IP `.242`、AP 模式 IP `.241`；
+> **IP 在系统后台修改后可以保存**（`cfgsave` 写 `ztjm.global.ip_*` + `/etc/ztjm/user-config` 标记，
+> 本仓 `99-nwrt-mode-profile` 见该标记即整体跳过、开机不 force 回滚，用户值优先）；
+> 设备名 **AP = `AP-<本机 MAC>`**（本仓 uci-defaults 按 `mac_id()` 同取法生成）、
+> **WDS 主 = `WDS-Z`**、**WDS 客 = `WDS-K`**。**所有出厂配置由固件仓解决**，主题仓只提供界面与权威合包。
 
 > # 🔴 刷之前必看：本仓固件是 **64 位（aarch64 / ARM64）系统**
 >
@@ -30,12 +63,12 @@
 | | |
 |---|---|
 | 机型 | 联通 **VS010**、移动 **RAX3000Q**、移动 **MR3000D-CI** |
-| 用途 | 每台出 **WDS 网桥** + **AP 接入点** 两份独立固件 |
-| 一次编译 | `device=both / profile=both` → **3 机型 × 2 用途 = 6 个包**，12 个直链、6 份日志合并 |
+| 用途 | 每台出 **AP / WDS 主 / WDS 客户端** 3 个模式包，刷哪个包就是哪个模式 |
+| 一次编译 | `device=both / mode=both` → **3 机型 × 3 模式 = 9 套 = 18 份固件**，18 个直链、一个 Release |
 | 内核 | 6.18（随上游同步）+ **NSS 12.2-156 + LOW**（256MB 不死机红线，绝不升 12.5） |
-| 界面 | **概览 / 常用设置 / 运行状态** 三页统一导航条互访 + LuCI 系统后台，全站一套 UBNT 深色主题；WDS 包只带网桥设置页，AP 包只带 AP 设置页 |
-| 出厂无线（**主题仓 R384 现行真值**） | `CN · 28dBm`（仅 802.11ax）；AP 双频 **`AP_WIFI`** / `12345678`，WDS 组 5G **`WDS-Z`** / `WDS123456`，加密 **`psk2+ccmp`**；5G 自动信道 + `HE160`（160MHz）、2.4G 自动信道 + `HE40`（40MHz，按驱动族归一）；WDS 2.4G 整段关；主机名 `AP`/`WDS-Z`/`WDS-K`（详见清单 §3.23） |
-| 管理地址 | `http://172.10.10.241/cgi-bin/luci/`，`root / admin` |
+| 界面 | 刷完输 IP 直接进该模式界面（`ap.htm` / `wds.htm`），系统后台可设置；模式页签已锁定、不跨模式切换 |
+| 出厂无线（**主题仓 R384 现行真值**） | `CN · 28dBm`（仅 802.11ax）；AP 双频 **`AP_WIFI`** / `12345678`，WDS 组 5G **`WDS-Z`** / `WDS123456`，加密 **`psk2+ccmp`**；5G 自动信道 + `HE160`（160MHz）、2.4G 自动信道 + `HE40`（40MHz，按驱动族归一）；WDS 2.4G 整段关；主机名 `AP-<本机 MAC>`/`WDS-Z`/`WDS-K`（详见清单 §3.23） |
+| 管理地址 | AP/WDS 主 `http://172.10.10.241`、WDS 客 `http://172.10.10.242`（/22）；`root / admin` |
 
 R125 全仓重构后：定制层收在 **`nwrt/`**；根目录只放**交付层**——两份 README、`UPSTREAM-SYNC.md`、`CHECKSUMS.sha256`、唯一现行清单、全仓文件清单，以及刷机必留的 `最新UBOOT-RAX3000Q-VS010X64/`。层次地图见 [`VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md`](VS010-RAX3000Q-MR3000DCI-k6.18.64-R125-配置优化清单.md) 第 2 节。
 
@@ -173,7 +206,7 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 
 ---
 
-## 现行口径（R211 · 以配置清单为准）
+## 现行口径速查（R222-A · 历史小节口径见首段覆盖声明）
 
 > 上文是仓库一直沿用的首页介绍，**原文保留不动**（R182 找回）。上文里的
 > 「6 个包 / 12 个直链 / 6 份日志合并 / 178-178 PASS / UBNT 深色主题 / 管理地址进 LuCI」
@@ -192,9 +225,13 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 | 主题包版本 | **编译期由 API 拉主题仓最新 Release，不写死**（核验时最新为 ztjm-suite 1.0.47 / **v1.0.49**，主题仓 R370 上线） | 落地 `files/etc/ztjm-release` 版本戳，回读步校验；主题包版本号不写进固件名 |
 
 **所以交付包与固件名一律带系统版本 + 内核版本**（用户 R210 点名）：
-`<机型>-25.12-6.18.64-<批次时间>-<大小标识>.zip`，例如 `rax3000q-25.12-6.18.64-<批次>-<大小标识>.zip`；
-固件产物 `<机型>-25.12-6.18.64-<批次>-{factory.ubi,sysupgrade.bin}`，下载页 / Actions artifact 同款前缀。
-> 🔴 **生成时间命名轮**：`<批次>` 不再是 R2xx 迭代号，而是**本轮编译生成的北京时间 `YYYYMMDD-HHMM`（年月日-几点）**。
+🔴 **R406 现行产物命名（用户定调，不带大小标识）**：
+`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}`，
+例如 `vs010-6.18-W-Z-6.18.64-202612280746-UBOOT.ubi` / `vs010-6.18-W-Z-6.18.64-202612280746-SYS.bin`；
+`<AP|W-Z|W-K>` = 三模式，`UBOOT` = U-Boot 救援页首次刷（`.ubi` UBI 卷）、`SYS` = 系统内升级（`.bin`），
+时间 `YYYYMMDDHHmm` 精确到分（北京时间）；**每机型 3 模式 × 2 用途 = 6 包，3 机型共 18 份**。
+Release tag 仍是 `25.12-6.18.64-<批次>`（`YYYYMMDD-HHMM`），**只作下载直链与版本锚点，不是文件名前缀**；
+系统版本 `25.12` 与内核 `6.18.64` 写在下载页/Release 标题，大小标识已取消（旧 `<大小标识>.zip` 为历史口径）。
 > `meta` job 一次算好后经 `outputs.batch` 传给三套 `build` / `publish` / `summary`，
 > 同一轮所有固件、artifact、Release tag、下载页直链完全一致；时间天然有序，一眼看出新旧，不会下错包。
 > `25.12`（OpenWrt 系统版本）与 `6.18.64`（Linux 内核）保留在包名与首页，不因换时间而丢失。
@@ -218,7 +255,7 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > 三机型 4 个 RJ45 全是 LAN、`&gmac0` 也不再叫 WAN。除点名插件只留系统必要件，详见清单 §3.22。
 > 🔴 **现行口径权威速查 · R221-K（主题仓 R384 备份真值对齐）**：出厂 `lan_proto=static`
 > 三态全静态（AP/主 `.241/22`、客 `.242/22`）；SSID **`AP_WIFI`**（AP 双频）/ **`WDS-Z`**（WDS 组）、
-> 密码 `12345678` / `WDS123456`、加密 **`psk2+ccmp`**、主机名 **`AP`/`WDS-Z`/`WDS-K`**；
+> 密码 `12345678` / `WDS123456`、加密 **`psk2+ccmp`**、主机名 **`AP-<本机 MAC>`/`WDS-Z`/`WDS-K`**；
 > **输 IP 默认就是 AP 模式及界面**（按 `/etc/ztjm/role` 分流），点「系统后台」登录切 AP/WDS 主/WDS 客，
 > 主客切换 IP 随之切换；首刷 `role=ap` + `apply ap force=1` 一次落齐 IP/主机名/双频无线/加密，
 > 无线不会停在上游 `OpenWrt` 默认。旧指针「第三节「刷机后实际配置与三模式清单」」为历史叫法；
@@ -258,6 +295,14 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 > ZTJM 独立界面不渲染 LuCI 菜单；下载页资产统一用 `default.html`（不再 404），
 > 主题包真 tag 从 `out/ztjm-version.txt` 注入正文「本轮锁定 X」，写死 v1.0.49 作废。
 > 首次刷别勾「保留配置」、写进不用的系统槽并从该槽启动，否则会"看不到主题界面"。
+> 🔴 **R221-X（#1436 串口实证）**：AP 界面已正常，剩「无无线 / admin 提示密码错」。
+> 时序真因：`procd - init`（~11s）比 `ath11k` 首个 probe（~33s）早 20s+，
+> 原 S97 与主题包 `wifi_ensure_config()` 跑 `wifi config` 时探不到射频 → 永不建 VAP。
+> 本仓 S97 改为等 `/sys/class/ieee80211/phy*` 就绪的 60s 有限后台重试（不常驻），
+> 并把 `usr/bin/openssl` / S97 三件升为产物 rootfs **硬断言**（编译自己证明进固件）；
+> `openssl-util` 也补进 MUST。shadow 的 admin hash 经 `openssl passwd -1` 实跑逐字吻合，
+> 不是固化值错。给主题仓 5 条意见（无线时机 / wifi reload / 密码文案 / 登录页 200 误判 / mid 回退）
+> 在 §3.36，主题仓本轮零改动。详见 §3.36。
 > 主题仓 v1.0.55 本轮零改动；详见 §3.28。
 > 🔴 **R221-Q（刷完没界面，一次性修好）**：根因是主题包 `34_ztjm-entry-guard` 属 uci-defaults、
 > 首次开机跑一次就自删，保留配置/旧 overlay 会把 `/www/index.html` 与 `uhttpd.main.index_page` 盖回。
@@ -292,17 +337,17 @@ R67 分固件 + R69 单入口主题改造后变成「WDS 包一个设置页 / AP
 
 | 项 | 现行口径 |
 |---|---|
-| 编译 | **3 机型 × 1 套 = 3 套编译**（`vs010` / `rax3000q` / `mr3000d-ci`），每套一次 make 同时出 **UBOOT 刷机包(factory.ubi) + SYS 升级包(sysupgrade.bin) = 6 份固件**；不分 WDS/AP 模式维度 |
+| 编译 | **3 机型 × 3 模式 = 9 套编译**（`vs010` / `rax3000q` / `mr3000d-ci` × `ap` / `wds-master` / `wds-client`），每套一次 make 同时出 **UBOOT 刷机包(factory.ubi) + 同模式系统升级包(sysupgrade.bin) = 18 份固件** |
 | 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；不写 `/etc/config/network`、`/etc/config/system` 等配置（**例外一**：用户 R207 点名的 `files/etc/config/ttyd`，只含 TTYD 服务项；**例外二**：R209 的 `files/etc/shadow`，只固化出厂 root 密码 hash，**不是 UCI 配置**；二者都不碰 IP/掩码/NTP/24h/主题/界面）。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地；R197 起显式 `chmod +x` 并按官方 `ADBd` deflate 口径还原压缩层；R198 起接线补丁对齐主题仓 R347 `.htm` 独立界面真值；**现行（R212）两件接线补丁逐字节同步主题仓 R348**（主件 `9f937a9f…` / 转发版 `ce4ae536…`，34 项映射） |
-| 主题与配置 | 编译期只拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（`ZTJM_STRICT=1`，**34 项映射**（R348 主件）+ S96 开机收敛 + R326 出厂 + R328 可改可存断言）；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
+| 主题与配置 | 编译期拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（34 项映射 + S96 开机链）；随后由本仓 `apply-mode-profile.sh` 按模式覆写 **`/etc/ztjm/role` / `mode-locked` / `/etc/config/ztjm`** 并锁定模式页签 —— **配置由固件仓自己解决，刷完即该模式，无需切换** |
 | 🔴 性能底线（用户 R209 点名） | 无线信号**满格**（本机型 **2 份**专属 BDF 逐字节强制注入，三机型共 6 份，魔数 `QCA-ATH11K-BOARD`）、无线速率**满速**与有线数据**满速**（NSS 12.2 + LOW / `nss-tools-dwmac` / `nss-firmware` / ath11k 双固件 / 无线 offload）；6.6 段 12 项 A 级硬校验 + 回读步「机型专属 BDF + 满速件」双回读，掉档即停编 |
 | 清理 | 仓库级全局只留最新 5 条编译条目（含其他来源）、成功后只留 5 个固件目录 |
-| 交付包命名 | `<机型>-<系统版本>-<内核版本>-<版本>-<大小标识>.zip`，如 `rax3000q-25.12-6.18.64-<批次>-<大小标识>.zip`；固件产物 `<机型>-<系统版本>-<内核版本>-<版本>-factory.ubi` + `<机型>-<系统版本>-<内核版本>-<版本>-sysupgrade.bin` |
+| 交付/产物命名（R406） | `<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-UBOOT.ubi` + 同前缀 `-SYS.bin`；每机型 6 包、不标识大小；Release tag `25.12-6.18.64-<批次>` 只作下载直链 |
 
 ### 🔴 固件下载位置（编译成功后 · Releases 才是长期下载页）
 
 **`GITHUB_STEP_SUMMARY` 的「下载页汇总」只是说明页，Actions 页的 Artifacts 是 30 天过期的编译中间产物，二者都不是 Releases。**
-R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后，把 3 套 artifact 的 6 份固件
+R214 起编译链新增 **`publish` job**：`build` 九个 job 全 success 后，把 9 套 artifact 的 18 份固件
 发成一个 GitHub **Release**（tag `25.12-6.18.64-<批次>`），路径
 `https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/tag/25.12-6.18.64-<批次>`，
 或看 `/releases/latest`；`keep-five.sh` 的 `MODE=all` 只保留**最近 5 个 Release**（同时仍只留 5 条编译条目）。
@@ -311,7 +356,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 接入步 prefetch 失败或来源非权威清单直接停编（**不再回退旧三路链**），并把
 > `ZTJM_PKG_TAG`/`NAME`/`SHA256`/`SOURCE` 写进 `files/etc/ztjm-release` 与 `out/ztjm-version.txt`。
 > 仓内旧主题预置层 `nwrt/files/`、旧界面快照 `nwrt/vendor/ztjm-theme/`、未调用旧链脚本共 **147 份已清空**，
-> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `25.12-6.18.64-<批次>`、门禁 `353/353`。
+> 装机唯一来源是主题仓 `ztjm-suite` 最新单包；现行命名 `<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}`、门禁 `363/363`。
 
 > **主题包版本口径（R220）**：编译期由 `ztjm-prefetch-api.py` 读主题仓
 > `/releases/latest/download/latest-release.json` 权威清单，再用【精确资产名】走 API 拿 asset id；
@@ -327,7 +372,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 4 张卡、`speed=-1` 显示 `--`。详见 `VS010-6.18-配置清单-R179.md` §3.10。
 
 🔴 **R218 下载页修复（对齐 5.4 仓体验）**：publish job 调 `nwrt/scripts/ci/make-release-page.py` 生成
-`固件下载页.html`（卡片页：每机型一张卡、`factory.ubi` + `sysupgrade.bin` 各一个 **⬇ 下载** 按钮）、
+`固件下载页.html`（卡片页：每机型 × 模式一张卡、`-UBOOT.ubi` + `-SYS.bin` 各一个 **⬇ 下载** 按钮）、
 `release-body.md`（**GitHub Release 介绍页里表格直接点 [⬇ 下载] 直链**）、`step-summary.md`（Actions 汇总页同款直链）、
 `sha256sums-all.txt` 与 `download-summary.json`；三处直链都指向本 Release 里真实存在的资产，缺产物如实标「本次未产出，不提供假链接」。
 页面还写全 64 位 U-Boot / 1.8V TTL / UBI 卷语义、R370 首刷直落 `.241/22`、NTP 服务端 `172.10.10.254`、
@@ -354,7 +399,7 @@ R214 起编译链新增 **`publish` job**：`build` 三个 job 全 success 后�
 > 登录闸 / `ui-entry-pending→chosen` / `encryption=psk2` / `board.json` 型号回退均已发版。
 > **刷机请用本次编译拉到的 v1.0.49 口径包**；固件仓编译链与两件接线主件 sha 未变（R370 刻意不动）。
 > 🔴 **R221-K 勘误（主题仓 R384）**：上面这段是 **R370/v1.0.49 时点指针**。R384 起出厂
-> `lan_proto=static`、SSID `AP_WIFI`/`WDS-Z`、加密 `psk2+ccmp`、主机名 `AP`/`WDS-Z`/`WDS-K`，
+> `lan_proto=static`、SSID `AP_WIFI`/`WDS-Z`、加密 `psk2+ccmp`、主机名 `AP-<本机 MAC>`/`WDS-Z`/`WDS-K`，
 > 输 IP 默认 AP 界面、首刷即下发无线；**主件 sha 已同步 `28e2f720…`（不再是 `9f937a9f…`）**。
 > 现行口径见上方 R221-K 速查与清单 §3.23；本段保留仅供旧包排查。
 
@@ -409,7 +454,7 @@ cat /tmp/sysinfo/model               # 看型号源；ls -l /etc/rc.d/S96ztjm-ro
 |---|---|---|---|---|---|---|
 | WDS 主 `master` | `172.10.10.241/22` | **`WDS-Z`** / `WDS123456` / `psk2+ccmp` / AP+WDS 4addr (`wds=1`, HE160) | **整段关** | **关闭**（dnsmasq/odhcpd 停） | 关 | STP 开（R370）；主机名 **`WDS-Z`**；5G trusted 上行，不下发 DHCP 拦截 |
 | WDS 客 `client` | **`172.10.10.242/22`** | 连 **`WDS-Z`** / `WDS123456` / STA+WDS (`wds=1`，可锁 bssid/信道) | **整段关** | **关闭** | 关 | STP 开（R370）；主机名 **`WDS-K`**；下挂终端从上级 DHCP 正常拿 IP；主客切换 IP 随切 |
-| AP `ap`（默认） | `172.10.10.241/22` | **`AP_WIFI`** / `12345678` / `psk2+ccmp` / 纯 AP (HE160) | **`AP_WIFI`** / `12345678`，HE40 | **关闭** | 关 | **STP 关**（R370 角色自适应：AP 单上行）；主机名 **`AP`**；**下发无线侧 DHCP Offer 拦截**（防私开 DHCP） |
+| AP `ap`（默认） | `172.10.10.241/22` | **`AP_WIFI`** / `12345678` / `psk2+ccmp` / 纯 AP (HE160) | **`AP_WIFI`** / `12345678`，HE40 | **关闭** | 关 | **STP 关**（R370 角色自适应：AP 单上行）；主机名 **`AP-<本机 MAC>`**；**下发无线侧 DHCP Offer 拦截**（防私开 DHCP） |
 
 三模式共同（**R384 现行真值**）：`network.lan.proto=static`、`psk2+ccmp`、仅 802.11ax、28dBm、自动信道、
 IPv6 关、NTP 客户端服务端 `172.10.10.254`、24h、开机绿灯、

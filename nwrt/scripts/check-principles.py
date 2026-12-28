@@ -27,7 +27,7 @@ _pyc = list(REPO.rglob('*.pyc')) + [p for p in REPO.rglob('__pycache__') if p.is
 _lists = sorted(REPO.glob('*配置优化清单*.md')) + sorted(REPO.glob('*基准清单*.md'))
 ck('① 唯一日志 + 零单轮报告 + 零 pyc + 唯一现行清单 + 首页/清单标题',
    len(logs)==1 and not _junk and not _pyc and len(_lists)==1
-   and '# VS010-6.18 · 三机型 WDS / AP 分固件' in readme
+   and '# VS010-6.18 · 三机型 × 三模式分固件' in readme and 'R222-A 现行架构' in readme
    and '十九、首页介绍与固定文件口径' in cur,
    'logs=%s junk=%s pyc=%d lists=%s' % ([p.name for p in logs], _junk, len(_pyc), [p.name for p in _lists]))
 ck('② 旧主题安装文件已清空（147 份）',
@@ -38,7 +38,7 @@ ck('② 旧主题安装文件已清空（147 份）',
 ck('③ 装机唯一来源 = 主题仓 ztjm-suite 单包（主件 R221-K 同步 R384 副本 / 转发版不变）',
    'ZTJM_STRICT: \'1\'' in y and 'ztjm-fetch-apk.sh' in y and 'ztjm-install-suite.sh' in y
    and hashlib.sha256(rd(R/'scripts/ci/ztjm-install-suite.sh').encode()).hexdigest()
-       =='95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1'
+       =='9bd3901021f4404af66d1d6eb23607647e09c83724fd3b493bbeb97175408ca3'
    and hashlib.sha256(rd(R/'scripts/ci/ztjm-fetch-apk.sh').encode()).hexdigest()
        =='ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1')
 ck('④ 每次编译强制最新（权威清单 / fail-fast / 版本真值落地 / 拒回退）',
@@ -50,9 +50,9 @@ ck('⑤ publish 5.4 式修复（checkout 先 / env.TAG / 生成器 / tag 输出 
    and 'make-release-page.py' in y and '--notes-file release/release-body.md' in y
    and 'echo "tag=$TAG" >> "$GITHUB_OUTPUT"' in y and 'out-all/*.ubi' in y
    and '⬇ 下载' in page)
-ck('⑥ 命名 R221 + 门禁 353/353 + 主日志 ## R221 + 两份门禁/workflow 一致',
+ck('⑥ 命名 R221 + 门禁 363/363 + 主日志 ## R221 + 两份门禁/workflow 一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in cur and '## R221' in main
-   and '353/353' in cur and gate == rd(R/'scripts/ci-gate.sh')
+   and '363/363' in cur and gate == rd(R/'scripts/ci-gate.sh')
    and y == rd(R/'.github/workflows/build.yml'))
 print('[principles] ' + ('✅ 6/6 PASS' if not F else '❌ %d 项未过' % len(F)))
 sys.exit(1 if F else 0)
