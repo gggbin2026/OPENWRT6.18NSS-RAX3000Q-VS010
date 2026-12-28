@@ -262,10 +262,13 @@ def main():
           '每机型 3 模式 × 2 用途 = 6 包。Release tag 仍是 <code>%s</code>，仅作下载直链与版本锚点。</div>' % html.escape(a.tag),
                     '<div class="notice">🔴 <b>R408 用户定调</b>：<b>每次编译都拉主题仓 /releases/latest 的最新主题包，'
           '永不锁版本、不写死版本</b>（本轮真 tag 见固件内 <code>/etc/ztjm-release</code> 与 Release 正文「本轮锁定」行）；'
-          '<b>无线一定要 AX 模式，其它模式不要</b>：5G <code>HE160</code> / 2.4G <code>HE40</code>（仅 802.11ax HE），'
-          '编译期 wireless + 首启 uci-defaults + S97 自愈 + 产物 rootfs 四处硬断言，'
-          '<code>VHT/HT/NOHT</code> 等非 HE 一律收敛或拒编；'
-          '<b>WDS 模式 2.4G 关闭、只开启 5G；AP 模式 2.4G 与 5G 都开启</b>（编译期与产物 rootfs 逐段实证 disabled）。</div>',
+          '<b>出厂默认 AX</b>：5G <code>HE160</code> / 2.4G <code>HE40</code>（仅 802.11ax HE）；'
+          '🔴 <b>R415：所有配置后台都能改和保存、不锁死</b>——5G 频宽可手动改 <code>HE80</code>/<code>HE40</code>，'
+          'IP / 设备名 / SSID / 双频开闭同样可改，开机不归一、不回滚；编译期断言只验出厂默认文件、不读 overlay。'
+          '<b>WDS 模式 2.4G 出厂默认关闭、只开启 5G；AP 模式 2.4G 与 5G 都开启</b>（默认值，可后台改）。'
+          '🔴 <b>R417：WDS 两端点「⇅ 测速」即出本端↔对端无线桥接链路 Mbps</b>（iperf3 单次 3 秒单流，'
+          '两端各自带 iperf3 -s 服务端）；文件传输 <code>luci-app-filebrowser</code> 走 '
+          '<code>/cgi-bin/luci/admin/system/filebrowser</code> 开箱可用。</div>',
                     '<div class="foot">本页由 <code>nwrt/scripts/ci/make-release-page.py</code> 在 CI publish job 生成；'
           '逐项真值见仓库 <a style="color:var(--blue)" href="%s">VS010-6.18-配置清单-R179.md</a>；'
           '主题包口径见 <code>AP-WDS-ZTJM</code>。%s</div>'
@@ -307,13 +310,15 @@ def main():
     M += ['', '每份文件名、大小、完整 SHA256 见 [`默认下载页 default.html`](%s)（卡片页，页内按钮可直接下载）'
           ' 与 [`sha256sums-all.txt`](%s)；下载后 `sha256sum -c sha256sums-all.txt` 逐字节核对。'
           % (base + quote('default.html'), base + quote('sha256sums-all.txt')), '',
-          '### 🔴 R408 · 主题包永远最新 / 无线仅 AX', '',
+          '### 🔴 R408 · 主题包永远最新 / R415 出厂默认与可改可保存', '',
          '**每次编译都拉主题仓 `/releases/latest` 的最新安装包，永不锁版本**：权威 tag 由 API/atom 每轮动态取，'
          '清单 tag ≠ 权威 latest 即拒编；具体 tag 直链 + 清单 sha256 + `.sha256` 资产三方锁定，'
-         '本轮真 tag 见固件内 `/etc/ztjm-release`。**无线一定要 AX 模式，其它模式不要**：'
-         '5G `HE160` / 2.4G `HE40`，编译期 wireless、首启 uci-defaults、S97 自愈、产物 rootfs 四处硬断言。'
-         '**WDS 模式 2.4G 关闭、只开启 5G；AP 模式 2.4G 和 5G 都开启**，由 `check-dualband.py` 逐段核 '
-         '`wifi-device`/`wifi-iface` 的 `disabled` 真值。', '',
+         '本轮真 tag 见固件内 `/etc/ztjm-release`。**出厂默认 AX**：5G `HE160` / 2.4G `HE40`；'
+         '🔴 **R415：所有配置后台都能修改和保存，不锁死**——5G 频宽可手动改 `HE80`/`HE40`，'
+         'IP / 设备名 / SSID / 信道 / 功率 / 双频开闭同样可改，`cfgsave` 落 `/etc/ztjm/user-config` 标记后'
+         '出厂链整体跳过、开机不归一不回滚；编译期/产物断言只验出厂默认文件，不读 overlay、不进运行期。'
+         '**WDS 模式 2.4G 出厂默认关闭、只开启 5G；AP 模式 2.4G 和 5G 都开启**（默认值，可后台改）；'
+         '`check-dualband.py` 只验编译期默认文件。', '',
                   '### 🔴 刷机后实际 IP 与配置（R222-A 现行口径）', '',
           '**配置由固件仓编译期自己解决**：本仓按模式固化 `/etc/ztjm/role`、`/etc/ztjm/mode-locked` 与'
           ' `nwrt/config/ztjm-mode-profiles/<mode>.conf` 出厂 conffile，并锁定系统后台「切换模式」页签。'

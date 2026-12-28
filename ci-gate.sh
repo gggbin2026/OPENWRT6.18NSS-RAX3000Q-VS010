@@ -43,7 +43,7 @@ ck('② 全部 run 块 bash -n',not bad,bad)
 ck('② 含表达式 run 块 <20000',not over,over)
 SCR=['nwrt/scripts/ci/assemble-config.sh','nwrt/scripts/ci/ztjm-prefetch-api.py','nwrt/scripts/ci/ztjm-fetch-apk.sh',
      'nwrt/scripts/ci/stage-vendor-dl.sh','nwrt/scripts/ci/inject-bdf.sh','nwrt/scripts/ci/inject-dts.sh',
-     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/scripts/ci/check-dualband.py','nwrt/config/gen-config.sh',
+     'nwrt/scripts/ci/inject-pinned-upstream.sh','nwrt/scripts/ci/check-uhttpd-security.sh','nwrt/scripts/ci/check-ztjm-data-chain.sh','nwrt/scripts/ci/ztjm-speed.sh','nwrt/scripts/ci/inject-led-wifi.sh','nwrt/scripts/ci/keep-five.sh','nwrt/scripts/ci/check-dualband.py','nwrt/config/gen-config.sh',
      'nwrt/scripts/ci-gate.sh','nwrt/scripts/clean-logs.sh','nwrt/scripts/consolidate-logs.py','nwrt/scripts/check-principles.py']
 ck('③ 关键脚本全在',all(ex(x) for x in SCR),[x for x in SCR if not ex(x)])
 sbad=[x for x in SCR if x.endswith('.sh') and subprocess.run(['bash','-n',str(R/x)],capture_output=True).returncode]
@@ -1003,7 +1003,7 @@ ck('㊽ 生成下载页 step 有 env.TAG（set -eu 下不再 unbound variable）
    and '--tag "$TAG"' in str(_pub[2].get('run','')))
 ck('㊽ 每次编译强制最新 / R408 永不锁版本：失败 fail-fast / 来源必须权威清单 / 拒回退旧链',
    all(k in y for k in ('拒绝回退旧三路链','latest-release.json+api-assets','拒绝降级/混存老包',
-      'R408 用户定调','永不锁版本','每次编译都拉 /releases/latest 最新主题包','无线一定要 AX 模式'))
+      'R408 用户定调','永不锁版本','每次编译都拉 /releases/latest 最新主题包','后台可改 HE80/HE40 等并保存'))
    and 'unset ZTJM_LOCAL_PKG' not in y and 'ZTJM_PKG_TAG=$PKG_TAG' in y
    and 'out/ztjm-version.txt' in y
    and 'v1.0.61 单合包' not in _sum and '尚未发版' not in _sum)
@@ -1509,9 +1509,9 @@ ck('㊿·R221-Q 清单 §3.29 / 主日志 ## R221-Q / README / 汇总 / 生成�
 
 # ㊿·R221-R #1733 实机四问题归仓与修复（防回归），5 项
 _wr=rd('nwrt/scripts/ci/nwrt-wifi-heal.initd')
-ck('㊿·R221-R/R408 S97 无线自愈实体：补 wifi config + VAP 兜底 + AX-only 归一，不写业务配置',
+ck('㊿·R221-R/R415 S97 无线自愈实体：补 wifi config + VAP 兜底 + 仅缺项补默认，不写业务配置',
    all(k in _wr for k in ('START=97','USE_PROCD=0','wifi config','wifi reload','config[[:space:]]*wifi-device','config[[:space:]]*wifi-iface',
-      'R408 用户定调','uci -q set "wireless.$_d.htmode=$_new"','其它模式不要'))
+      'R415 用户定调','uci -q set "wireless.$_d.htmode=$_new"','不归一、不锁死'))
    and all(k not in _wr for k in ('ssid','encryption','psk2'))
    and _wr.count('uci -q set')==1
    and subprocess.run(['sh','-n',str(R/'nwrt/scripts/ci/nwrt-wifi-heal.initd')],capture_output=True).returncode==0)
@@ -1585,11 +1585,11 @@ ck('㊿·R221-T 测速链编译期闭环：三源 iperf3=y + wds-ap jsonfilter=y
    and "grep -qxF 'CONFIG_PACKAGE_jsonfilter=y' .config" in _assrun
    and '::error::R221-T iperf3 未进 .config' in _assrun
    and 'R216 测速能力 OK' in rd('nwrt/config/gen-config.sh'))
-ck('㊿·R221-T 产物 rootfs 硬断言 usr/bin/iperf3 + jsonfilter/timeout 软诊断',
+ck('㊿·R221-T 产物 rootfs 硬断言 iperf3 + R417 jsonfilter 硬 / timeout 软',
    '::error::R221-T 产物 rootfs 缺 usr/bin/iperf3' in _rootrun
    and '[rootfs] R221-T 测速链实证' in _rootrun
-   and 'for q in usr/bin/jsonfilter usr/bin/timeout' in _rootrun
-   and '::warning::R221-T 产物 rootfs 缺' in _rootrun)
+   and '::error::R417 产物 rootfs 缺 usr/bin/jsonfilter' in _rootrun
+   and '::warning::R221-T 产物 rootfs 缺 usr/bin/timeout' in _rootrun)
 ck('㊿·R221-T 入口消歧：测速按钮/iperf3 -s/文件传输入口写进首页与下载页正文',
    all(k in _rd_r for k in ('⇅ 测速','iperf3 -s','cgi-bin/luci/admin/system/filebrowser','不是插件图标'))
    and all(k in _pg for k in ('主/客点测速就出值','⇅ 测速','iperf3 -s','cgi-bin/luci/admin/system/filebrowser'))
@@ -1705,7 +1705,7 @@ ck('㊿·R221-X S97 改为有限后台重试：等 ieee80211 射频就绪才 wif
    all(k in _wx for k in ('START=97','USE_PROCD=0','MAXTRY=30','/sys/class/ieee80211/phy*',
       'wifi config','wifi reload','logger -t nwrt-wifi-heal','exit 0'))
    and all(k not in _wx for k in ('ssid','encryption','psk2'))
-   and _wx.count('uci -q set')==1 and 'R408 用户定调' in _wx
+   and _wx.count('uci -q set')==1 and 'R415 用户定调' in _wx
    and subprocess.run(['sh','-n',str(R/'nwrt/scripts/ci/nwrt-wifi-heal.initd')],capture_output=True).returncode==0)
 ck('㊿·R221-X 产物 rootfs 硬断言：openssl / S97 init.d / S97 软链三件缺一停编',
    all(k in y for k in ('::error::R221-X 产物 rootfs 缺 $q','::error::R221-X 产物 rootfs 缺 S97 软链',
@@ -1751,8 +1751,8 @@ ck('㊿·R222-B apply-mode-profile.sh 固化三件 + 本仓 uci 真值 + 锁模�
       '99-nwrt-mode-profile','mode-profile.env','network.lan.ipaddr','system.@system[0].hostname',
       'dhcp.lan.ignore','ztjm.global.stp','MODE_STP','uci -q commit',
       'MODE_HOST_KIND','/etc/ztjm/user-config','_hn="AP-$_mid"','ila_mac','br-lan/address',
-      'MODE_WIFI=\'AX-ONLY\'','R408 · AX-only 硬断言','R408 · AX 唯一模式收敛',
-      "option htmode 'HE160'","option htmode 'HE40'",'其它模式不要',
+      'MODE_WIFI=\'AX-DEFAULT\'','R415 出厂默认实证','R415 · 出厂默认补齐',
+      "option htmode 'HE160'","option htmode 'HE40'",'出厂默认一定要 AX',
       'R408 补记用户定调','WDS 2.4G 整段关','AP 双频全开','check-dualband.py','_exp=$((1 - BAND24))'))
    and '不覆盖整份 /etc/config/network' in _mp
    and 'wifi-device(radio)' in _mp
@@ -1770,9 +1770,9 @@ ck('㊿·R222-A 产物名带 <模式> + 产物 rootfs 模式硬断言 + 生成�
    and 'R411：轨判定与版本号无关' in _mp
    and 'R411 消歧' in rd('nwrt/scripts/ci/ztjm-prefetch-api.py')
    and '18 份固件 + 3 件页面资产' in y
-   and 'R408 产物 rootfs 的 wireless 混入非 AX' in y
-   and 'R408 AX-only 实证' in y and 'VHT|HT|NOHT' in y
-   and 'R408 补记 产物 rootfs 双频开闭' in y and 'check-dualband.py' in y
+   and 'R415 出厂默认 wireless 混入非 AX' in y
+   and 'R415 出厂默认实证' in y and 'VHT|HT|NOHT' in y
+   and 'R415 边界：WDS 只开 5G' in y and 'check-dualband.py' in y
    and 'ap) D24=0' in y and 'wds-master|wds-client) D24=1' in y)
 ck('㊿·R222-A 全仓修复日志/主页面消歧 + 363/363 口径 + 两仓零改动意见',
    all(k in _cur for k in ('3.37 🔴 R222-A','现行架构覆盖声明','给另两仓的意见','v1.0.61'))
@@ -1787,6 +1787,115 @@ ck('㊿·R222-A 全仓修复日志/主页面消歧 + 363/363 口径 + 两仓零�
    and 'compat.apk.MODE' in _pp and 'ZTJM_MODE_TAG_URL' in _pp
    and 'R407 模式包装机完成' in _i25 and 'R407 mode 轨实证' in y
    and 'mkdir -p "$FILES/etc/config"' in _mp)
+
+# ── ㊿·R414 uhttpd 安全防回归（GHSA-788h-w5m4-j5xv / CVSS 9.8） ──────────
+_s414=rd('nwrt/scripts/ci/check-uhttpd-security.sh')
+ck('㊿·R414 uhttpd 安全校验脚本在且被 workflow 注入步调用',
+   bool(_s414) and ex('nwrt/scripts/ci/check-uhttpd-security.sh')
+   and 'check-uhttpd-security.sh' in y
+   and 'inject-pinned-upstream.sh' in y)
+ck('㊿·R414 锁定修复 commit 93b05e0b / 2026-11-05 / 镜像哈希非空',
+   all(k in _s414 for k in ("FIX_DATE='2026-11-05'",
+       "FIX_COMMIT='93b05e0b65d91c23c5aa8fdde378df1f174ec71d'",
+       '8305c6d4c63aa3c8f6471c55256a378dd9ee3b2898e0b3c096540ba4ec23f2db',
+       "getval 'PKG_SOURCE_VERSION'", "getval 'PKG_MIRROR_HASH'", "getval 'PKG_SOURCE_PROTO'")))
+ck('㊿·R414 低于修复版 / 缺 Makefile 一律拒编（不静默退回有洞版本）',
+   all(k in _s414 for k in ('::error::R414', 'GHSA-788h-w5m4-j5xv 未修，拒编', 'exit 1')))
+ck('㊿·R414 上游 PIN 1ccf836 未改（不跟进滚动分支，R185 原则不动）',
+   "ref: ${{ inputs.source_ref || '1ccf836b4a649ea1170a9b492a5170d3b3cd4561' }}" in y
+   and 'repository: FlyFish-go/H3C-Magic-NSS' in y)
+ck('㊿·R414 安全口径写进现行清单 9.10 / 主日志 / README',
+   'GHSA-788h-w5m4-j5xv' in rd('最新配置清单-R408.md') and '9.10' in rd('最新配置清单-R408.md')
+   and '## R414' in _main and 'GHSA-788h-w5m4-j5xv' in rd('README.md')
+   and '2026.11.05~93b05e0b' in _s414)
+
+# ── ㊿·R415 配置可改可保存 / 撤销运行期归一（用户定调） ────────────────────
+_w415=rd('nwrt/scripts/ci/nwrt-wifi-heal.initd')
+ck('㊿·R415 首启 uci-defaults 与 S97 均无运行期 AX 归一',
+   all(k not in _mp for k in ('R408 AX-only 归一','拒绝非 AX 模式','R408 · AX 唯一模式收敛'))
+   and all(k not in _w415 for k in ('R408 AX-only 归一','拒绝非 AX 模式'))
+   and 'MODE_WIFI=\'AX-DEFAULT\'' in _mp)
+ck('㊿·R415 仅缺项补出厂默认 + 用户标记守卫（不覆盖用户值）',
+   all(k in _mp for k in ('R415 · 出厂默认补齐','[ -z "$_hm" ] || continue','R415 补缺','/etc/ztjm/user-config'))
+   and all(k in _w415 for k in ('R415 补缺','[ -z "$_hm" ] || continue','[ ! -f /etc/ztjm/user-config ]')))
+ck('㊿·R415 编译期/产物层断言明确只验出厂默认（不读 overlay / 不进运行期）',
+   'R415 边界：以下只验【编译期生成的出厂默认文件】' in _mp
+   and '不读 overlay、不进固件运行期' in y
+   and 'R415 出厂默认实证' in _mp and 'R415 出厂默认实证' in y)
+ck('㊿·R415 全仓口径消歧（README / 清单 9.11 / 主日志 / 汇总）',
+   'R415' in rd('README.md') and '9.11' in rd('最新配置清单-R408.md')
+   and '## R415' in _main and '后台可改 HE80/HE40 等并保存' in y
+   and '所有配置后台可改可保存' in y and '出厂默认 AX（可改）' in y)
+ck('㊿·R415 出厂默认值与编译期防回归键仍在（只撤运行期锁死，不撤默认）',
+   all(k in _mp for k in ("option htmode 'HE160'","option htmode 'HE40'",'check-dualband.py','_exp=$((1 - BAND24))'))
+   and 'MAXTRY=30' in _w415 and 'START=97' in _w415)
+
+# ── ㊿·R416 界面取数链（13 段真值可读取） ─────────────────────────────────
+_d416=rd('nwrt/scripts/ci/check-ztjm-data-chain.sh')
+ck('㊿·R416 取数链实证脚本登记 + workflow 编译末尾调用',
+   bool(_d416) and ex('nwrt/scripts/ci/check-ztjm-data-chain.sh')
+   and 'check-ztjm-data-chain.sh' in y and 'R222-B 配置自有实证' in y
+   and subprocess.run(['bash','-n',str(R/'nwrt/scripts/ci/check-ztjm-data-chain.sh')],capture_output=True).returncode==0)
+ck('㊿·R416 Assemble 二次 defconfig 后五件依赖全锁 =y',
+   'R416 取数链 OK' in y and 'for q in iw iwinfo jsonfilter ubus uhttpd-mod-ubus; do' in y
+   and 'CONFIG_PACKAGE_$q 未进 .config' in y)
+ck('㊿·R416 脚本核 CGI 可执行 / cgi_prefix / 采集命令 / busybox',
+   all(k in _d416 for k in ('www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
+      "option cgi_prefix '/cgi-bin'",'/usr/sbin/iw','/usr/sbin/iwinfo',
+      '/usr/bin/jsonfilter','/bin/busybox','::error::R416')))
+ck('㊿·R416 13 段契约字段 + ht_mhz 回读 + 距离坐标铁律入口',
+   all(k in _d416 for k in ('rate_mbps','rx_rate_mbps','tx_rate_mbps','ht_mhz()',
+      'freq_mhz','rssi','snr_db','ccq','expected_throughput_mbps',
+      'ztjm.location.latitude',"config location 'location'",'不编造数值'))
+   and '严禁 RSSI 反推' in _d416)
+ck('㊿·R416 口径消歧（README / 清单 9.12 / 主日志 / 核验说明）',
+   'R416' in rd('README.md') and '9.12' in rd('最新配置清单-R408.md')
+   and '## R416' in _main and '13 段' in rd('最新配置清单-R408.md'))
+
+# ── ㊿·R417 测速链补链 + 文件传输插件可用 ──────────────────────────────────
+_sp=rd('nwrt/scripts/ci/ztjm-speed.sh')
+_rp=rd('nwrt/scripts/ci/rpcd-ztjm')
+_ac=rd('nwrt/scripts/ci/rpcd-acl-ztjm.json')
+_cg=rd('nwrt/scripts/ci/ztjm-speed.cgi')
+ck('㊿·R417 四件实体在且被分轨注入（suite 轨不覆盖主题包）',
+   all(ex(x) for x in ('nwrt/scripts/ci/ztjm-speed.sh','nwrt/scripts/ci/rpcd-ztjm',
+      'nwrt/scripts/ci/rpcd-acl-ztjm.json','nwrt/scripts/ci/ztjm-speed.cgi'))
+   and 'R417 · mode 轨测速链补链' in y and '"$PKG_TRACK" = "mode"' in y
+   and 'cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-speed.sh" files/usr/sbin/nwrt-speed' in y
+   and 'R417 suite 轨跳过' in y and 'R417 · mode 轨测速链补链' in y)
+ck('㊿·R417 ubus 对象 ztjm.speed 与 ACL 未登录放行（真断链根修）',
+   all(k in _rp for k in ('list)','call)','"speed":','/usr/sbin/nwrt-speed','"status"'))
+   and all(k in _ac for k in ('"unauthenticated"','"luci-session"','"ztjm": ["speed", "status"]','"ubus": ["call"]'))
+   and 'speed)' in _rp and '/usr/sbin/nwrt-speed' in _rp
+   and 'ubus ztjm.speed' in y and 'ztjm.speed' in rd('最新配置清单-R408.md')
+   and 'CONFIG_PACKAGE_rpcd=y' in y and 'R417 rpcd 未进 .config' in y)
+ck('㊿·R417 单次 3s 单流真值 / 对端自动取 IP / 失败明确报因',
+   all(k in _sp for k in ('iperf3 -c','-t "$SECS" -P 1 -J','sum_received','sum_sent',
+      'peer_ip()','ztjm.global.ip_master','ztjm.global.ip_client','绝不编造','timeout 8'))
+   and 'SECS=3' in _sp and 'qsv speed' in _cg and 'nwrt-speed' in _cg)
+ck('㊿·R417 文件传输插件三件硬断言（ucode 页面 / 菜单 / luci 路由）',
+   all(k in y for k in ('R417 产物 rootfs 缺 filebrowser ucode 页面',
+      'R417 产物 rootfs 缺 filebrowser 菜单','R417 产物 rootfs 缺 /www/cgi-bin/luci',
+      '[rootfs] R417 文件传输实证'))
+   and 'R417 产物 rootfs 缺 usr/bin/jsonfilter' in y
+   and 'R417 产物 rootfs 缺 usr/sbin/rpcd' in y
+   and 'R417 产物 rootfs 缺 $q（mode 轨点测速不出桥接速率）' in y)
+ck('㊿·R417 全仓口径消歧（README / 清单 9.13 / 主日志 / 下载页）',
+   'R417' in rd('README.md') and '9.13' in rd('最新配置清单-R408.md')
+   and '## R417' in _main and 'R417' in _pg)
+
+# ── ㊿·R418 交付包大小标识消歧 + 防回归 ───────────────────────────────────
+_rd=rd('README.md'); _cur418=rd('最新配置清单-R408.md')
+ck('㊿·R418 固件产物不带 / 交付 zip 带 MB 大小标识 + 本仓 VS010-6.18 前缀（不套 ZTZM）',
+   '不带大小标识' in y and '大小标识已取消' not in _rd
+   and '「不带大小标识」只约束固件产物名' in _rd and 'MB 大小标识' in _rd
+   and 'VS010-6.18-<版本号>-<X.XMB>-<简述>.zip' in _rd
+   and '不套主题仓 R330 的 `ZTZM-` 前缀' in _rd
+   and 'ZTZM-<类型>-<简述>-<N>文件-<X.XMB>-<8位sha256>.zip' not in _rd)
+ck('㊿·R418 清单 9.14 / 主日志 ## R418 / 轮次版本号 + MB 双精度口径',
+   '9.14' in _cur418 and '## R418' in _main and 'R418' in _rd
+   and all(k in _cur418 for k in ('1048576','本轮轮次版本号 `R418`','累计补丁包',
+      '不再出现 KB','VS010-6.18-R418-0.6MB-累计补丁包.zip','主题仓 R330 命名约定仍只管它自己的交付物')))
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)

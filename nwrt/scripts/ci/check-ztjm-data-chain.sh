@@ -1,0 +1,82 @@
+#!/bin/sh
+# ==========================================================================
+# R416 · 界面取数链编译期实证（仿 U-Boot AP / 网桥界面 13 段真值）
+#
+# 用户定调：AP 界面与网桥界面里那一堆数值——5G 频宽、协商/匹配速率、
+#   两端实际速率、频段信号（freq/rssi/snr/noise/ccq）、两端距离、网口速率、
+#   连接用户表、系统条——都要能被主题包读取出来、显示出来，调节后要能回读。
+#
+# 主题仓现行链（R405 三模式与取数总览表，逐行实读）：
+#   ztjm.js → GET /cgi-bin/ztjm-data（唯一 1s 心跳 + 链式 5s 轮询）
+#   → ztjm-theme-* 包内 www/cgi-bin/ztjm-data（INSTALL_BIN，只读采集）
+#   → uci / iw station dump / iwinfo / ip / brctl / jsonfilter / /proc / /sys
+#   → 一次返回 13 段 JSON；fill(d) 按 data-k="段.字段" 写入；取不到 null → "--"
+#   页面共 37 个 data-k 键，全部落在契约段内（主题仓第 113 项护栏）。
+#
+# 本仓职责边界（R405/R415）：配置与出厂真值由固件仓编译期固化、可改可保存；
+#   主题仓只出界面与只读取数 CGI。所以本脚本**不改 CGI、不改页面、不改配置**，
+#   只在编译末尾证明：CGI 进固件且可执行、uhttpd 能把它路由出去、
+#   它调用的每个采集命令在固件里都拿得到、13 段契约字段与距离真值入口都在。
+#   缺一件即 ::error::R416 拒编，不让"刷完发现数值全是 --"再发生。
+#
+# 不验实机数值：速率/距离/RSSI 是运行期真值（需 WDS 建链、VAP 落地、
+#   坐标录入），编译期只锁"能读到"的必要条件，不编造 Mbps/km/dBm。
+# ==========================================================================
+set -eu
+ROOT=${1:-}
+[ -n "$ROOT" ] && [ -d "$ROOT" ] || {
+  echo "::error::R416 取数链实证缺 rootfs 路径（$ROOT）"; exit 1
+}
+
+bad() { echo "::error::R416 $*"; exit 1; }
+
+# ① 取数 CGI 与根入口分流 CGI：存在 + 可执行 + JSON 头
+for q in www/cgi-bin/ztjm-data www/cgi-bin/ztjm-entry; do
+  [ -x "$ROOT/$q" ] || bad "产物 rootfs 缺可执行 $q（界面数据全是 -- / 进不去模式页）"
+done
+grep -q 'Content-Type: application/json' "$ROOT/www/cgi-bin/ztjm-data" \
+  || bad "ztjm-data 未输出 JSON 头（前端解析必挂）"
+grep -q 'cache-store\|Cache-Control: no-store' "$ROOT/www/cgi-bin/ztjm-data" \
+  || bad "ztjm-data 缺禁缓存头（轮询可能拿到旧值）"
+
+# ② uhttpd 路由：cgi_prefix 与 docroot 下 CGI 目录一致
+grep -qF "option cgi_prefix '/cgi-bin'" "$ROOT/etc/config/uhttpd" \
+  || bad "uhttpd cgi_prefix 非 /cgi-bin（/cgi-bin/ztjm-data 会 404，数字全是 --）"
+
+# ③ 采集命令链：CGI 里 command -v / 直接调用的四件独立包必须真进 rootfs
+#    iw      → `iw dev <if> station dump`（协商速率 / RSSI / 连接时长 / 连接用户表）
+#    iwinfo  → Channel 频点 / Bitrate / Noise / Txpower / 2.4G 射频卡
+#    jsonfilter → board.json 机型 / ip -j 精确取数 / GPS 坐标
+#    uci     → htmode 频宽回读（HE80→80）、SSID、poll_interval、location 坐标
+for spec in 'iw:/usr/sbin/iw:/usr/bin/iw' 'iwinfo:/usr/sbin/iwinfo:/usr/bin/iwinfo' \
+            'jsonfilter:/usr/bin/jsonfilter' 'uci:/sbin/uci:/usr/bin/uci:/bin/uci'; do
+  name=${spec%%:*}; rest=${spec#*:}; found=0
+  OLDIFS=$IFS; IFS=:
+  for p in $rest; do [ -x "$ROOT$p" ] && found=1 && break; done
+  IFS=$OLDIFS
+  [ "$found" = 1 ] || bad "产物 rootfs 缺采集命令 $name（对应字段永远 --）"
+done
+# busybox applet：awk / ip / brctl / date / df / uname / sed / grep 全由它提供
+[ -x "$ROOT/bin/busybox" ] || bad "产物 rootfs 缺 /bin/busybox（CGI 的 awk/ip/brctl/date 全断）"
+
+# ④ 13 段契约字段静态核（只验 CGI 会产出这些键，不验实机值）
+for k in 'wireless' 'w24' 'traffic' 'self' 'peer' 'system' 'network' 'time' \
+         'links' 'interfaces' 'routes' 'leases' 'log' \
+         'rate_mbps' 'rx_rate_mbps' 'tx_rate_mbps' 'ht_mhz' 'freq_mhz' \
+         'rssi' 'snr_db' 'noise' 'ccq' 'txpower' 'ssid' 'assoc_count' \
+         'connected_s' 'rx_bytes' 'tx_bytes' 'expected_throughput_mbps'; do
+  grep -q "$k" "$ROOT/www/cgi-bin/ztjm-data" \
+    || bad "ztjm-data 缺契约字段 $k（页面对应 data-k 永远 --）"
+done
+# 用户改 5G 频宽后要能回读：CGI 的 ht_mhz() 从 uci htmode 取真实数字
+grep -q 'ht_mhz()' "$ROOT/www/cgi-bin/ztjm-data" \
+  || bad "ztjm-data 缺 ht_mhz()（HE160→HE80/HE40 调节后频宽回读不出来）"
+# 距离铁律：只认两端坐标 haversine，禁用 RSSI 反推；本仓 conffile 提供真值入口
+grep -q 'ztjm.location.latitude' "$ROOT/www/cgi-bin/ztjm-data" \
+  || bad "ztjm-data 缺坐标真值读取（两端距离按铁律只能 --）"
+grep -q "config location 'location'" "$ROOT/etc/config/ztjm" \
+  || bad "出厂 conffile 缺 config location（距离无真值入口，严禁 RSSI 反推）"
+
+echo "[data] R416 取数链实证：ztjm-data/ztjm-entry 可执行 + cgi_prefix=/cgi-bin + iw/iwinfo/jsonfilter/uci/busybox 全在 ✅"
+echo "[data] R416 13 段契约字段齐（速率/匹配速率/频宽/频段信号/连接用户/距离坐标入口），改 HE80 后 ht_mhz 与协商速率可回读 ✅"
+echo "[data] R416 边界：实机 Mbps/km/dBm 由 WDS 建链 + S97 VAP 落地 + 坐标录入决定，编译期不编造数值"

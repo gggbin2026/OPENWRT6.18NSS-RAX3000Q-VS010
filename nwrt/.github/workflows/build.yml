@@ -37,8 +37,9 @@
 #     逐项真值见 VS010-6.18-配置清单-R179.md §3.37 与 最新配置清单-R408.md。
 #   🔴 R408 用户定调：①每次编译都拉主题仓 /releases/latest 的最新安装包，**永不锁版本**
 #     （v1.0.62 只是 R407 时点实证，不是写死常量；tag 由 authoritative_tag 每轮动态取）；
-#     ②无线一定要 AX 模式、其它模式不要：编译期/首启 uci-defaults/S97 自愈/产物 rootfs 四处硬断言
-#     只认 HE160(5G)/HE40(2.4G)，VHT/HT/NOHT 等非 HE 一律收敛或拒编。
+#     ②出厂默认 AX（5G HE160 / 2.4G HE40），后台可改 HE80/HE40 等并保存：编译期只验默认值
+#     R415：出厂默认仅 HE160(5G)/HE40(2.4G)；编译期只验默认值，运行期不归一、不锁死，
+#     用户后台改 5G 为 HE80/HE40 等任何配置都能保存（自己编译、自己修改）。
 #   🔴 R407 实证：主题仓 v1.0.62 已发三模式包；本仓按 compat.apk.MODE 具体 tag 直链拉对应包，
 #     mode 轨真包 11 文件树 / apply 自建 conffile / 产物 rootfs 分轨，逐项见 §3.37 ⑤-septies。
 #   🔴 R406 命名：产物 <机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}；
@@ -292,6 +293,10 @@ jobs:
           #   🔴 R183/R184 曾把它放在 Feeds 之后且加错误吞掉后缀 → 失败被吞、上游漂移直接用上游的。
           #   现在 CRITICAL 缺件/红线冲突直接停编，绝不静默放过。
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-pinned-upstream.sh" "$GITHUB_WORKSPACE"
+          # 🔴 R414 防回归：上游固定 PIN 1ccf836 的 uhttpd Makefile 已锚定修复 commit
+          #   93b05e0b（2026.11.05~93b05e0b，修 GHSA-788h-w5m4-j5xv CVSS 9.8 未认证 root RCE）。
+          #   以后手填 source_ref 跟进别的上游树时，低于修复版立即拒编，不静默退回有洞版本。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-uhttpd-security.sh" "$GITHUB_WORKSPACE"
 
       - name: Feeds（上游 feeds，失败仅警告）
         if: steps.gate.outputs.go == 'true'
@@ -741,6 +746,40 @@ jobs:
             echo "[readback] PASS（R409 mode 轨）：关 IPv6 / LED 绿灯 / 主题包版本戳+出厂配置 / TTL / TTYD / 出厂 admin / 本机型 BDF 满格齐；S96 开机链不适用，配置真值由固件仓编译期固化"
           fi
 
+      - name: R417 · mode 轨测速链补链（分轨注入 · WDS 两端点一下即出桥接速率）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -e
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)"
+          [ -n "$PKG_TRACK" ] || { echo "::error::R417 缺模式包轨标记，无法按轨注入补链"; exit 1; }
+          # ── R417 · mode 轨测速链补链（用户定调：WDS 两端点一下测速就出桥接速率）──
+          #   真断链：主题仓 R405 三模式包界面 ztjm.js 的 speedOnce() 走
+          #   POST /ubus → ubus call ztjm speed，1.2s 后兜底 /cgi-bin/ztjm-role?speed=1；
+          #   但 mode 轨包不装 ztjm-role 引擎 → 无 ubus 对象 ztjm、无该 CGI，
+          #   ubus 立刻 ERROR_OBJECT → finish(null) → 显示「测速：未取到结果」。
+          #   本仓只补 4 件（不碰主题仓、不改 CGI/页面、不改配置）：
+          #     /usr/sbin/nwrt-speed（单次 3s 单流真值）· /usr/libexec/rpcd/ztjm（ubus 对象）
+          #     /usr/share/rpcd/acl.d/ztjm-speed.json（未登录全零 session 放行 speed）
+          #     /www/cgi-bin/ztjm-role（只处理 speed 的 CGI 兜底）
+          #   suite 轨主题包自带完整 ztjm-role 全套，一律不注入，避免覆盖同名文件。
+          if [ "$PKG_TRACK" = "mode" ]; then
+            mkdir -p files/usr/sbin files/usr/libexec/rpcd files/usr/share/rpcd/acl.d files/www/cgi-bin
+            cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-speed.sh" files/usr/sbin/nwrt-speed
+            cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/rpcd-ztjm" files/usr/libexec/rpcd/ztjm
+            cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/rpcd-acl-ztjm.json" files/usr/share/rpcd/acl.d/ztjm-speed.json
+            cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-speed.cgi" files/www/cgi-bin/ztjm-role
+            chmod 755 files/usr/sbin/nwrt-speed files/usr/libexec/rpcd/ztjm files/www/cgi-bin/ztjm-role
+            for q in usr/sbin/nwrt-speed usr/libexec/rpcd/ztjm usr/share/rpcd/acl.d/ztjm-speed.json www/cgi-bin/ztjm-role; do
+              [ -s "files/$q" ] || { echo "::error::R417 测速补链缺 files/$q"; exit 1; }
+            done
+            grep -qF '"speed":' files/usr/libexec/rpcd/ztjm || { echo "::error::R417 ubus 对象未声明 speed 方法"; exit 1; }
+            grep -qF '/usr/sbin/nwrt-speed' files/usr/libexec/rpcd/ztjm || { echo "::error::R417 rpcd 插件未接测速执行器"; exit 1; }
+            grep -qF '"unauthenticated"' files/usr/share/rpcd/acl.d/ztjm-speed.json || { echo "::error::R417 ACL 未放行未登录 session"; exit 1; }
+            grep -qF 'iperf3 -c' files/usr/sbin/nwrt-speed || { echo "::error::R417 执行器缺 iperf3 -c 真值采集"; exit 1; }
+            echo "[speed] R417 mode 轨测速补链已固化：ubus ztjm.speed + ACL + CGI 兜底 + nwrt-speed 四件齐"
+          else
+            echo "[speed] R417 suite 轨跳过（主题包自带 ztjm-role 全套，本仓不覆盖同名文件）"
+          fi
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
         env:
@@ -805,6 +844,18 @@ jobs:
           grep -qxF 'CONFIG_PACKAGE_iperf3=y' .config || { echo "::error::R221-T iperf3 未进 .config（主题包测速会报「固件未安装 iperf3」）"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_jsonfilter=y' .config || { echo "::error::R221-T jsonfilter 未进 .config（iperf3 -J 的 Mbps 无法精确解析）"; exit 1; }
           echo "[assemble] R221-T 测速链 OK：iperf3=y + jsonfilter=y（点测速时单次 3s 单流，零常驻）"
+          # 🔴 R416 · 界面取数链（仿 U-Boot AP / 网桥界面 13 段真值）依赖闭环：
+          #   主题仓 ztjm.js → /cgi-bin/ztjm-data → iw station dump / iwinfo / uci / jsonfilter。
+          #   三源已写 iw/iwinfo/ubus/jsonfilter=y，这里在二次 defconfig 后钉死，
+          #   防"写了被规整掉"（R221-T 同款老坑）；缺一即界面数值全是 --。
+          for q in iw iwinfo jsonfilter ubus uhttpd-mod-ubus; do
+            grep -qxF "CONFIG_PACKAGE_$q=y" .config || { echo "::error::R416 取数链依赖 CONFIG_PACKAGE_$q 未进 .config（界面速率/频段/信号读不出来）"; exit 1; }
+          done
+          echo "[assemble] R416 取数链 OK：iw/iwinfo/jsonfilter/ubus/uhttpd-mod-ubus 五件 =y"
+          # 🔴 R417：rpcd 是 /usr/libexec/rpcd/ztjm 的注册守护进程（luci-base 依赖会 select，
+          #   但二次 defconfig 后必须钉死）；缺它则 ubus 无 ztjm 对象，点测速直接「未取到结果」。
+          grep -qxF 'CONFIG_PACKAGE_rpcd=y' .config || { echo "::error::R417 rpcd 未进 .config（ubus 对象 ztjm 注册不了，测速按钮点了不出值）"; exit 1; }
+          echo "[assemble] R417 测速链 OK：rpcd=y（ubus 对象 ztjm 可注册）"
           # 🔴 R221-M 满速保证（R221-O 扩到整链）：R211 四项 + 6.6 段 12 项都查不到 ECM，
           #   故对"豁免生效"追加必要条件——kmod-qca-nss-ecm 必须在，且
           #   kmod-qca-nss-drv-pppoe 仍不得被拉回、用户态 ppp 不得落 =y。
@@ -875,14 +926,16 @@ jobs:
               grep -qF "/luci-static/ztjm/$MP" "$ROOT/www/cgi-bin/ztjm-entry" || { echo "::error::R407 产物 rootfs 的 ztjm-entry 未固化到 $MP（拉错模式包）"; exit 1; }
               grep -qF "list index_page 'ztjm.html'" "$ROOT/etc/config/uhttpd" || { echo "::error::R407 产物 rootfs uhttpd 根入口未固化 ztjm.html"; exit 1; }
               grep -qF 'config wifi-device' "$ROOT/etc/config/wireless" || { echo "::error::R407 产物 rootfs 缺编译期 radio 段"; exit 1; }
-              # 🔴 R408 · 用户定调「无线一定要 AX 模式，其它模式不要」→ 产物层第四道硬断言
+              # 🔴 R415 边界：以下只验【产物 squashfs 里的出厂默认 wireless】，防默认值写错；
+              #   不读 overlay、不进固件运行期、不约束用户后台改值与保存（AX 归一的旧表述已作废）。
+              #   R408 历史定调「出厂默认一定要 AX、其它模式不要」在此仅作默认值口径。
               ! grep -qE "option htmode '(VHT|HT|NOHT|11a|11g|11ac|11n)" "$ROOT/etc/config/wireless" \
-                || { echo "::error::R408 产物 rootfs 的 wireless 混入非 AX 的 htmode（只允许 HE160/HE40）"; exit 1; }
+                || { echo "::error::R415 出厂默认 wireless 混入非 AX 的 htmode（仅验默认值，不约束用户）"; exit 1; }
               grep -qF "option htmode 'HE160'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 5G 未固化 HE160"; exit 1; }
               grep -qF "option htmode 'HE40'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 2.4G 未固化 HE40"; exit 1; }
-              echo "[rootfs] R408 AX-only 实证：产物 wireless 仅 HE160/HE40，其它模式不要 ✅"
-              # 🔴 R408 补记 · 用户补充定调：WDS 只开 5G（2.4G 整段关）/ AP 双频全开。
-              #   产物层逐段实证 radio + iface 的 disabled，防运行期 wifi config / reload 把 2.4G 带起来。
+              echo "[rootfs] R415 出厂默认实证：wireless HE160/HE40（仅默认值，运行期不锁） ✅"
+              # 🔴 R415 边界：WDS 只开 5G / AP 双频全开只作【出厂默认】；用户后台可改可保存。
+              #   产物层逐段实证 radio + iface 的 disabled，只验编译期默认文件，不进运行期。
               case "${{ matrix.mode }}" in ap) D24=0 ;; wds-master|wds-client) D24=1 ;; *) D24=0 ;; esac
               python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-dualband.py" "$ROOT/etc/config/wireless" "$D24" \
                 || { echo "::error::R408 补记 产物 rootfs 双频开闭与模式不符（WDS 只开 5G / AP 双频全开）"; exit 1; }
@@ -908,16 +961,22 @@ jobs:
           done
           [ -L "$ROOT/etc/rc.d/S97nwrt-wifi-heal" ] || { echo "::error::R221-X 产物 rootfs 缺 S97 软链（开机不自愈）"; exit 1; }
           echo "[rootfs] R221-X 实证：usr/bin/openssl + S97 无线自愈（含软链）都在固件里 ✅"
-          if [ -d "$ROOT/usr/share/luci/menu.d" ] && grep -rq 'filebrowser' "$ROOT/usr/share/luci/menu.d" 2>/dev/null; then
-            echo "[rootfs] R221-R 文件传输 luci-app-filebrowser 菜单在固件里 ✅"
-          else
-            echo "::warning::R221-R 产物 rootfs 未见 filebrowser 菜单（入口仍可走 /cgi-bin/luci/admin/system/filebrowser）"
-          fi
+          # 🔴 R417 用户定调「文件传输插件要装上并保证能正常使用」：R221-R 软诊断升硬断言。
+          #   luci-app-filebrowser = 纯 ucode 页面 + menu.d 菜单 + luci-base 的 /cgi-bin/luci 路由，
+          #   三件齐才敢说"能用"，缺一停编，不把"刷完发现点不开"推给用户。
+          [ -s "$ROOT/www/luci-static/resources/view/system/filebrowser.js" ] \
+            || { echo "::error::R417 产物 rootfs 缺 filebrowser ucode 页面（文件传输插件装了但用不了）"; exit 1; }
+          grep -rq 'filebrowser' "$ROOT/usr/share/luci/menu.d" 2>/dev/null \
+            || { echo "::error::R417 产物 rootfs 缺 filebrowser 菜单（/cgi-bin/luci/admin/system/filebrowser 无入口）"; exit 1; }
+          [ -s "$ROOT/www/cgi-bin/luci" ] \
+            || { echo "::error::R417 产物 rootfs 缺 /www/cgi-bin/luci（LuCI 路由断了，文件传输入口 404）"; exit 1; }
+          echo "[rootfs] R417 文件传输实证：ucode 页面 + 菜单 + /cgi-bin/luci 路由三件齐 ✅"
           # R221-T · 产物层测速能力实证（此前只验 .config，没验 make 出来的根文件系统）
           [ -s "$ROOT/usr/bin/iperf3" ] || { echo "::error::R221-T 产物 rootfs 缺 usr/bin/iperf3（测速能力没进固件）"; exit 1; }
-          for q in usr/bin/jsonfilter usr/bin/timeout; do
-            [ -s "$ROOT/$q" ] || echo "::warning::R221-T 产物 rootfs 缺 $q（iperf3 -J 走 awk 兜底 / 超时护栏降级，不影响测速主链）"
-          done
+          # 🔴 R417：jsonfilter 升硬断言（测速 -J 的 sum_received/sum_sent 精确解析靠它）；
+          #   timeout 仍是软诊断（执行器有"无 timeout 直跑 iperf3"的兜底分支）。
+          [ -s "$ROOT/usr/bin/jsonfilter" ] || { echo "::error::R417 产物 rootfs 缺 usr/bin/jsonfilter（测速 -J 解析降级，点测速数值不准）"; exit 1; }
+          [ -s "$ROOT/usr/bin/timeout" ] || echo "::warning::R221-T 产物 rootfs 缺 usr/bin/timeout（测速走无 timeout 兜底分支，不影响主链）"
           echo "[rootfs] R221-T 测速链实证：usr/bin/iperf3 在固件里 ✅（对端 -s 由 R221-U S99 自带）"
           # R221-U · 产物层测速服务端实证（R221-T 只验了客户端二进制）
           [ -x "$ROOT/etc/init.d/nwrt-iperf3-server" ] || { echo "::error::R221-U 产物 rootfs 缺 S99 测速服务端（主/客点测速会报对端未运行 iperf3 -s）"; exit 1; }
@@ -944,6 +1003,25 @@ jobs:
             grep -q 'data-tab="mode" hidden' "$ROOT/www/luci-static/ztjm/admin.htm" || { echo "::error::R222-B 产物 rootfs 模式页签未锁定"; exit 1; }
           fi
           echo "[rootfs] R222-B 配置自有实证：${{ matrix.mode }} 的 mode-profile.env + 99-nwrt-mode-profile + 页签锁定都在固件里 ✅"
+          # 🔴 R417 · 测速链产物层实证（mode 轨补链四件 + rpcd 守护 + 单流真值口径）
+          [ -s "$ROOT/usr/sbin/rpcd" ] || { echo "::error::R417 产物 rootfs 缺 usr/sbin/rpcd（ubus 对象 ztjm 无人注册）"; exit 1; }
+          if [ "$PKG_TRACK" = "mode" ]; then
+            for q in usr/sbin/nwrt-speed usr/libexec/rpcd/ztjm usr/share/rpcd/acl.d/ztjm-speed.json www/cgi-bin/ztjm-role; do
+              [ -s "$ROOT/$q" ] || { echo "::error::R417 产物 rootfs 缺 $q（mode 轨点测速不出桥接速率）"; exit 1; }
+            done
+            for q in usr/sbin/nwrt-speed usr/libexec/rpcd/ztjm www/cgi-bin/ztjm-role; do
+              [ -x "$ROOT/$q" ] || { echo "::error::R417 产物 rootfs $q 不可执行"; exit 1; }
+            done
+            grep -qF '"speed":' "$ROOT/usr/libexec/rpcd/ztjm" || { echo "::error::R417 ubus 对象未声明 speed"; exit 1; }
+            grep -qF '"unauthenticated"' "$ROOT/usr/share/rpcd/acl.d/ztjm-speed.json" || { echo "::error::R417 ACL 未放行未登录 session"; exit 1; }
+            grep -qF 'iperf3 -c' "$ROOT/usr/sbin/nwrt-speed" || { echo "::error::R417 执行器缺 iperf3 -c 真值采集"; exit 1; }
+            echo "[rootfs] R417 测速链实证：rpcd + ubus ztjm.speed + ACL + CGI 兜底 + nwrt-speed 全在固件里 ✅"
+          else
+            echo "[rootfs] R417 suite 轨：主题包自带 ztjm-role 全套，本仓不注入补链文件"
+          fi
+          # 🔴 R416 · 界面取数链实证：编译末尾证明「能读到」，不让刷完才发现数值全是 --。
+          #   只静态核 CGI / uhttpd 路由 / 采集命令 / 13 段契约字段，不跑 CGI、不改配置、不编造实机数值。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-ztjm-data-chain.sh" "$ROOT"
 
           else
             echo "::warning::R221-Q 未定位到 build_dir/root-*（上游目录布局变化），跳过产物层断言；编译期 files/ 回读仍全绿"
@@ -1088,7 +1166,7 @@ jobs:
             echo "| 内核版本 | **Linux 6.18.64**（KERNEL_PATCHVER:=6.18 + LINUX_VERSION-6.18=.64） |"
             echo "| NSS 卸载 | 12.2-156 + LOW（256MB 红线） |"
             echo "| 主题包 | **R408 每轮强制最新、不写死版本**：权威清单 + API 权威 tag + 具体 tag 直链；清单 tag≠权威 latest 即拒编；本轮真 tag 见 /etc/ztjm-release |"
-            echo "| 无线模式 | **R408：一定要 AX，其它模式不要**（5G HE160 / 2.4G HE40），编译期/首启/S97/产物层四处硬断言 |"
+            echo "| 无线模式 | **出厂默认 AX：5G HE160 / 2.4G HE40**（R415）；后台可改 HE80/HE40 等并保存，运行期不归一 |"
             echo "🔴 R406 六段式命名（不带大小标识）：\`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>\`，"
             echo "   AP/W-Z/W-K=三模式、UBOOT=U-Boot 救援页首次刷(.ubi UBI 卷)/SYS=系统内升级(.bin)、时间精确到分(北京时间)；"
             echo "   每机型 3 模式 × 2 用途 = 6 包，3 机型共 18 份；Release tag 仍是 \`25.12-6.18.64-<批次>\`，只作下载直链与版本锚点，不是文件名前缀。"
@@ -1120,7 +1198,7 @@ jobs:
             echo "**管理 IP 由本仓模式包出厂 conffile 固化**：AP / WDS 主 \`172.10.10.241/22\`、WDS 客 \`.242/22\`；刷完即生效、无需切换。"
             echo "🔴 R222-C 现行口径：WDS 主 IP \`.241\` / WDS 客 \`.242\` / AP \`.241\`；"
             echo "   设备名 AP=\`AP-<本机 MAC>\` / WDS 主=\`WDS-Z\` / WDS 客=\`WDS-K\`（本仓 uci-defaults 生成）；"
-            echo "   **后台改 IP 等配置可保存**：\`cfgsave\` 落 \`/etc/ztjm/user-config\` 标记，本仓 \`99-nwrt-mode-profile\` 见标记即整体跳过、开机不回滚，所有出厂配置由固件仓解决。"
+            echo "   **所有配置后台可改可保存**（R415）：\`cfgsave\` 落 \`/etc/ztjm/user-config\` 标记，出厂链整体跳过、开机不回滚；5G 频宽/IP/设备名等随意改。"
             echo "固件仓编译期固化模式真值：\`/etc/ztjm/role\`、\`/etc/config/ztjm\`、\`/etc/ztjm/mode-profile.env\`、"
             echo "并由本仓 \`99-nwrt-mode-profile\`（uci-defaults）按模式 \`uci set\` network/system/dhcp/wireless 真值后 commit；不覆盖整份 network、不写 radio 探测段；"
             echo "主题包 \`30_ztjm-role\` / \`S96ztjm-role\` 仍按同值收敛；在界面「配置」页改、点保存即写入用户值，开机不再 force 回滚。"
@@ -1144,15 +1222,15 @@ jobs:
             echo "   由本仓 \`S01nwrt-buildtime\` 一次性设墙钟（\`files/etc/nwrt-build-time\` 存 epoch），零常驻、不写 UCI；"
             echo "   主题包 NTP 客户端（服务端 \`172.10.10.254\`）若可达会自行校时，固件仓不改其口径。"
             echo ""
-            echo "**三个模式包各自锁定的真值（刷哪个包就是哪个模式，无需切换）**："
+            echo "**三个模式包各自的出厂默认真值（刷哪个包就是哪个模式，无需切换；均可后台改）**："
             echo ""
             echo "| 模式 | 管理 IP | 5G SSID / 形态 | 2.4G | DHCP 服务端 | 防火墙 | 其它 |"
             echo "| --- | --- | --- | --- | --- | --- | --- |"
-            echo "| WDS 主 master | .241/22 | WDS-Z / WDS123456 / psk2+ccmp / ap+wds 1 (HE160) | 整段关 | 关闭 | 关 | STP 开（R370）；主机名 WDS-Z；不下发 DHCP 拦截 |"
+            echo "| WDS 主 master | .241/22 | WDS-Z / WDS123456 / psk2+ccmp / ap+wds 1 (HE160 默认) | 整段关(默认) | 关闭 | 关 | STP 开（R370）；主机名 WDS-Z；不下发 DHCP 拦截 |"
             echo "| WDS 客 client | .242/22 | 连 WDS-Z / WDS123456 / sta+wds 1（可锁 bssid/信道） | 整段关 | 关闭 | 关 | STP 开（R370）；主机名 WDS-K；下挂终端从上级 DHCP 拿 IP |"
-            echo "| AP ap（默认） | .241/22 | AP_WIFI / 12345678 / psk2+ccmp / 纯 ap (HE160) | AP_WIFI / HE40 | 关闭 | 关 | STP 关（R370 角色自适应）；主机名 AP-<本机 MAC>；下发无线侧 DHCP Offer 拦截 |"
+            echo "| AP ap（默认） | .241/22 | AP_WIFI / 12345678 / psk2+ccmp / 纯 ap (HE160 默认) | AP_WIFI / HE40 默认 | 关闭 | 关 | STP 关（R370 角色自适应）；主机名 AP-<本机 MAC>；下发无线侧 DHCP Offer 拦截 |"
             echo ""
-            echo "三模式共同：network.lan.proto=static / psk2+ccmp / **仅 AX（R408 定调，其它模式不要）** / 28dBm / 自动信道 / CN / 上海时区 / IPv6 关 / NTP 172.10.10.254 / 24h / 回滚 30s；STP 与 DHCP Snooping 按角色区分（AP: 关/开；WDS 主客: 开/不下发）。"
+            echo "三模式共同：network.lan.proto=static / psk2+ccmp / **出厂默认 AX（可改）** / 28dBm / 自动信道 / CN / 上海时区 / IPv6 关 / NTP 172.10.10.254 / 24h / 回滚 30s；STP 与 DHCP Snooping 按角色区分（AP: 关/开；WDS 主客: 开/不下发）。"
             echo "🔴 R222-A / 现行口径（清单 §3.37）：每包锁一个 role，输 IP 按 role 分流直接进该模式界面；系统后台不再跨模式切换；"
             echo "   每包出厂即锁 role（ap/master/client）+ 本仓 uci 真值，输 IP 直接该模式界面；主件已同步 R396 断言（sha 95d4673f… / R221-V）。"
             echo "🔴 **LED 绿灯全部由本固件仓自己解决，主题仓不再管**：开机静态绿由本仓三份 DTS 存档（led-boot/led-running 指绿 + default-state=on）"

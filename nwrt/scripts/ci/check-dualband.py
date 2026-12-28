@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# R408 补记 · 用户定调的双频开闭唯一校验器（编译期 apply + 产物 rootfs 共用一份真值）
+# R408 补记 · 出厂默认双频开闭唯一校验器（编译期 apply + 产物 rootfs 共用一份真值）
+# 🔴 R415 边界：只验【编译期生成的出厂默认文件】，不改文件、不进固件运行期、不读 overlay；
+#   WDS 2.4G 关 / AP 双频全开只是默认值，用户后台可改可保存，本脚本不参与、不约束。
 # 用法: check-dualband.py <etc/config/wireless> <期望 2.4G disabled: AP=0 / WDS=1>
 #   WDS 模式：2.4G 关闭、只开 5G；AP 模式：2.4G 和 5G 都开启。
 #   逐段核 wifi-device(radio) 与对应 wifi-iface 的 disabled，只验开闭，不改文件。

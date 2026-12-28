@@ -76,15 +76,15 @@ MODE_WDS='$WDS'
 MODE_BAND24='$BAND24'
 MODE_TRACK='$TRACK'
 MODE_ENTRY_PAGE='ztjm.html'
-MODE_WIFI='AX-ONLY'
+MODE_WIFI='AX-DEFAULT'
 EOF
 cat > "$FILES/etc/uci-defaults/99-nwrt-mode-profile" <<'EOS'
 #!/bin/sh
 # R222-B · 固件仓按模式固化出厂真值（uci-defaults 首次开机跑一次后自删）
 # 只 uci set 关键键；不覆盖整份 /etc/config/network、不写 wifi-device(radio) 探测段。
-# 🔴 R408 用户定调「无线一定要 AX 模式，其它模式不要」：出厂链把任何非 HE 的 htmode
-#   归一回 5G HE160 / 2G HE40，不动用户 SSID / 信道 / 加密 / 功率；用户配置标记存在时
-#   仍按 R222-C 守卫整体跳过，不回滚用户值（只拦「非 AX 模式」，不拦 AX 内频宽）。
+# 🔴 R415 用户定调「所有配置都能修改和保存，不要锁死」：AX/HE160 只是**出厂默认值**，
+#   不再做任何运行期归一。仅当 wifi-device 的 htmode 完全缺失时补一次默认值；
+#   已有任何值（HE80/HE40/用户自选）一律不动。用户配置标记存在时按 R222-C 整体跳过。
 . /etc/ztjm/mode-profile.env 2>/dev/null || exit 0
 # 🔴 R222-C · 用户已在系统后台保存过配置（改 IP / 设备名等）→ 本仓出厂链一律不碰 uci，
 #   用户值原样保留、开机不回滚。/etc/ztjm/user-config 由后台 cfgsave 落的标记，
@@ -117,18 +117,18 @@ fi
   uci -q commit system
 }
 [ -f /etc/config/dhcp ] && { uci -q set dhcp.lan.ignore='1'; uci -q commit dhcp; }
-# 🔴 R408 · AX 唯一模式收敛（用户定调：无线一定要 AX，其它模式不要）
-#   运行期 wifi config / 引擎若写出 VHT/HT/NOHT 等非 HE htmode，首启即按 band 归一回 HE；
-#   只改 htmode 一项，SSID/信道/加密/功率/用户配置一律不动；R222-C 守卫已在上方先行生效。
+# 🔴 R415 · 出厂默认补齐（**唯一允许写 htmode 的场景：该项缺失**）
+#   用户已改的任何 htmode（HE80/HE40/其它）一律不动、不归一、不回滚；
+#   5G 默认 HE160 可手动改 80/40，所有配置自己编译、自己修改、自己保存。
 if [ -f /etc/config/wireless ] && uci show wireless 2>/dev/null | grep -q '=wifi-device$'; then
   _axfix=0
   for _d in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-device$/\1/p'); do
     _hm=$(uci -q get "wireless.$_d.htmode" 2>/dev/null || true)
-    case "$_hm" in HE20|HE40|HE80|HE160) continue ;; *) ;; esac
+    [ -z "$_hm" ] || continue
     _bd=$(uci -q get "wireless.$_d.band" 2>/dev/null || true)
     case "$_bd" in 5g) _new=HE160 ;; 2g) _new=HE40 ;; *) _new=HE160 ;; esac
     uci -q set "wireless.$_d.htmode=$_new"
-    logger -t nwrt-mode-profile "R408 AX-only 归一：wireless.$_d.htmode $_hm -> $_new（拒绝非 AX 模式）"
+    logger -t nwrt-mode-profile "R415 补缺：wireless.$_d.htmode 缺失 -> $_new（出厂默认；不覆盖用户值）"
     _axfix=1
   done
   [ "$_axfix" = "1" ] && uci -q commit wireless
@@ -200,7 +200,8 @@ EOU
 "
   _d24=$((1 - BAND24))
   cat > "$FILES/etc/config/wireless" <<EOW
-# R408 · 固件仓编译期固化的模式无线真值（$LABEL / role=$ROLE / AX-ONLY：仅 802.11ax HE）
+# R415 · 固件仓编译期固化的模式无线【出厂默认】真值（$LABEL / role=$ROLE / AX-DEFAULT）
+#   仅 802.11ax HE 作默认值；用户后台可改频宽/模式并保存，运行期不归一、不锁死。
 config wifi-device 'radio1'
 	option type 'mac80211'
 	option band '5g'
@@ -237,8 +238,9 @@ config wifi-iface 'default_radio0'
 	option key '$KEY24'
 	option disabled '$_d24'
 EOW
-  # 🔴 R408 · AX-only 硬断言：编译期 wireless 里每个 wifi-device 的 htmode 只允许 HE*，
-  #   禁止 VHT/HT/NOHT/11a/11g/11ac/11n 等任何非 AX 模式；radio1 必 HE160、radio0 必 HE40。
+  # 🔴 R415 边界：以下只验【编译期生成的出厂默认文件】，防止默认写错；
+  #   这些断言不进固件运行期、不读 overlay、不约束用户后台改值与保存。
+  #   R408 历史定调「出厂默认一定要 AX、其它模式不要」在此保留为默认值口径。
   W="$FILES/etc/config/wireless"
   ! grep -qE "option htmode '(VHT|HT|NOHT|11a|11g|11ac|11n)" "$W" \
     || { echo "::error::R408 编译期 wireless 混入非 AX 的 htmode（只允许 HE160/HE40）"; exit 1; }
@@ -248,14 +250,14 @@ EOW
   grep -qF "option htmode 'HE40'" "$W" || { echo "::error::R408 2.4G 未固化 HE40（AX 40MHz）"; exit 1; }
   ! grep -qE "option (hwmode|htmode) '[^H]" "$W" \
     || { echo "::error::R408 编译期 wireless 混入非 HE 模式项"; exit 1; }
-  # 真值源 conffile 同样锁 AX（主题仓 R386 口径：11axa/11axg + HE160/HE40）
+  # 真值源 conffile 同样只核出厂默认（主题仓 R386 口径：11axa/11axg + HE160/HE40）
   grep -qF "option hwmode_5g '11axa'" "$SRC" || { echo "::error::R408 真值源 5G 非 11axa"; exit 1; }
   grep -qF "option hwmode_24 '11axg'" "$SRC" || { echo "::error::R408 真值源 2.4G 非 11axg"; exit 1; }
   grep -qF "option htmode_5g 'HE160'" "$SRC" || { echo "::error::R408 真值源 5G 非 HE160"; exit 1; }
   grep -qF "option htmode_24 'HE40'" "$SRC" || { echo "::error::R408 真值源 2.4G 非 HE40"; exit 1; }
-  echo "[mode] R408 AX-only 硬断言：wireless 仅 HE160/HE40 + conffile 11axa/11axg，其它模式不要 ✅"
-  # 🔴 R408 补记 · 用户补充定调：WDS 模式下 2.4G 关闭、只开启 5G；AP 模式 2.4G 和 5G 都开启。
-  #   与产物 rootfs 断言共用 check-dualband.py 一份真值：逐段核 radio + iface 的 disabled。
+  echo "[mode] R415 出厂默认实证：wireless HE160/HE40 + conffile 11axa/11axg（仅默认值，运行期不锁） ✅"
+  # 🔴 R415 边界：WDS 2.4G 关 / AP 双频全开只作【出厂默认】；用户后台可改可保存。
+  #   与产物 rootfs 断言共用 check-dualband.py 一份真值：只验编译期默认文件，不改文件、不进运行期。
   _exp=$((1 - BAND24))
   python3 "$(dirname "$0")/check-dualband.py" "$W" "$_exp" \
     || { echo "::error::R408 补记 编译期 wireless 双频开闭与模式不符（WDS 只开 5G / AP 双频全开）"; exit 1; }

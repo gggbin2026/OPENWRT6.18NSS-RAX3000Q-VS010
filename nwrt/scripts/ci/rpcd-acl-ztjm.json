@@ -1,0 +1,20 @@
+{
+  "unauthenticated": {
+    "description": "R417 未登录点测速（uhttpd-mod-ubus 默认全零 session）",
+    "read": {
+      "ubus": { "ztjm": ["speed", "status"] }
+    },
+    "write": {
+      "ubus": { "ubus": ["call"], "ztjm": ["speed"] }
+    }
+  },
+  "luci-session": {
+    "description": "R417 已登录系统后台点测速（LuCI 会话组）",
+    "read": {
+      "ubus": { "ztjm": ["speed", "status"] }
+    },
+    "write": {
+      "ubus": { "ubus": ["call"], "ztjm": ["speed"] }
+    }
+  }
+}
