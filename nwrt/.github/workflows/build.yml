@@ -7,13 +7,21 @@
 #   真值源：主题仓 firmware-integration/最新配置与设置清单-R386.md（含 R387~R403 补编）
 #   + 5.4.213 三份备份语义真值；🔴 R405 主题仓建议：每内核出三个模式主题包，
 #   按 matrix.mode 拉对应包（mode_packages / assets / recommended / compat.MODE）；
-#   线上 v1.0.61 仍是单合包、R405 包未发版 → 双轨兼容，发版即自动切三包，
-#   现行合包轨 9 套各拉同一权威包（不是三份不同的主题包），编译链不挂。
+#   🔴 R411 全仓消歧：轨由【本轮权威清单 schema】判定——含 mode_packages → mode 轨按模式拉
+#   对应主题包；仍是合包 schema → suite 轨 9 套各拉同一权威包（不是三份不同的主题包）。
+#   轨判定与任何具体版本号无关；每轮都拉 /releases/latest 最新包（R408 永不锁版本），编译链不挂。
 #   ⚠ 下方历史注释里「3 套 / 6 份」「不分 WDS/AP 模式」「配置全由主题仓解决」
 #   「以后配置只改主题仓一个仓」均为旧单包切换架构口径，已作废、仅作修复记录保留。
 # VS010-6.18 · R191 —— 推倒收敛：固件仓只出精简满速稳定固件
 # ★ R212：全仓逐行逐句复核，统一现行清单 / 主日志速查 / 本文件头 / README 现行段四处口径
 # ★ R215 / 实机三症状复盘（每秒刷 / 没读到设备型号 / 仍是上游默认 LAN 192.168.1.1）：
+#   🔴 R411 全仓消歧：现行覆盖声明、step07/09/10、汇总、生成器、TTL 框、ttyd 注释中残留的
+#     「线上 v1.0.61 / 尚未发版 / 100% 由主题包决定 / ztjm-role boot」时点或 suite 轨口径
+#     全部改为「轨由清单 schema 判定、不认版本号；配置由固件仓编译期固化」；
+#     历史章节保留为留痕并统一标注，唯一现行判据 = 最新配置清单-R408.md。
+#   🔴 R410 全仓排查修复：meta job 漏声明 stamp output（needs.meta.outputs.stamp 恒空 →
+#     产物名时间空段 / 生成器 R406 正则不匹配 / 下载页 0 直链）；已补声明 + step16 12 位守卫 +
+#     门禁防回归键，并清掉 step10 残留的「尚未发版 / 线上 v1.0.61」时点口径。
 #   编译链无错（装配树 50 文件 / R348 主件 34 项映射 / S96 软链 / CGI chmod 全过），
 #   根在主题包运行期：S96ztjm-role → ztjm-role boot 未把 network.lan 从上游默认改到主题包
 #   出厂口径；ztjm-data 取数链异常时前端 1s 时钟表 + 5s 取数失败重试看起来"一直在刷"，
@@ -36,7 +44,7 @@
 #   🔴 R406 命名：产物 <机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}；
 #     每机型 3 模式 × 2 用途 = 6 包、不带大小标识、时间精确到分；tag 只作下载直链。
 #   🔴 R405 主题仓建议：每内核出三个模式主题包、按模式拉对应包、主题包零配置下发；
-#     线上 v1.0.61 单合包尚未发三模式包 → 双轨兼容，发版即自动切，逐项见 §3.37 ⑤-quinquies。
+#     R411 消歧：清单 schema 决定轨、不认版本号；R407 起 mode 轨已生效，逐项见 §3.37 ⑤-quinquies。
 #   🔴 R222-C 现行口径：WDS 主 .241 / WDS 客 .242 / AP .241；IP 后台改可保存；
 #     设备名 AP=AP-<本机 MAC>、WDS 主=WDS-Z、WDS 客=WDS-K；所有配置由固件仓解决。
 # ★ R213 / 刷机后无法开机复盘：上游三机型全是 Device/UbiFit，IMAGE/factory.ubi := append-ubi
@@ -104,7 +112,7 @@ on:
         required: false
         default: ''
       strict_theme:
-        description: '主题缺失是否停编（false=仅警告继续）'
+        description: 'R411 消歧：仅打印展示、不参与编译判定；主题包缺失一律拒编（R408 永不锁版本口径）'
         required: true
         default: 'false'
         type: choice
@@ -131,6 +139,10 @@ jobs:
       build_min: ${{ steps.batch.outputs.build_min }}
       build_epoch: ${{ steps.batch.outputs.build_epoch }}
       build_disp: ${{ steps.batch.outputs.build_disp }}
+      # 🔴 R410 全仓排查实修：step.batch 早写 stamp 到 $GITHUB_OUTPUT，但 job 级 outputs 漏声明，
+      #   needs.meta.outputs.stamp 恒为空 → 产物名时间空段（...-6.18.64--UBOOT.ubi）、
+      #   生成器 R406 正则 12 位数字不匹配 → 下载页 0 直链。补声明 + step16 守卫 + 门禁防回归。
+      stamp: ${{ steps.batch.outputs.stamp }}
     steps:
       - name: 生成本轮批次时间（北京时间 年月日-几点 用于固件命名与系统时间）
         id: batch
@@ -261,7 +273,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         run: |
           echo "matrix: ${{ matrix.device }} (UBOOT+SYS 一套两包)"
-          echo "strict_theme: ${{ inputs.strict_theme }}"
+          echo "strict_theme: ${{ inputs.strict_theme }}（R411：仅展示；主题包缺失一律拒编，ZTJM_STRICT 恒为 1）"
           df -h . | tail -2
 
       - name: 本仓已验证快照强制写回（Feeds 之前 · 25 份 + 6 份 BDF）
@@ -301,7 +313,8 @@ jobs:
           #   不进固件），主题包 50 文件也没有 profile.d → 推倒后 TTL 登录显示丢了。
           #   现由本仓【只读显示片段】nwrt/config/ttl-login.sh cp 落地：不写 /etc/config、
           #   不 uci set/commit、不启服务、零常驻，只在 TTL/SSH 登录时 printf 一次实际
-          #   管理地址与可操作命令；配置真值仍 100% 由主题包 /etc/config/ztjm + S96 决定。
+          #   管理地址与可操作命令；🔴 R411 消歧：配置真值由本仓编译期固化（R222-B），
+          #   仅 suite 合包轨才由主题包 /etc/config/ztjm + S96 开机收敛承接。
           #   文件名避开主题包，互不覆盖；回读 step 校验它仍在。
           mkdir -p files/etc/profile.d
           cp ../nwrt/config/ttl-login.sh files/etc/profile.d/10-ztjm-ttl-ip.sh
@@ -312,7 +325,8 @@ jobs:
           #   认证保留 /bin/login（不用 -f root 免密后门）；R209 起出厂 /etc/shadow
           #   固化 admin hash，/bin/login 用 admin 登录，改密后用真值新密码登录。
           #   这是用户 R207 授权下「不写 /etc/config」口径的唯一例外，且只写 TTYD 服务项，
-          #   不碰 network/system/IP/掩码/NTP/24h/主题/界面，配置真值仍 100% 由主题包定。
+          #   不碰 network/system/IP/掩码/NTP/24h/主题/界面；🔴 R411：这里只写 TTYD 服务项，
+          #   配置真值由本仓编译期固化（mode 轨）/ suite 合包轨由主题包承接，二者不冲突。
           mkdir -p files/etc/config
           cp ../nwrt/config/ttyd.config files/etc/config/ttyd
           # 🔴 R209 用户点名：TTL 下告诉他「默认密码 admin」，没改之前老提示改密；
@@ -377,7 +391,8 @@ jobs:
           # 实体脚本在 nwrt/scripts/ci/nwrt-wifi-heal.initd；#1436 串口实证 procd init ~11s、
           # ath11k 首个 probe ~33s，故一次 wifi config 必然探测不到射频。改为最多 30×2s 的
           # 后台有限重试（硬标志 /sys/class/ieee80211/phy*），命中即补 radio 段 + VAP 兜底后退出。
-          # 不写 SSID/密码/加密/模式（业务真值仍 100% 由主题包 /etc/config/ztjm + wireless_ap 决定）。
+          # 🔴 R411 消歧：不写 SSID/密码/加密/模式；业务真值由本仓模式 conffile 编译期固化，
+          #   仅 suite 合包轨才由 /etc/config/ztjm + wireless_ap 承接。
           cp ../nwrt/scripts/ci/nwrt-wifi-heal.initd files/etc/init.d/nwrt-wifi-heal
           chmod 755 files/etc/init.d/nwrt-wifi-heal
           ln -sfn ../init.d/nwrt-wifi-heal files/etc/rc.d/S97nwrt-wifi-heal
@@ -445,6 +460,9 @@ jobs:
             PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$STAMP" | head -1)"
             MODE_PKG="$(sed -n 's/^ZTJM_MODE_PACKAGE=//p' "$STAMP" | head -1)"
             LATEST_URL="$(sed -n 's/^ZTJM_LATEST_URL=//p' "$STAMP" | head -1)"
+            # 🔴 R411 全仓排查补强：版本戳字段空值不再静默写进 /etc/ztjm-release
+            [ -n "$PKG_TAG" ] || { echo "::error::R411 stamp 缺 ZTJM_PKG_TAG（版本戳无法逐字核对）"; exit 1; }
+            [ -n "$MODE_PKG" ] || { echo "::error::R411 stamp 缺 ZTJM_MODE_PACKAGE（模式包名无法核对）"; exit 1; }
             [ -n "$PKG_TRACK" ] || { echo "::error::R405 stamp 缺 ZTJM_PACKAGE_TRACK（无法判定模式包轨）"; exit 1; }
             [ -n "$PKG_NAME" ] && [ -s "$DEST/$PKG_NAME" ] || { echo "::error::R220 stamp 缺精确资产名或包不在 DEST"; exit 1; }
             [ "$(find "$DEST" -maxdepth 1 \( -name 'ztjm-suite*.apk' -o -name 'ztjm-theme-*.apk' \) | wc -l)" = 1 ] || { echo "::error::R405 DEST 混入多个主题 apk（混存老包/跨模式串包）"; exit 1; }
@@ -462,7 +480,7 @@ jobs:
             echo "[ztjm-pre] 锁定主题仓最新：$PKG_TAG / $PKG_NAME / sha256=$PKG_SHA / 来源=$PKG_SRC"
             echo "[ztjm-pre] R405 轨=$PKG_TRACK / 本次模式=${{ matrix.mode }} / 包名=$MODE_PKG / latest_url=${LATEST_URL:-清单未给}"
             [ "$PKG_TRACK" = mode ] && echo "[ztjm-pre] R405 按模式拉对应包：模式包只装界面，配置全由固件仓编译期固化" \
-              || echo "[ztjm-pre] R405 三模式包尚未发版：本轮走现行权威合包，发版后自动按模式切三包（编译链不挂）"
+              || echo "[ztjm-pre] R405 本轮清单无 mode_packages：走权威合包轨（R408 每轮拉最新、永不锁版本，清单升级即自动切 mode 轨）"
             { echo "### ZTJM 主题包（R221-C 权威清单唯一真值 + 权威 latest 交叉校验 · 每次编译强制最新）";
               grep -E '^ZTJM_TAG=|^ZTJM_PKG_TAG=|^ZTJM_PKG_NAME=|^ZTJM_PKG_SHA256=|^ZTJM_SOURCE=|^ZTJM_AUTH_SOURCE=|^ZTJM_AUTH_TAG=' "$STAMP"; } >> "$GITHUB_STEP_SUMMARY"
           else
@@ -508,8 +526,9 @@ jobs:
           # 🔴 R405 主题仓建议（现行对接口径）：每内核出三个模式主题包，本仓按 matrix.mode
           #   拉对应包；主题包不再下发任何配置（uhttpd / shadow / wireless / 网络全归固件仓）。
           #   双轨：清单 mode_packages 到位 → ztjm-theme-<模式>-*.apk（主件走 mode 轨，零配置下发）；
-          #   清单仍是合包 schema（线上 v1.0.61）→ ztjm-suite 权威合包（主件走 R348 34 项映射轨），
-          #   ZTJM_STRICT=1 缺一拒编，编译链不因主题仓未发版而挂，发版后自动切换。
+          #   清单仍是合包 schema（无 mode_packages）→ ztjm-suite 权威合包（主件走 R348 34 项映射轨），
+          #   ZTJM_STRICT=1 缺一拒编；🔴 R408 定调「每次编译都拉最新、永不锁版本」，
+          #   任何时点版本号只作历史留痕，清单升级即自动切换轨，编译链不挂。
           # 6.18 矩阵现行 = device[3] × mode[3]，MODE=$NWRT_MODE 供转发版版本戳与模式包轨共用；
           #   编译期不删任何模式页，模式差异由固件仓出厂配置固化，无需运行期切模式。
           # 🔴 R197 / #40 实锤：shim 经 zip/网页上传落进 git 是 git mode 100644（无 x 位），
@@ -563,7 +582,8 @@ jobs:
         run: |
           set -e
           # 🔴 R405 主题仓建议：三模式主题包按模式拉；主题包不再下发任何配置，全部由固件仓固化。
-          # 轨由 step11 权威清单判定（mode=三模式包已发版 / suite=现行合包未发版），双轨不破坏编译链。
+          # 轨由 step11 权威清单判定（mode=清单含 mode_packages / suite=清单仍是合包 schema），双轨不破坏编译链；
+          # 🔴 R410：轨判定与具体版本号无关，每轮清单都是当轮 /releases/latest 的最新版。
           PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)"
           [ -n "$PKG_TRACK" ] || { echo "::error::R405 缺模式包轨标记，无法按轨固化配置"; exit 1; }
           sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/apply-mode-profile.sh" \
@@ -579,6 +599,10 @@ jobs:
           NWRT_MODE: ${{ matrix.mode }}
         run: |
           set -e
+          # 🔴 R409 / #69 编译失败真因修复：本步旧断言全是 suite 合包轨（S96 开机收敛链）口径；
+          #   R407 mode 轨三模式包零配置下发、不装 ztjm-role 引擎与 S96，必须按轨分流，否则 9 套全挂。
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)"
+          [ -n "$PKG_TRACK" ] || { echo "::error::R409 缺模式包轨标记，无法按轨回读"; exit 1; }
           # 只读回读，不写任何文件；模式真值由 R222-A 步固化后在这里复核。
           [ -s files/etc/ztjm/role ] || { echo "::error::R222-A 模式 role 未固化"; exit 1; }
           [ -s files/etc/ztjm/mode-locked ] || { echo "::error::R222-A mode-locked 未固化"; exit 1; }
@@ -590,7 +614,16 @@ jobs:
           # 主题包已落地（34 项映射由 R348 主件 STRICT=1 保证，这里只确认版本戳与出厂配置在）
           [ -s files/etc/ztjm-release ] || { echo "::error::主题包版本戳缺失（单包接入未生效）"; exit 1; }
           [ -s files/etc/config/ztjm ] || { echo "::error::主题包出厂配置 /etc/config/ztjm 缺失"; exit 1; }
-          [ -L files/etc/rc.d/S96ztjm-role ] || { echo "::error::S96 开机收敛链缺失"; exit 1; }
+          if [ "$PKG_TRACK" = "suite" ]; then
+            [ -L files/etc/rc.d/S96ztjm-role ] || { echo "::error::S96 开机收敛链缺失"; exit 1; }
+          else
+            # R407 mode 轨：主题包零配置下发、无切换引擎，装配树不应有 S96 开机收敛链
+            for q in files/etc/rc.d/S96ztjm-role files/etc/init.d/ztjm-role \
+                     files/usr/sbin/ztjm-role files/etc/uci-defaults/30_ztjm-role; do
+              [ ! -e "$q" ] || { echo "::error::R409 mode 轨混入 suite 开机收敛链 $q（R405 零配置/无切换引擎）"; exit 1; }
+            done
+            echo "[readback] R409 mode 轨：无 S96 开机链（配置全由固件仓编译期固化），符合 R405/R407 ✅"
+          fi
           # R205：TTL 登录显示片段在主题包落地后仍在，且只读（不写 uci/配置）
           [ -s files/etc/profile.d/10-ztjm-ttl-ip.sh ] || { echo "::error::R205 TTL 登录显示片段丢失"; exit 1; }
           grep -q 'uci show ztjm' files/etc/profile.d/10-ztjm-ttl-ip.sh || { echo "::error::R205 TTL 操作提示缺失"; exit 1; }
@@ -635,6 +668,10 @@ jobs:
           echo "[readback] R209 满格：本机型 $BD 两份 BDF 逐字节归属正确 ✅"
           #   ② 满速（.config 相关）已移至「Assemble .config」step 末尾（R211 / #48）：
           #      此时 .config 才存在，4 项满速件 + 12.5/MEDIUM 反向红线在那一步回读。
+          # 🔴 R409 / #69：R215/R217 两整段是 suite 合包轨运行期契约（S96→引擎→CGI→无线回灌），
+          #   mode 轨主题包不带这些文件，只在 suite 轨执行；mode 轨的界面/入口/配置真值由
+          #   R407 产物 rootfs 断言 + R408 AX-only / 双频开闭校验器负责。
+          if [ "$PKG_TRACK" = "suite" ]; then
                     # 🔴 R215 / 实机三症状（每秒刷 / 没型号 / 仍是上游默认 LAN）编译期运行期契约回读：
           #   装配树文件齐 ≠ 开机链活。下面把「S96 → init.d → uci-defaults → 引擎 → CGI 取数」
           #   整条链的可执行位、软链目标、boot 语义、出厂配置真值逐项钉死，编译期就拦住
@@ -676,6 +713,10 @@ jobs:
             echo "::warning::R217 历史诊断：主题包不含 wifi config；缺 wifi-iface 段时 VAP 不起（R370 起 uci-defaults/hotplug 双触发点已修；固件仓不越界）"
           fi
           echo "[readback] R217 无线收敛链契约 OK：boot force / wireless_ap disabled=0 / wifi reload / sysctl.d 副本齐"
+          else
+            echo "[readback] R409 mode 轨跳过 suite 运行期契约回读（零配置下发，无 ztjm-role 引擎）"
+          fi
+
           # R221-U 开机测速服务端三件（init.d + S99 软链 + procd 口径）
           [ -x files/etc/init.d/nwrt-iperf3-server ] || { echo "::error::R221-U S99 测速服务端 init.d 缺失/不可执行"; exit 1; }
           [ "$(readlink files/etc/rc.d/S99nwrt-iperf3-server)" = '../init.d/nwrt-iperf3-server' ] \
@@ -690,7 +731,11 @@ jobs:
           grep -q '^epoch=[0-9]' files/etc/nwrt-build-time || { echo "::error::R221-G 编译时间版本戳缺 epoch"; exit 1; }
           grep -q 'USE_PROCD=0' files/etc/init.d/nwrt-buildtime || { echo "::error::R221-G S01 不是一次性"; exit 1; }
           echo "[readback] R221-G 编译时间 3 件 OK（本轮编译当天 Asia/Shanghai 精确到分）"
-          echo "[readback] PASS：关 IPv6 / LED 绿灯 3 件（本仓自管） / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 本机型 BDF 满格齐；IP/NTP/主题等配置真值以主题包为准，LED 绿灯不依赖主题包（.config 满速回读见 Assemble 步）"
+          if [ "$PKG_TRACK" = "suite" ]; then
+            echo "[readback] PASS：关 IPv6 / LED 绿灯 3 件（本仓自管） / 主题包版本戳+出厂配置+S96 / TTL 紫色框 / TTYD 服务配置 / 出厂 admin 真值 / 本机型 BDF 满格齐；IP/NTP/主题等配置真值以主题包为准，LED 绿灯不依赖主题包（.config 满速回读见 Assemble 步）"
+          else
+            echo "[readback] PASS（R409 mode 轨）：关 IPv6 / LED 绿灯 / 主题包版本戳+出厂配置 / TTL / TTYD / 出厂 admin / 本机型 BDF 满格齐；S96 开机链不适用，配置真值由固件仓编译期固化"
+          fi
 
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
@@ -912,6 +957,14 @@ jobs:
           #   UBOOT=U-Boot 救援页首次刷(.ubi, UBI 卷) / SYS=系统内升级(.bin)；不带大小标识。
           #   Release tag 仍沿用 25.12-6.18.64-<batch>（5.4 式发布链不动），两者口径在 README/清单写清。
           STAMP="${{ needs.meta.outputs.stamp }}"
+          # 🔴 R410 全仓排查守卫：stamp 必须来自 meta.outputs 且为 12 位 YYYYMMDDHHmm；
+          #   空值/格式错立即拒编，杜绝「编译全过但产物名缺时间 → 下载页 0 直链」的静默事故。
+          [ -n "$STAMP" ] || { echo "::error::R410 meta.outputs.stamp 为空（产物名时间锚点缺失，拒编）"; exit 1; }
+          case "$STAMP" in
+            [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+            *) echo "::error::R410 meta.outputs.stamp='$STAMP' 不是 12 位 YYYYMMDDHHmm（拒编）"; exit 1 ;;
+          esac
+          echo "[art] R410 产物名时间锚点：$STAMP（meta.outputs.stamp 契约 OK）"
           case "${{ matrix.mode }}" in
             ap) MSLUG=AP ;; wds-master) MSLUG=W-Z ;; wds-client) MSLUG=W-K ;;
             *) echo "::error::R406 未知模式，无法定模式名段"; exit 1 ;;
@@ -1004,7 +1057,7 @@ jobs:
             echo "   配置由固件仓编译期自己解决：\`apply-mode-profile.sh\` 固化 role / mode-locked / 出厂 conffile 并锁定模式页签；"
             echo "   真值源 = 主题仓最新设置清单 R386（含 R387~R403 补编）+ 5.4.213 三份备份语义真值，逐字存在 \`nwrt/config/ztjm-mode-profiles/\`。"
             echo "   🔴 R405 主题仓建议已采纳：每内核出三个模式主题包、按模式拉对应包；主题包不再下发任何配置（全归固件仓）。"
-            echo "   故本仓双轨：清单 mode_packages 到位即按模式切 ztjm-theme-<模式>-*.apk；未发版仍走权威合包（不是三份不同的主题包），发版零改仓自动生效。"
+            echo "   故本仓双轨：清单含 mode_packages 即按模式切 ztjm-theme-<模式>-*.apk；合包 schema 则走权威合包（不是三份不同的主题包）。轨判定只认 schema、不认版本号，清单升级零改仓自动生效。"
             echo "   🔴 R408：每次编译都拉 /releases/latest 最新主题包、**不写死版本**；v1.0.62 仅 R407 时点实证。"
             echo "   ⚠ 下文 R221 及之前各小节里「3 套 / 6 份」「不分 WDS/AP 模式」「切换与配置全由主题包」「输 IP 默认 AP 再切模式」"
             echo "   等表述均为**旧单包切换架构的历史口径，已作废**，仅作修复记录保留；现行判据见清单 §3.37 / 主日志 ## R222-A。"
@@ -1134,7 +1187,7 @@ jobs:
             echo "且**每次登录都**给 🔴「这是默认密码，请及时修改登录密码：passwd / 系统→管理权」提示；"
             echo "**人家改完以后**：密码行与默认密码提示**整行不显示**，避免一进 TTL 大家都知道密码；"
             echo "明文系统不存、不反查、不编造；想查状态用框内命令 \`grep '^root:' /etc/shadow\`（只显示 hash/状态）。"
-            echo "框内操作命令：\`uci show ztjm\` / \`ztjm-role boot\` / \`wifi status\` / \`logread\`；"
+            echo "框内操作命令：\`uci show ztjm\` / \`wifi status\` / \`uci show wireless\` / \`logread\`；"
             echo "显示片段不写 uci、不写 \`/etc/config\`、不启服务、零常驻；模式配置真值由本仓编译期固化（R222-B）。"
             echo ""
             echo "### TTYD 网页终端（正常登录 · 正常使用 · 正常显示 · 零报错）"

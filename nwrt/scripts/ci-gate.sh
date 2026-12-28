@@ -138,9 +138,14 @@ _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS
 ck('⑪ 定位产物一次收两类 + head -5',
    bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.ubi','*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-${MSLUG}-6.18.64-${STAMP}"')))
 ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
-ck('⑪ artifact / 产物命名按 R406 六段式（机型-内核-模式-版本-时间-用途）',
+ck('⑪ artifact / 产物命名按 R406 六段式 + R410 meta.outputs.stamp 契约与守卫',
    '${{ matrix.device }}-${{ matrix.mode }}-6.18-${{ needs.meta.outputs.stamp }}' in str(_up.get('with',{}).get('name','')) if _up else False
-   and 'TAG="${DEV}-6.18-${MSLUG}-6.18.64-${STAMP}"' in y and 'VS010-6.18-R183' not in y)
+   and 'TAG="${DEV}-6.18-${MSLUG}-6.18.64-${STAMP}"' in y and 'VS010-6.18-R183' not in y
+   and 'stamp: ${{ steps.batch.outputs.stamp }}' in y
+   and d['jobs']['meta']['outputs'].get('stamp')=='${{ steps.batch.outputs.stamp }}'
+   and 'R410 meta.outputs.stamp 为空' in y and 'R410 产物名时间锚点' in y
+   and 'R410 全仓排查修复' in y and 'R408 每轮拉最新、永不锁版本' in y
+   and '三模式包尚未发版' not in y and '清单仍是合包 schema（线上 v1.0.61）' not in y)
 ck('⑪ 汇总写 9 套 / 18 份','3 机型 × 3 模式 / 18 份汇总' in y and '3 机型 × 3 模式 = 9 套编译' in y)
 _rb=step('关 IPv6 与 LED 回读（LED 绿灯本仓自管 · 配置真值由本仓模式 profile 落地）')
 ck('⑪ 只读回读 step 在（LED 3 件 + 主题包落地 + 不写文件）',
@@ -332,7 +337,13 @@ ck('⑳ build.yml 注释 + 现行清单 + 两份 workflow/门禁一致',
    'R194 用户定调' in y and '上游删不删、改不改跟这没关系' in _bd19
    and '三机型板级存档（R194 定调）' in _cur and 'R194 作废' in _cur
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
-   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh')
+   # 🔴 R411 全仓消歧防回归：现行说明/汇总/页面/TTL 不得再出现时点或 suite 轨绝对化口径
+   and 'R411 全仓消歧' in y and 'R411 stamp 缺 ZTJM_PKG_TAG' in y
+   and '轨由【本轮权威清单 schema】判定' in y
+   and '未发版仍走权威合包' not in _sum and '尚未发版' not in _sum and 'v1.0.61 单合包' not in _sum
+   and 'R411 全仓消歧' in _rd and '线上 v1.0.61' not in _rd
+   and 'R411 全仓消歧声明' in _cur and 'R411 消歧' in _ttl)
 
 # ㉑ R195 防「5.4 接线套件误传 + 补丁包文档碎片」复发（#39 上传实锤）；R196 主件锚点同步
 _i21=rd('nwrt/scripts/ci/ztjm-install-suite.sh'); _k21=rd('nwrt/scripts/ci/ztjm-fetch-apk.sh')
@@ -819,10 +830,13 @@ ck('㊵ 命名 R217 + 363/363 + 主日志 ## R217 + 两份门禁/workflow 一致
 
 # ㊶ R215 / 实机三症状：编译期运行期契约回读 + 三处诊断口径，防回归
 _rb215=_rb
-ck('㊶ 回读步 S96→init.d→uci-defaults→引擎→CGI 全链可执行位与语义断言齐',
+ck('㊶ 回读步 S96→init.d→uci-defaults→引擎→CGI 全链可执行位与语义断言齐 + R409 按轨分流',
    all(k in _rb215 for k in ('R215 运行期契约 OK','/usr/sbin/ztjm-role boot',
       '../init.d/ztjm-role','/etc/init.d/ztjm-role enable','-x files/usr/sbin/ztjm-role',
-      '-x files/www/cgi-bin/ztjm-data','[ ! -e files/etc/config/network ]')))
+      '-x files/www/cgi-bin/ztjm-data','[ ! -e files/etc/config/network ]',
+      'R409 / #69','ZTJM_PACKAGE_TRACK','if [ "$PKG_TRACK" = "suite" ]',
+      'R409 mode 轨混入 suite 开机收敛链','R409 mode 轨跳过 suite 运行期契约回读',
+      'PASS（R409 mode 轨）')))
 ck('㊶ 回读步 CGI 取数与出厂配置真值字段断言齐',
    all(k in _rb215 for k in ('Content-Type: application/json','board_model',
       'poll_interval','option lan_proto','option poll_interval','ztjm-data 不是 CGI JSON 后端'))
@@ -1739,6 +1753,14 @@ ck('㊿·R222-A 产物名带 <模式> + 产物 rootfs 模式硬断言 + 生成�
    all(k in y for k in ('name: ${{ matrix.device }}-${{ matrix.mode }}-6.18-','R222-A 产物 rootfs 缺 $q','[rootfs] R222-A 模式真值实证'))
    and all(k in _pg for k in ('MODES = [','MODE_ORDER','def parse(p, tag=None)','R406 = re.compile',
       'MSLUG = ',"3 机型 × 3 模式 = 9 套","刷哪个包就是哪个模式","无需切换"))
+   # 🔴 R411：下载页按轨分述、不给 mode 轨用户 suite 轨排障命令
+   and 'R411 消歧' in _pg and 'mode 轨 · 现行' in _pg
+   and '未发版走合包轨' not in _pg and '线上 v1.0.61' not in _pg
+   and '34 项映射 + S96 开机链已由 CI 回读实证' not in _pg and '100% 由主题包' not in _pg
+   and 'uci get uhttpd.main.index_page' in _pg
+   and '9.7 R411' in rd('最新配置清单-R408.md') and '与任何具体版本号无关' in rd('最新配置清单-R408.md')
+   and 'R411：轨判定与版本号无关' in _mp
+   and 'R411 消歧' in rd('nwrt/scripts/ci/ztjm-prefetch-api.py')
    and '18 份固件 + 3 件页面资产' in y
    and 'R408 产物 rootfs 的 wireless 混入非 AX' in y
    and 'R408 AX-only 实证' in y and 'VHT|HT|NOHT' in y

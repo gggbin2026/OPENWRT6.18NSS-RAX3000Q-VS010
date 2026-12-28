@@ -3,7 +3,7 @@
 # 用法: apply-mode-profile.sh <ap|wds-master|wds-client> <openwrt/files 目录> [suite|mode]
 # R405：第三参 mode = 主题仓三模式包轨（主题包零配置下发），固件仓再固化
 #       uhttpd(index_page=ztjm.html) + /etc/config/wireless(编译期 radio 段)；
-#       suite（默认）= 现行 v1.0.61 权威合包轨，沿用 R222-C 链、不写 uhttpd/wireless。
+#       suite = 合包 schema 轨，沿用 R222-C 链、不写 uhttpd/wireless（R411：轨判定与版本号无关）。
 # 真值源: nwrt/config/ztjm-mode-profiles/<mode>.conf（主题仓最新设置清单 R386+R387~R403
 #         补编 + 5.4.213 三份备份语义真值，逐字固化在本仓）。
 # 机理: 主题仓 ztjm-entry 根入口按 /etc/ztjm/role 真值分流 ap.htm / wds.htm；
@@ -181,7 +181,7 @@ exit 0
 EOS
 chmod 755 "$FILES/etc/uci-defaults/99-nwrt-mode-profile"
 # 🔴 R405 · 主题仓三模式包轨：主题包不再下发任何配置，固件仓编译期全固化。
-#   suite 轨（现行 v1.0.61 权威合包）保持 R222-C 原链，下面整段不执行。
+#   R411 消歧：suite 轨（合包 schema）保持 R222-C 原链，下面整段不执行；与版本号无关。
 if [ "$TRACK" = "mode" ]; then
   # ① 根入口：主题包装 /www/ztjm.html（内含跳 /cgi-bin/ztjm-entry），固件仓写 uhttpd。
   #    不装 /www/index.html（归 luci-base）、不写 /etc/config/uhttpd 之外任何主题包配置。

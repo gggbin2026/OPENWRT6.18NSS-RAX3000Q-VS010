@@ -16,8 +16,11 @@
 > 从 `latest-release.json` 的 `mode_packages` / `assets[apk][包名].latest_url` /
 > `recommended[apk][包名]` / `compat.MODE` 精确拉**对应模式包**；主题包不再下发任何配置，
 > 全部由固件仓编译期固化（uhttpd `index_page=ztjm.html`、shadow、wireless radio 段、网络、主机名、NTP、时区）。
-> 线上实证 `/releases/latest` 仍是 **v1.0.61 单合包**、主题仓 HEAD 未变，R405 三模式包**尚未发版**：
-> 本仓双轨兼容——发版即自动切 mode 轨，未发版仍走现行权威合包轨，编译链不挂、无歧义。
+> 🔴 **R411 全仓消歧**：轨由【本轮权威清单 schema】判定——含 `mode_packages` → mode 轨按模式拉对应
+> 主题包；仍是合包 schema → suite 轨 9 套各拉同一权威包（不是三份不同的主题包）。
+> **轨判定与任何具体版本号无关**，每轮都从 `/releases/latest` 拉最新安装包（R408 永不锁版本）；
+> R407 起 `v1.0.62` 三模式包已发版、mode 轨已生效。下文历史章节与下方现行表里出现的
+> `v1.0.61` 均为 R405 设计时的时点实证，**只作历史留痕、非现行判据**。
 > 🔴 **R408 用户定调**：① **每次编译都拉主题仓 `/releases/latest` 的最新安装包，永不锁版本**
 > （`v1.0.62` 只是 R407 时点实证；权威 tag 每轮动态取，清单 tag≠权威 latest 即拒编，本轮真 tag 见 `/etc/ztjm-release`）；
 > 🔴 **R408 补记**：**WDS 模式 2.4G 关闭、只开启 5G；AP 模式 2.4G 和 5G 都开启**，
@@ -36,8 +39,8 @@
 > 本仓再由 `apply-mode-profile.sh` 生成 `/etc/ztjm/mode-profile.env`（模式真值数据）与
 > `/etc/uci-defaults/99-nwrt-mode-profile`（首次开机 `uci set` network / system / dhcp / wireless
 > 业务真值后 commit）；**不覆盖整份 `/etc/config/network`、不写 radio 探测段**，避开 6.18 DSA 与
-> R221-X 的射频时序坑。主题仓现行权威合包为 **v1.0.61**（单包，9 套各拉同一包），
-> 逐项真值另见 **[`最新配置清单-R408.md`](最新配置清单-R408.md)**。
+> R221-X 的射频时序坑。**R405 设计时的时点实证 v1.0.61 只作历史留痕、非现行判据**；
+> 现行轨由本轮清单 schema 判定，唯一现行判据见 **[`最新配置清单-R408.md`](最新配置清单-R408.md)**。
 > **R222-C 现行补充（用户定调）**：WDS 主 IP `.241`、WDS 客户端 IP `.242`、AP 模式 IP `.241`；
 > **IP 在系统后台修改后可以保存**（`cfgsave` 写 `ztjm.global.ip_*` + `/etc/ztjm/user-config` 标记，
 > 本仓 `99-nwrt-mode-profile` 见该标记即整体跳过、开机不 force 回滚，用户值优先）；
@@ -350,7 +353,7 @@ Release tag 仍是 `25.12-6.18.64-<批次>`（`YYYYMMDD-HHMM`），**只作下�
 |---|---|
 | 编译 | **3 机型 × 3 模式 = 9 套编译**（`vs010` / `rax3000q` / `mr3000d-ci` × `ap` / `wds-master` / `wds-client`），每套一次 make 同时出 **UBOOT 刷机包(factory.ubi) + 同模式系统升级包(sysupgrade.bin) = 18 份固件** |
 | 固件仓职责 | 只出**精简满速稳定固件**：关 IPv6 网络层、DTS/BDF/已验证快照全用本仓改好的强制覆盖上游（开机绿灯、信号满格、满速）、少量硬件开机脚本；不写 `/etc/config/network`、`/etc/config/system` 等配置（**例外一**：用户 R207 点名的 `files/etc/config/ttyd`，只含 TTYD 服务项；**例外二**：R209 的 `files/etc/shadow`，只固化出厂 root 密码 hash，**不是 UCI 配置**；二者都不碰 IP/掩码/NTP/24h/主题/界面）。R193 起上游删 BDF 占位文件也由本仓存档 create 写回；**R194 起三机型 DTS / BDF / 共享 dtsi 全强制读本仓 `nwrt/board/` 存档，上游删不删改不改跟这没关系**；主题包改走 API 资产通道预下载，避免 CDN 403 导致编译失败；R195 起两件接线补丁逐字节同步主题仓 6.18 现行版，仓内不放 5.4 接线套件与补丁包文档碎片；R196 起主件同步 R346（认 25.12 `ADBd` v3 容器），编译期用本仓 `ztjm-apk-extract-shim.py` 作 `ZTJM_APK_BIN` 纯 Python 解包，保证最新主题包能落地；R197 起显式 `chmod +x` 并按官方 `ADBd` deflate 口径还原压缩层；R198 起接线补丁对齐主题仓 R347 `.htm` 独立界面真值；**现行（R212）两件接线补丁逐字节同步主题仓 R348**（主件 `9f937a9f…` / 转发版 `9cdfb981…`，34 项映射） |
-| 主题与配置 | 编译期拉主题仓 **1 个 `ztjm-suite` 安装包**解包进 `files/`（34 项映射 + S96 开机链）；随后由本仓 `apply-mode-profile.sh` 按模式覆写 **`/etc/ztjm/role` / `mode-locked` / `/etc/config/ztjm`** 并锁定模式页签 —— **配置由固件仓自己解决，刷完即该模式，无需切换** |
+| 主题与配置（R411 消歧） | 每轮从 `/releases/latest` 拉本轮最新主题包（R408 永不锁版本），轨由清单 schema 判定、不认版本号：**mode 轨（现行）**按 `matrix.mode` 拉 `ztjm-theme-<模式>-*.apk`，主题包只装界面、零配置下发（真包 11 文件树断言）；**suite 合包轨**走 `ztjm-suite` 权威合包（34 项映射 + S96 开机链，历史轨口径）。**配置全由固件仓编译期固化**：`apply-mode-profile.sh` 固化 uhttpd 入口 / shadow / wireless radio 段 / network / 主机名 / NTP / conffile，并锁定模式页签 —— 刷完即该模式，无需切换 |
 | 🔴 性能底线（用户 R209 点名） | 无线信号**满格**（本机型 **2 份**专属 BDF 逐字节强制注入，三机型共 6 份，魔数 `QCA-ATH11K-BOARD`）、无线速率**满速**与有线数据**满速**（NSS 12.2 + LOW / `nss-tools-dwmac` / `nss-firmware` / ath11k 双固件 / 无线 offload）；6.6 段 12 项 A 级硬校验 + 回读步「机型专属 BDF + 满速件」双回读，掉档即停编 |
 | 清理 | 仓库级全局只留最新 5 条编译条目（含其他来源）、成功后只留 5 个固件目录 |
 | 交付/产物命名（R406） | `<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-UBOOT.ubi` + 同前缀 `-SYS.bin`；每机型 6 包、不标识大小；Release tag `25.12-6.18.64-<批次>` 只作下载直链 |

@@ -10,7 +10,8 @@
 #   从 latest-release.json 读 mode_packages / assets[apk][<包名>].latest_url /
 #   recommended[apk][<包名>] / compat.MODE；不再按 v<VERSION> 拼固定名、不再找 ztjm-suite。
 #   🔴 线上实证（2026-12-28）：主题仓 /releases/latest 仍是 v1.0.61 单合包、HEAD 未变，
-#      R405 三模式包尚未发版。故本脚本做双轨：清单含 mode_packages → 按模式精确拉三包之一（mode 轨）；
+#      R411 消歧：轨由【本轮清单 schema】判定，与任何具体版本号无关。故本脚本做双轨：
+#      清单含 mode_packages → 按模式精确拉三包之一（mode 轨）；
 #      清单仍是合包 schema → 逐字沿用 R221-C 权威合包轨并打 ::warning:: 如实标注（不是静默降级）。
 #      主题仓一发版，本仓无需改脚本即自动切到 mode 轨；两轨都只走权威清单 + API 资产表，
 #      不拼版本名、不回退三路链、不放行无 sha256 的包。
@@ -166,7 +167,7 @@ try:
         else:
             # ---- 现行合包轨（R221-C 逐字口径）：主题仓 R405 三模式包发版前不破坏可编译性 ----
             if mp: warn('清单含 mode_packages 但 NWRT_MODE=%r 非三模式之一，走现行权威合包轨' % MODE)
-            else: warn('R405 三模式主题包尚未发版（清单无 mode_packages），本轮仍拉权威合包 %s；发版后自动按模式切三包' % auth_tag)
+            else: warn('R411 本轮清单无 mode_packages → 走权威合包轨 %s；轨判定只认 schema、不认版本号（R408 每轮拉最新、永不锁版本）' % auth_tag)
             a = grp.get('ztjm-suite') or {}
             cname = a.get('name', '')
             csha = (a.get('sha256') or '').strip().lower()

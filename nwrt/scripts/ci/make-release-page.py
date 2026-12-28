@@ -15,7 +15,8 @@
 铁律：只给【真实存在】的固件出直链；缺的如实标「本次未产出，不提供假链接」。
       R222-A 现行口径：配置由固件仓编译期按模式自己固化（role / conffile / 界面页签），
       刷完输 IP 就是该模式界面、无需切换；🔴 R405 主题仓建议已采纳：每内核三个模式主题包、
-      按模式拉对应包；线上 v1.0.61 单合包未发版 → 双轨兼容，发版自动切三包，合包轨每套仍拉同一权威包。
+      R411 消歧：轨由本轮权威清单 schema 判定、与版本号无关；每轮拉 /releases/latest 最新包（R408 永不锁版本），
+      合包 schema 轨每套仍拉同一权威包（不是三份不同的主题包）。
 """
 import argparse, pathlib, html, hashlib, json, datetime, re
 from urllib.parse import quote
@@ -114,11 +115,14 @@ MODE_TABLE_HTML = """<h2>🔴 三个模式包，刷哪个包就是哪个模式�
 IP_HTML = """<h2>🔴 刷机后实际 IP 与配置（R222-A 现行口径）</h2>
 <div class="notice"><b>配置由固件仓编译期自己解决</b>：每个模式包固化 <code>/etc/ztjm/role</code>（模式真值）、
 <code>/etc/ztjm/mode-locked</code> 与本仓 <code>ztjm-mode-profiles/&lt;mode&gt;.conf</code> 出厂 conffile；
-主题仓现行只有一个 <code>ztjm-suite</code> 合包，9 套编译各从 <code>/releases/latest</code> 权威清单拉同一包，
-R405 三模式包发版后按 <code>mode_packages</code> 精确拉对应模式包（主题包零配置下发）；
-      未发版走合包轨，<b>不是三份不同的主题包</b>。<br>
-<b>刷完输 IP 就是该模式界面</b>：裸根 <code>/www/index.html</code> → <code>ztjm-entry</code> 按 role 分流
-<code>ap.htm</code> / <code>wds.htm</code>；引擎 <code>boot</code> 读 role 后 <code>apply</code> 一次落齐该模式全部配置。
+每套都从 <code>/releases/latest</code> 权威清单拉本轮最新主题包（R408 永不锁版本）；
+清单含 <code>mode_packages</code> 即按 <code>matrix.mode</code> 精确拉对应模式包（<b>mode 轨 · 现行</b>，
+主题包只装界面、零配置下发）；清单仍是合包 schema 则走 <b>suite 轨</b> 拉同一权威合包，
+<b>不是三份不同的主题包</b>；轨判定只认 schema、不认版本号（R411 消歧）。<br>
+<b>刷完输 IP 就是该模式界面</b>：mode 轨由本仓固化 <code>uhttpd.index_page=ztjm.html</code> 与
+<code>ztjm-entry</code> 的固化目标（<code>ap.htm</code> / <code>wds.htm</code>），界面与配置全在编译期落地；
+仅 suite 合包轨才是裸根 <code>/www/index.html</code> → <code>ztjm-entry</code> 按 role 分流、
+引擎 <code>boot</code> 读 role 后 <code>apply</code> 落齐配置（历史轨口径，非现行判据）。
 不登录、不选模式、不重启前置，<b>无需切换</b>；系统后台仍可设置配置/密码/高级设置。<br>
 AP / WDS 主 <b><code>http://172.10.10.241</code></b>，WDS 客 <b><code>http://172.10.10.242</code></b>，
 掩码恒定 <code>255.255.252.0</code>（/22）；NTP 客户端 <code>172.10.10.254</code> / 24h；
@@ -348,10 +352,10 @@ def main():
           '| 输 IP 不是主题界面 | `ls -l /www/index.html /www/luci-static/ztjm/`、`uci get uhttpd.main.index_page`、`cat /etc/ztjm-release` | 根入口由主题包 `34_ztjm-entry-guard` 单写；**首次刷别勾「保留配置」**，旧 overlay 会覆盖新 rootfs 的 `/www/index.html` 与 `/etc/config/uhttpd` |',
           '| 刷完像没变 / 还是老界面 | U-Boot 救援页确认写进**不用的系统槽**、且已从该槽启动 | 双槽机型另一个槽留退路；没切槽启动等于还在跑旧系统 |',
           '| 没有文件传输 | `http://<管理IP>/cgi-bin/luci/admin/system/filebrowser` | `luci-app-filebrowser` 是 **LuCI 页面**，ZTJM 独立界面不显示 LuCI 菜单；包已编译进镜像，入口不在 ZTJM 首页 |',
-          '| 主题包没落地 | TTL 跑 `ztjm-role boot; uci show ztjm; wifi status` | 编译期 34 项映射 + S96 开机链已由 CI 回读实证，若仍异常先查保留配置与启动槽 |',
+          '| 主题包没落地 | mode 轨：`uci get uhttpd.main.index_page`、`wifi status`、`cat /etc/ztjm-release`；仅 suite 合包轨才跑 `ztjm-role boot` | R411 消歧：mode 轨界面/入口/配置全由固件仓编译期固化、产物 rootfs 分轨断言已实证；34 项映射 + S96 开机链回读仅属 suite 合包轨 |',
           '| 入口被旧 overlay 盖回 | `logread \\| grep entry-heal`、`uci get uhttpd.main.index_page` | **R221-Q 已一次性修好**：本仓 `S02nwrt-entry-heal` 每次 boot 从主题包模板恢复 `/www/index.html` 并幂等回正 `index_page`；编译期还会对产物 rootfs 验 8 件 + ztjm-entry 才发版 |',
-          '| 无线没起 / 后台密码错 | `wifi status`、`command -v openssl`、`logread \\| grep wifi-heal`、`grep ^root: /etc/shadow` | **R221-X**：`procd init`(~11s) 比 `ath11k` 首个 probe(~33s) 早 20s+，本仓 S97 改为等 `ieee80211` 射频就绪的 60s 有限重试后补 radio 段 + `wifi reload`；`usr/bin/openssl` 与 S97 已是产物 rootfs 硬断言。admin 的 `$1$` hash 经 `openssl passwd -1` 实跑逐字吻合，业务配置仍 100% 由主题包决定 |',
-          '| 主/客点测速就出值 | `logread \| grep iperf3-server`、`/etc/init.d/nwrt-iperf3-server status` | **R221-U**：本仓固化 S99 `iperf3 -s` 服务端，两端刷同款即互为客户/服务端，无需界面设置；`iperf3` 是 CLI 不是插件图标，测速入口在主题包后台「⇅ 测速」；文件传输入口 `cgi-bin/luci/admin/system/filebrowser` |',
+          '| 无线没起 / 后台密码错 | `wifi status`、`command -v openssl`、`logread \\| grep wifi-heal`、`grep ^root: /etc/shadow` | **R221-X**：`procd init`(~11s) 比 `ath11k` 首个 probe(~33s) 早 20s+，本仓 S97 改为等 `ieee80211` 射频就绪的 60s 有限重试后补 radio 段 + `wifi reload`；`usr/bin/openssl` 与 S97 已是产物 rootfs 硬断言。admin 的 `$1$` hash 经 `openssl passwd -1` 实跑逐字吻合，R411 消歧：mode 轨业务配置由本仓编译期固化、suite 合包轨才由主题包下发 |',
+          '| 主/客点测速就出值 | `logread \\| grep iperf3-server`、`/etc/init.d/nwrt-iperf3-server status` | **R221-U**：本仓固化 S99 `iperf3 -s` 服务端，两端刷同款即互为客户/服务端，无需界面设置；`iperf3` 是 CLI 不是插件图标，测速入口在主题包后台「⇅ 测速」；文件传输入口 `cgi-bin/luci/admin/system/filebrowser` |',
           '',
           '🔴 **首次刷机顺序**：先刷 64 位 U-Boot → U-Boot 救援页把**所选模式包**的 `-UBOOT.ubi` '
           '**写进不用的系统槽（UBI 卷，不是 raw .bin）** → 不勾保留配置 → 从该槽启动 → '

@@ -13,7 +13,8 @@
 #     账号    : /etc/passwd 中 uid=0 的真实用户名
 #     密码    : /etc/shadow 该账号第二字段真值判定（出厂 admin hash / 未设置 / 已修改）。
 #   不写 /etc/config、不 uci set/commit、不启服务、不常驻；只在登录时 printf 一次。
-#   配置真值 100% 由主题包 ztjm-suite 的 /etc/config/ztjm + S96ztjm-role 决定。
+#   🔴 R411 消歧：配置真值由本仓编译期固化（mode 轨）；仅 suite 合包轨才由
+#   主题包 ztjm-suite 的 /etc/config/ztjm + S96ztjm-role 承接。
 #   R111 的 10-nwrt-ip.sh 在 nwrt/files/ 历史留档（R183/R191 起不进固件），
 #   主题包 50 文件也没有 profile.d；本片段由底座 cp 进 files/etc/profile.d/。
 DEFHASH='$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.'
@@ -74,11 +75,11 @@ box "账号        : ${HP}${ACCOUNT}${Z}"
 [ -n "$PWLINE" ] && box "$PWLINE"
 [ -n "$PWTIP" ] && box "$PWTIP"
 box "版本/角色   : ${TAG:-"--"} / ${ROLE:-"--"}"
-box "操作        : uci show ztjm | ztjm-role boot | wifi status | logread"
+box "操作        : uci show ztjm | wifi status | uci show wireless | logread"
 # R217：只读诊断 —— 实际 IP 与主题包出厂地址不一致时明确提示，不写 uci、不启服务。
 WANT=$(uci -q get ztjm.global.ip_ap 2>/dev/null); [ -n "$WANT" ] || WANT=$(uci -q get ztjm.global.ip_master 2>/dev/null)
 if [ -n "$WANT" ] && [ -n "$IP" ] && [ "$IP" != "$WANT" ]; then
-  box "🔴 开机收敛链未落地：当前 ${IP} ≠ 出厂 ${WANT}，跑 ztjm-role boot 后查 uci show network.lan"
+  box "🔴 开机收敛链未落地：当前 ${IP} ≠ 出厂 ${WANT}，跑 ztjm-role boot 后查 uci show network.lan（仅 suite 合包轨；mode 轨由固件仓编译期固化）"
 fi
 box "密码状态    : grep '^root:' /etc/shadow（只显示 hash/状态，明文系统不存）"
 printf '%s╚%s╝%s\n\n' "$P" "$L" "$Z"
