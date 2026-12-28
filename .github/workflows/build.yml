@@ -206,7 +206,11 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      max-parallel: 2
+      # 🔴 R412 用户定调：一次性编 9 个（与 5.4 仓同款，无并发闸门）。
+      #   9 套 = 3 机型 × 3 模式，全部同时起；墙钟≈单套时间，不再分 5 批。
+      #   GitHub Free 账户级 20 并发是三仓共享上限，单 run 内 9 个 job 在其内；
+      #   workflow 级 concurrency 只串行不同 run，不影响本 run 内 9 套。
+      max-parallel: 9
       # 🔴 R222-A / 现行架构：3 机型 × 3 模式 = 9 套编译，每套一次 make 出
       #   factory.ubi(=UBOOT 刷机包) + sysupgrade.bin(=系统升级包) = 18 份固件。
       #   配置由固件仓编译期自己解决（apply-mode-profile.sh 固化 role/conffile/模式页签），
@@ -989,32 +993,41 @@ jobs:
             find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
             exit 1
           fi
-          i=0
-          for f in $FF; do
-            i=$((i + 1))
-            case "$f" in *-factory.ubi) ext=ubi ;; *) ext=bin ;; esac
-            if [ "$i" = "1" ]; then new="${TAG}-UBOOT.$ext"; else new="${TAG}-UBOOT-${i}.$ext"; fi
-            cp "$f" "$ROOT/out/$new"
-            echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))  [UBOOT 刷机包]"
-            case "$f" in *-factory.ubi) echo "  [art] 来源为上游 factory.ubi（Device/UbiFit UBI 卷镜像），扩展名保留 .ubi，U-Boot 救援页按 UBI 卷写入" ;; esac
-          done
-          # ① 优先收源码树原生 sysupgrade 产物（名字不固定，自动发现，不硬编码）
+          # 🔴 R413 双包保证①：UBOOT 恰好 1 份，且只能是 Device/UbiFit 的 .ubi UBI 卷镜像。
+          #   U-Boot 救援页 failsafe_validate_image 认 fw_type=14 (UBI Firmware)，
+          #   实机 #1436 串口实证「UBI install into rootfs → read back OK → bootconfig set rootfs 0」；
+          #   factory.bin 是 R204 的错误语义（raw .bin 整片写），不再当 UBOOT 包交付。
+          NF=$(echo "$FF" | wc -l)
+          [ "$NF" = "1" ] || { echo "::error::R413 UBOOT 候选 $NF 份（应恰好 1），拒绝多产/漏产"; echo "$FF"; exit 1; }
+          F=$(echo "$FF" | head -1)
+          case "$F" in
+            *-factory.ubi) ;;
+            *) echo "::error::R413 UBOOT 来源是 $(basename "$F")（非 factory.ubi UBI 卷镜像，U-Boot 救援页不认）"; exit 1 ;;
+          esac
+          [ "$(head -c4 "$F")" = "UBI#" ] || { echo "::error::R413 UBOOT 头 4 字节非 UBI#（不是 UBI 卷镜像，U-Boot 救援页刷不了）"; exit 1; }
+          cp "$F" "$ROOT/out/${TAG}-UBOOT.ubi"
+          echo "· $(basename "$F") -> ${TAG}-UBOOT.ubi  ($(du -h "$F" | cut -f1))  [UBOOT 刷机包]"
+          echo "  [art] 来源为上游 factory.ubi（Device/UbiFit UBI 卷镜像），扩展名保留 .ubi，U-Boot 救援页按 UBI 卷写入"
+          # ① 只收源码树原生 sysupgrade 产物（名字不固定，自动发现，不硬编码）
           SU=$(find bin/targets -type f -name '*-sysupgrade.bin' 2>/dev/null | sort | head -5)
-          j=0
-          if [ -n "$SU" ]; then
-            for f in $SU; do
-              j=$((j + 1))
-              if [ "$j" = "1" ]; then new="${TAG}-SYS.bin"; else new="${TAG}-SYS-${j}.bin"; fi
-              cp "$f" "$ROOT/out/$new"
-              echo "· $(basename "$f") -> $new  ($(du -h "$f" | cut -f1))  [系统内升级包·原生]"
-            done
-          else
-            # ② 上游只出 factory 时：复制同一份镜像另命名，如实写明，不伪装成两种固件
-            cp "$(echo "$FF" | head -1)" "$ROOT/out/${TAG}-SYS.bin"
-            echo "· [note] 源码树无原生 sysupgrade，复制 factory 镜像另命名（内容逐字节相同，仅用途/刷入命令不同）"
-            j=1
+          # 🔴 R413 双包保证②：无原生 sysupgrade.bin 一律拒编，绝不复制 factory 伪装升级包。
+          #   UBI 卷镜像不是 sysupgrade 镜像，拿去 sysupgrade 会判 Image check failed，
+          #   用户点了升不了；宁可停编也不发一份「能下载但不能升级」的 SYS 包。
+          if [ -z "$SU" ]; then
+            echo "::error::R413 无原生 sysupgrade.bin，拒绝复制 factory 伪装系统升级包（保证 SYS 能正常升级）"
+            find bin/targets -type f \( -name '*.bin' -o -name '*.ubi' \) 2>/dev/null | head -20 || true
+            exit 1
           fi
-          echo "[art] ✅ 本套 $DEV 共 $((i + j)) 份：UBOOT 刷机包 $i + SYS 升级包 $j"
+          NS=$(echo "$SU" | wc -l)
+          [ "$NS" = "1" ] || { echo "::error::R413 SYS 候选 $NS 份（应恰好 1），拒绝多产/漏产"; echo "$SU"; exit 1; }
+          S=$(echo "$SU" | head -1)
+          [ -s "$S" ] || { echo "::error::R413 原生 sysupgrade.bin 为空文件（无法升级）"; exit 1; }
+          # 双包必须逐字节不同：证明 SYS 不是 UBOOT 的拷贝（#63/#68 Release 两份大小不同实证）
+          if cmp -s "$F" "$S"; then echo "::error::R413 SYS 与 UBOOT 逐字节相同（不是两类镜像）"; exit 1; fi
+          cp "$S" "$ROOT/out/${TAG}-SYS.bin"
+          echo "· $(basename "$S") -> ${TAG}-SYS.bin  ($(du -h "$S" | cut -f1))  [系统内升级包·原生]"
+          echo "[art] R413 双包实证：UBOOT=UBI# 卷镜像恰好 1 份 / SYS=原生 sysupgrade.bin 恰好 1 份 / 两者逐字节不同"
+          echo "[art] ✅ 本套 $DEV 共 2 份：UBOOT 刷机包 1 + SYS 升级包 1"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: 上传本套（factory+sysupgrade 2 份）
@@ -1168,7 +1181,7 @@ jobs:
             echo "**在下载页内就能下载**，直链只指向本 Release 真实资产，缺产物如实标「本次未产出，不提供假链接」；"
             echo "页面写全 64 位 U-Boot / 1.8V TTL / UBI 卷语义、三模式包出厂 IP 与真值表、NTP 服务端 172.10.10.254、性能底线。"
             echo ""
-            echo "🔴 factory 首次刷别勾「保留配置」；sysupgrade 用于同模式升级可留配置；本机不发 DHCP，电脑要手动设 172.10.10.x/22。"
+            echo "🔴 factory 首次刷别勾「保留配置」；sysupgrade 用于同模式升级可留配置；本机不发 DHCP，手动设 172.10.10.x/22（见 9.9）。"
             echo ""
             echo ""
             echo "### 测速能力（R216 编译期带 iperf3）"

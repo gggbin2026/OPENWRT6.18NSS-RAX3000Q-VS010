@@ -92,9 +92,12 @@ ck('⑤ 开机绿灯由板级 DTS 保证（inject-dts 硬断言在）',
 ck('⑥ 矩阵 device 3 台 × mode 3 模式（R222-A 现行）',M=={'device':['vs010','rax3000q','mr3000d-ci'],'mode':['ap','wds-master','wds-client']},M)
 ck('⑥ 表单无 profile 输入','profile' not in W['workflow_dispatch']['inputs'])
 ck('⑥ 静态矩阵无动态矩阵求值','fromJSON(' not in y)
-ck('⑥ max-parallel:2 / fail-fast:false / Gate 在',
-   d['jobs']['build']['strategy'].get('max-parallel')==2 and d['jobs']['build']['strategy'].get('fail-fast') is False
-   and step('Gate（按 Run 表单过滤 · 5.4 运行方式）') is not None)
+ck('⑥ max-parallel:9（R412 一次性编 9 个）/ fail-fast:false / Gate 在',
+   d['jobs']['build']['strategy'].get('max-parallel')==9 and d['jobs']['build']['strategy'].get('fail-fast') is False
+   and step('Gate（按 Run 表单过滤 · 5.4 运行方式）') is not None
+   # 🔴 R412 防回流：两份 workflow 不得再写回 max-parallel: 2
+   and 'max-parallel: 2' not in y and 'max-parallel: 2' not in rd('nwrt/.github/workflows/build.yml')
+   and len(M['device'])*len(M['mode'])==9)
 # ⑦ 精简 / NSS 红线
 ck('⑦ common.seed 显式关闭项 >=20',len(re.findall(r'^# CONFIG_PACKAGE_\S+ is not set',_seed,flags=re.M))>=20)
 ck('⑦ fragment ⑦ 段日用 UI 插件仍关闭',all(('# CONFIG_PACKAGE_%s is not set'%p) in _frag for p in ['luci-app-upnp','luci-app-ddns','luci-app-wol','htop','nano']))
@@ -135,9 +138,12 @@ ck('⑩ Assemble 真实 rc + .config 契约',
 ck('⑩ 失败日志 artifact 在',any('compile log on failure' in str(x.get('name')) for x in BS))
 # ⑪ 产物 3 套 × 2 份
 _art=step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）'); _up=next((x for x in BS if x.get('name')=='上传本套（factory+sysupgrade 2 份）'),None)
-ck('⑪ 定位产物一次收两类 + head -5',
-   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.ubi','*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-${MSLUG}-6.18.64-${STAMP}"')))
-ck('⑪ 无原生 sysupgrade 复制兜底','复制 factory 镜像另命名' in str(_art.get('run','')) if _art else False)
+ck('⑪ 定位产物一次收两类 + head -5 + R413 双包硬保证',
+   bool(_art) and all(k in str(_art.get('run','')) for k in ('*-factory.ubi','*-factory.bin','*-sysupgrade.bin','head -5','TAG="${DEV}-6.18-${MSLUG}-6.18.64-${STAMP}"',
+       'UBI#','cmp -s','R413 双包实证','R413 无原生 sysupgrade.bin')))
+ck('⑪ 无原生 sysupgrade 直接拒编（R413：不复制 factory 伪装升级包）',
+   bool(_art) and '复制 factory 镜像另命名' not in str(_art.get('run',''))
+   and 'R413 无原生 sysupgrade.bin，拒绝复制 factory 伪装系统升级包' in str(_art.get('run','')))
 ck('⑪ artifact / 产物命名按 R406 六段式 + R410 meta.outputs.stamp 契约与守卫',
    '${{ matrix.device }}-${{ matrix.mode }}-6.18-${{ needs.meta.outputs.stamp }}' in str(_up.get('with',{}).get('name','')) if _up else False
    and 'TAG="${DEV}-6.18-${MSLUG}-6.18.64-${STAMP}"' in y and 'VS010-6.18-R183' not in y
@@ -532,11 +538,12 @@ ck('㉙ 6 个补丁包元数据碎片已清（#47 上传误传，门禁 ⑬ 不�
 # ㉚ R204：产物收集 .ubi 真值 + 歧义消解 + 固定文件不误删，防回归
 _a30=next((x for x in BS if str(x.get('name','')).startswith('定位产物并改名')),None)
 _a30=str(_a30.get('run','')) if isinstance(_a30,dict) else ''
-ck('㉚ 定位产物收上游 Device/UbiFit 真值 factory.ubi（#48 白编防线）',
+ck('㉚ 定位产物收上游 Device/UbiFit 真值 factory.ubi（#48 白编防线 / R413 双包保证）',
    '*-factory.ubi' in _a30 and "\( -name '*-factory.ubi'" in _a30
    and '*-factory.bin' in _a30 and '*-sysupgrade.bin' in _a30
-   and 'new="${TAG}-UBOOT.$ext"' in _a30 and 'ext=ubi' in _a30 and 'UBI 卷' in _a30
-   and '刷机后无法开机根因修复' in _a30)
+   and 'cp "$F" "$ROOT/out/${TAG}-UBOOT.ubi"' in _a30 and 'UBI#' in _a30 and 'UBI 卷' in _a30
+   and '刷机后无法开机根因修复' in _a30 and 'R413 双包实证' in _a30
+   and 'cmp -s "$F" "$S"' in _a30)
 ck('㉚ 现行清单消歧表写明 files*/vendor 是历史留档、主题全由 ztjm-suite',
    all(k in rd('VS010-6.18-配置清单-R179.md') for k in
        ('历史留档/回退素材','不是"没删干净"','100% 由主题仓','factory 真值','Device/UbiFit'))
@@ -774,11 +781,12 @@ ck('㊳ 命名 R217 + 363/363 + 主日志 ## R212 + 两份门禁/workflow 一致
 
 # ㊴ R213 / 刷机后无法开机 + IP 未写入：产物扩展名与出厂 IP 口径，防回归
 _art213=str(step('定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）').get('run',''))
-ck('㊴ R406 UBOOT 包按来源扩展名原样输出 .ubi（不再改名 factory.bin）',
-   'case "$f" in *-factory.ubi) ext=ubi ;; *) ext=bin ;; esac' in _art213
-   and 'new="${TAG}-UBOOT.$ext"' in _art213
+ck('㊴ R413 UBOOT 包为 UBI# 卷镜像 .ubi（不再改名 factory.bin / 不复制冒充 SYS）',
+   'UBI#' in _art213 and 'cp "$F" "$ROOT/out/${TAG}-UBOOT.ubi"' in _art213
    and 'UBI 卷镜像' in _art213 and '刷机后无法开机根因修复' in _art213
-   and 'new="${TAG}-factory.bin"' not in _art213)
+   and 'new="${TAG}-factory.bin"' not in _art213
+   and 'new="${TAG}-UBOOT.$ext"' not in _art213
+   and 'R413 无原生 sysupgrade.bin，拒绝复制 factory 伪装系统升级包' in _art213)
 ck('㊴ 汇总 / README 现行段 / 清单均写 factory.ubi 与 U-Boot 救援页 UBI 卷',
    all('factory.ubi' in s and 'U-Boot 救援页' in s and 'UBI 卷' in s for s in (_su,_rd_r,_cur))
    and '<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-' in _su
