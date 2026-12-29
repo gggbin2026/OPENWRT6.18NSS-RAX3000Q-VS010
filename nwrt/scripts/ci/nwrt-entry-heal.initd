@@ -9,7 +9,19 @@
 START=02
 USE_PROCD=0
 TPL=/usr/lib/ztjm/ztjm-entry-index.html
+# 🔴 R421 · apk 镜像不执行包 postinst，/etc/rc.d/S* 软链可能不在 → uhttpd 80 端口无服务，
+#   表现为「有线能 ping 通、没有网页界面」，且所有 CGI（ztjm-data/ztjm-entry/测速/对时）全断。
+#   本段只做幂等 enable（不写 UCI、不编页面、不改配置）：缺软链才补，已有则零写入。
+svc_enable() {
+  svc=$1
+  [ -x "/etc/init.d/$svc" ] || return 0
+  ls /etc/rc.d/S*"$svc" >/dev/null 2>&1 && return 0
+  /etc/init.d/"$svc" enable >/dev/null 2>&1 || true
+  echo "[entry-heal] R421 /etc/init.d/$svc enable（apk 镜像补开机自启软链）"
+}
 boot() {
+  svc_enable uhttpd
+  svc_enable rpcd
   # 🔴 R405 双轨：mode 轨主题包装 /www/ztjm.html、不装 /www/index.html，
   #   uhttpd.main.index_page=ztjm.html 由固件仓编译期固化；suite 轨沿用 R221-Q 原链。
   TRACK=suite

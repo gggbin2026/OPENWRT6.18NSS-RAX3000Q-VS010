@@ -43,13 +43,50 @@ heal_once() {
     done
     [ "$_axfix" = "1" ] && uci -q commit wireless
   fi
-  # ② 有 wifi-iface 段但无 wlan* 接口 → 一次 wifi reload 让 VAP 落地
-  if grep -q '^config[[:space:]]*wifi-iface' "$CONF" 2>/dev/null \
-     && ! ip -o link show 2>/dev/null | grep -qE ': (wlan|phy[0-9]+-ap)[0-9]*:'; then
-    /sbin/wifi reload >/dev/null 2>&1 || /sbin/wifi up >/dev/null 2>&1 || true
-    logger -t nwrt-wifi-heal 'R221-X 有 iface 段但无 VAP：已 wifi reload 一次'
+  # ② 🔴 R421 · 编译期 radio 段缺 option path（驱动探测产物）→ 从 /sbin/wifi detect 回填
+  #   实机 #R421 串口：编译期固化的 radio1/radio0 命名段没有 path，mac80211 无法把段绑到
+  #   /sys/class/ieee80211/phy*；旧逻辑只在「完全无 radio 段」时跑 wifi config，path 永远补不上，
+  #   且 wifi reload 只一次、失败即放弃 → 射频全 probe 完、ip a 仍无 wlan*。
+  #   只补 path 一项（不属业务配置），不动 SSID/密码/加密/htmode/disabled/模式；
+  #   用户保存过配置也照补（path 是驱动探测真值，不是用户值）。
+  DET=/tmp/nwrt-wifi-detect.$$
+  if uci show wireless 2>/dev/null | grep -q '=wifi-device$' && /sbin/wifi detect > "$DET" 2>/dev/null; then
+    for _d in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-device$/\1/p'); do
+      [ -z "$(uci -q get wireless.$_d.path 2>/dev/null)" ] || continue
+      _bd=$(uci -q get "wireless.$_d.band" 2>/dev/null || true)
+      _path=$(awk -v b="$_bd" '
+        /^config wifi-device/ { indev=1; bd=""; pt=""; next }
+        /^config wifi-iface/  { indev=0 }
+        indev && /option band/   { gsub(/['"'"']/,""); bd=$3 }
+        indev && /option path/   { gsub(/['"'"']/,""); pt=$3 }
+        indev && bd==b && pt!="" && !done { print pt; done=1 }
+      ' "$DET" | head -1)
+      [ -n "$_path" ] || continue
+      uci -q set "wireless.$_d.path=$_path"
+      logger -t nwrt-wifi-heal "R421 补驱动探测产物：wireless.$_d.path=$_path（band=$_bd，不碰业务配置）"
+      _pfix=1
+    done
+    [ "${_pfix:-0}" = "1" ] && uci -q commit wireless
+  fi
+  rm -f "$DET"
+  # ③ 🔴 R421 · VAP 落地有限重试（旧版只一次，射频刚 probe 时 reload 常过早失败）
+  #   最多 5×3s=15s；出现 wlan*/phy*-ap 即退出，不常驻、不轮询成守护。
+  if grep -q '^config[[:space:]]*wifi-iface' "$CONF" 2>/dev/null; then
+    _i=0
+    while [ "$_i" -lt 5 ]; do
+      if ip -o link show 2>/dev/null | grep -qE ': (wlan|phy[0-9]+-ap)[0-9]*:'; then
+        logger -t nwrt-wifi-heal "R421 VAP 已落地（第 $_i 次检查）"
+        return 0
+      fi
+      /sbin/wifi reload >/dev/null 2>&1 || /sbin/wifi up >/dev/null 2>&1 || true
+      _i=$((_i + 1))
+      sleep 3
+    done
+    ip -o link show 2>/dev/null | grep -qE ': (wlan|phy[0-9]+-ap)[0-9]*:' \
+      && logger -t nwrt-wifi-heal 'R421 VAP 已落地（有限重试末次）' \
+      || logger -t nwrt-wifi-heal 'R421 有限重试后仍无 VAP：如实放弃（诊断：uci show wireless / logread | grep hostapd）'
   else
-    logger -t nwrt-wifi-heal 'R221-X 无线态已正常或缺 iface 段（真值由固件仓编译期固化），无需改动'
+    logger -t nwrt-wifi-heal 'R421 缺 wifi-iface 段（真值由固件仓编译期固化），不擅自补业务段'
   fi
 }
 

@@ -401,6 +401,19 @@ jobs:
           chmod 755 files/etc/init.d/nwrt-entry-heal
           ln -sfn ../init.d/nwrt-entry-heal files/etc/rc.d/S02nwrt-entry-heal
           echo "[entry-heal] R221-Q S02 开机自愈已固化：模板来自主题包 /usr/lib/ztjm/ztjm-entry-index.html，每次 boot 幂等回正"
+          # 🔴 R421 · apk 镜像不跑包 postinst → uhttpd 无 /etc/rc.d/S* 软链 → 80 端口无服务。
+          #   编译期显式建 S50uhttpd（上游 uhttpd.init START=50），S02 另有幂等 enable 兜底。
+          ln -sfn ../init.d/uhttpd files/etc/rc.d/S50uhttpd
+          echo "[entry-heal] R421 uhttpd 开机自启软链已固化（S50uhttpd），网页界面/CGI 链不再断"
+          # 🔴 R422 · 5.4.213 三份备份包 /etc/rc.local 真值：sleep 10 + wifi up（开机显式起无线）。
+          #   与 S97 有限重试（等 ieee80211 phy 就绪后补 path + VAP 落地）构成双保险；
+          #   wifi up 只读 UCI 起 VAP、不改任何配置，不违反 R415「可改可保存、不锁死」。
+          mkdir -p files/etc
+          printf '%s\n' \
+            '# R422 · 5.4.213 三模式备份形态：开机延时显式起无线（与 S97 双保险）' \
+            'sleep 10' 'wifi up' 'exit 0' > files/etc/rc.local
+          chmod 755 files/etc/rc.local
+          echo "[wifi] R422 备份形态 rc.local 已固化：sleep 10 + wifi up（不改配置）"
           # ── R221-X · 无线开机自愈（S97，有限后台重试等 ath11k 射频可见）──
           # 实体脚本在 nwrt/scripts/ci/nwrt-wifi-heal.initd；#1436 串口实证 procd init ~11s、
           # ath11k 首个 probe ~33s，故一次 wifi config 必然探测不到射频。改为最多 30×2s 的
@@ -970,6 +983,25 @@ jobs:
           done
           [ -L "$ROOT/etc/rc.d/S97nwrt-wifi-heal" ] || { echo "::error::R221-X 产物 rootfs 缺 S97 软链（开机不自愈）"; exit 1; }
           echo "[rootfs] R221-X 实证：usr/bin/openssl + S97 无线自愈（含软链）都在固件里 ✅"
+          # 🔴 R421 · 网页界面 + 无线 VAP 两链产物层实证（#R421 串口实机两问题）
+          [ -L "$ROOT/etc/rc.d/S50uhttpd" ] || { echo "::error::R421 产物 rootfs 缺 S50uhttpd 开机自启软链（apk 镜像无 postinst，网页界面/CGI 全断）"; exit 1; }
+          [ "$(readlink "$ROOT/etc/rc.d/S50uhttpd")" = '../init.d/uhttpd' ] || { echo "::error::R421 S50uhttpd 软链目标错误"; exit 1; }
+          grep -qF 'svc_enable uhttpd' "$ROOT/etc/init.d/nwrt-entry-heal" || { echo "::error::R421 S02 缺 uhttpd/rpcd 幂等 enable 兜底"; exit 1; }
+          grep -qF '/sbin/wifi detect' "$ROOT/etc/init.d/nwrt-wifi-heal" || { echo "::error::R421 S97 缺 wifi detect 驱动 path 回填"; exit 1; }
+          grep -qF 'R421 VAP 已落地' "$ROOT/etc/init.d/nwrt-wifi-heal" || { echo "::error::R421 S97 缺 VAP 有限重试"; exit 1; }
+          echo "[rootfs] R421 双链实证：S50uhttpd 自启 + S02 enable 兜底 + S97 path 回填/有限重试 ✅"
+          # 🔴 R422 · 5.4.213 备份形态产物层实证（无线启动 + 界面取数契约）
+          [ -s "$ROOT/etc/rc.local" ] || { echo "::error::R422 产物 rootfs 缺 /etc/rc.local（备份形态 wifi up 开机保险没进固件）"; exit 1; }
+          grep -qF 'sleep 10' "$ROOT/etc/rc.local" || { echo "::error::R422 rc.local 缺延时（射频 probe 未就绪就 wifi up）"; exit 1; }
+          grep -qF 'wifi up' "$ROOT/etc/rc.local" || { echo "::error::R422 rc.local 缺 wifi up"; exit 1; }
+          # 匿名 iface 契约只对 mode 轨（编译期固化的 wireless）；suite 轨无线由 wifi config 生成具名段，不误伤。
+          if [ "$PKG_TRACK" = "mode" ]; then
+            ! grep -qE "^config[[:space:]]+wifi-iface[[:space:]]+'" "$ROOT/etc/config/wireless" \
+              || { echo "::error::R422 产物 wireless 混入具名 wifi-iface（主题 CGI @wifi-iface[N] 枚举为 0，界面数值全 --）"; exit 1; }
+            [ "$(grep -c '^config wifi-iface' "$ROOT/etc/config/wireless")" = "2" ] \
+              || { echo "::error::R422 产物 wireless 匿名 iface 段数不是 2"; exit 1; }
+          fi
+          echo "[rootfs] R422 备份形态实证：rc.local sleep 10 + wifi up + 匿名 iface 契约（界面可枚举）✅"
           # 🔴 R417 用户定调「文件传输插件要装上并保证能正常使用」：R221-R 软诊断升硬断言。
           #   luci-app-filebrowser = 纯 ucode 页面 + menu.d 菜单 + luci-base 的 /cgi-bin/luci 路由，
           #   三件齐才敢说"能用"，缺一停编，不把"刷完发现点不开"推给用户。

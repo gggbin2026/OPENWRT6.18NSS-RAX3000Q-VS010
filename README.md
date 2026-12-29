@@ -41,6 +41,21 @@
 > 业务真值后 commit）；**不覆盖整份 `/etc/config/network`、不写 radio 探测段**，避开 6.18 DSA 与
 > R221-X 的射频时序坑。**R405 设计时的时点实证 v1.0.61 只作历史留痕、非现行判据**；
 > 现行轨由本轮清单 schema 判定，唯一现行判据见 **[`最新配置清单-R408.md`](最新配置清单-R408.md)**。
+> **R422 现行补充（5.4.213 三模式备份参考）**：逐行核过 5.4 仓
+> `5.4系统备份文件/编译固件用的备份文件/5.4内核备份文件/` 三份 `.tar.gz` 与
+> `config/mode/{AP,WDS-Z,WDS-K}/wireless`：备份用**匿名 `config wifi-iface`**（主题仓真 CGI
+> `w5_iface()` 只枚举 `@wifi-iface[N]`，具名段时枚举为 0 → 界面数值全 `--`）、
+> **`/etc/rc.local` 的 `sleep 10 + wifi up`**（开机显式起无线）、每段显式 `disabled`、
+> 5G `wds=1` / WDS 客 `mode sta`。本仓据此把编译期 wireless 的 iface 改匿名段、落
+> `rc.local`，并同步 `check-dualband.py` / `check-ztjm-data-chain.sh` 两份校验器；
+> QSDK 专有项（`qcawificfg80211`/`ifname ath*`/`wband`/`hwmode`/`qcacfg80211`/`ucitrack`
+> 与 `mu_beamformer` 等）**不照搬**到 6.18 mainline mac80211。详见清单 9.18。
+> **R421 现行补充（#R421 串口实证两个问题）**：「没有网页界面」根因是 **apk 镜像不执行包 postinst、
+> uhttpd 无 `/etc/rc.d/S*` 自启软链** → 80 端口无服务（有线能 ping 通但无界面），本仓编译期固化
+> `S50uhttpd` + `S02` 幂等 `uhttpd/rpcd enable` 兜底；「无线没开启」根因是**编译期 radio 段缺
+> `option path`**，mac80211 绑不到 phy，且旧 S97 只 reload 一次 → 射频全 probe 完仍无 wlan*，
+> 本仓 S97 改为 `wifi detect` 回填 path（只补驱动探测产物）+ VAP 落地有限重试 5×3s。
+> 两项**都归固件仓**，主题仓零改动、只给意见；不改任何出厂业务真值、不锁用户配置。详见清单 9.17。
 > **R420 现行补充（时间口径）**：固件侧时区 `Asia/Shanghai` + `CST-8` 由本仓 profile 固化，
 > 界面时钟 `fmtClock()` 用 `getHours()`（0-23）+补零，**本来就是 24 小时制、无 AM/PM**；
 > 系统后台「同步浏览器时间」在 mode 轨由本仓 CGI 兜底补上（R393 同口径：`date -s` +

@@ -1511,9 +1511,10 @@ ck('㊿·R221-Q 清单 §3.29 / 主日志 ## R221-Q / README / 汇总 / 生成�
 _wr=rd('nwrt/scripts/ci/nwrt-wifi-heal.initd')
 ck('㊿·R221-R/R415 S97 无线自愈实体：补 wifi config + VAP 兜底 + 仅缺项补默认，不写业务配置',
    all(k in _wr for k in ('START=97','USE_PROCD=0','wifi config','wifi reload','config[[:space:]]*wifi-device','config[[:space:]]*wifi-iface',
-      'R415 用户定调','uci -q set "wireless.$_d.htmode=$_new"','不归一、不锁死'))
+      'R415 用户定调','uci -q set "wireless.$_d.htmode=$_new"','不归一、不锁死',
+      'wireless.$_d.path=$_path','不碰业务配置'))
    and all(k not in _wr for k in ('ssid','encryption','psk2'))
-   and _wr.count('uci -q set')==1
+   and _wr.count('uci -q set')==2
    and subprocess.run(['sh','-n',str(R/'nwrt/scripts/ci/nwrt-wifi-heal.initd')],capture_output=True).returncode==0)
 ck('㊿·R221-R 三源 openssl-util=y + Assemble 硬断言（主题仓 check_syspass 依赖）',
    all(rd('nwrt/config/'+x).count('CONFIG_PACKAGE_openssl-util=y')==1 for x in ('common.seed','flyfish-6.18-nss.seed','wds-ap.fragment'))
@@ -1705,7 +1706,7 @@ ck('㊿·R221-X S97 改为有限后台重试：等 ieee80211 射频就绪才 wif
    all(k in _wx for k in ('START=97','USE_PROCD=0','MAXTRY=30','/sys/class/ieee80211/phy*',
       'wifi config','wifi reload','logger -t nwrt-wifi-heal','exit 0'))
    and all(k not in _wx for k in ('ssid','encryption','psk2'))
-   and _wx.count('uci -q set')==1 and 'R415 用户定调' in _wx
+   and _wx.count('uci -q set')==2 and 'R415 用户定调' in _wx and '/sbin/wifi detect' in _wx
    and subprocess.run(['sh','-n',str(R/'nwrt/scripts/ci/nwrt-wifi-heal.initd')],capture_output=True).returncode==0)
 ck('㊿·R221-X 产物 rootfs 硬断言：openssl / S97 init.d / S97 软链三件缺一停编',
    all(k in y for k in ('::error::R221-X 产物 rootfs 缺 $q','::error::R221-X 产物 rootfs 缺 S97 软链',
@@ -1918,6 +1919,35 @@ ck('㊿·R420 两份 build.yml / 校验器 / 全仓消歧（S01 不回滚守卫 
    and 'time-browser-synced' in y
    and 'R420 时间链实证' in _dat and '"time":{"epoch"' in _dat
    and '9.16' in rd('最新配置清单-R408.md') and '## R420' in _main and 'R420' in rd('README.md'))
+
+# ── ㊿·R421 网页界面 + 无线 VAP 双链 ─────────────────────────────────────
+_s97=rd('nwrt/scripts/ci/nwrt-wifi-heal.initd'); _s02=rd('nwrt/scripts/ci/nwrt-entry-heal.initd')
+ck('㊿·R421 S97 驱动 path 回填 + VAP 有限重试（只补探测产物，不锁用户配置）',
+   all(k in _s97 for k in ('/sbin/wifi detect','wireless.$_d.path=','R421 VAP 已落地',
+      '不碰业务配置','R415','htmode'))
+   and 'R421 VAP 已落地' in _s97)
+ck('㊿·R421 两份 build.yml / S02 / 文档消歧（uhttpd 自启 + enable 兜底 + 产物双链实证 + 清单 9.17）',
+   all(k in y for k in ('S50uhttpd','svc_enable uhttpd','[rootfs] R421 双链实证',
+      'R421 产物 rootfs 缺 S50uhttpd','R421 S97 缺 wifi detect'))
+   and 'svc_enable uhttpd' in _s02 and 'svc_enable rpcd' in _s02
+   and '9.17' in rd('最新配置清单-R408.md') and '## R421' in _main and 'R421' in rd('README.md'))
+
+# ── ㊿·R422 5.4.213 三模式备份形态（匿名 iface + rc.local wifi up）──────────
+_a=rd('nwrt/scripts/ci/apply-mode-profile.sh'); _db=rd('nwrt/scripts/ci/check-dualband.py')
+_zd=rd('nwrt/scripts/ci/check-ztjm-data-chain.sh')
+ck('㊿·R422 备份形态落地：匿名 wifi-iface + 具名 radio + rc.local sleep 10/wifi up + 双校验器兼容',
+   all(k in _a for k in ('@wifi-iface[N]','config wifi-iface','R422 编译期 wireless 混入具名'))
+   and "config wifi-iface 'default_radio" not in _a
+   and all(k in y for k in ("printf '%s\\n'",'sleep 10','wifi up',
+      'R422 产物 wireless 混入具名','[rootfs] R422 备份形态实证','[wifi] R422'))
+   and r"(?:\s+'([^']+)')?" in _db and 'wifi-device 必须具名' in _db
+   and 'R422 备份形态契约' in _zd and '9.18' in rd('最新配置清单-R408.md')
+   and '## R422' in _main and 'R422' in rd('README.md'))
+ck('㊿·R422 备份真值边界：QSDK 专有项不照搬、R415 可改可保存不破、suite 轨不误伤',
+   all(k in rd('最新配置清单-R408.md') for k in ('qcawificfg80211','ifname','5.4 仓','可改可保存'))
+   and 'if [ "$PKG_TRACK" = "mode" ]; then' in y
+   and "list index_page 'ztjm.html'" in _zd
+   and 'R415' in _a and '不归一、不锁死' in rd('nwrt/scripts/ci/nwrt-wifi-heal.initd'))
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)

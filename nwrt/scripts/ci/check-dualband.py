@@ -13,13 +13,17 @@ if exp not in ('0', '1'):
     sys.exit(1)
 t = open(p, encoding='utf-8').read()
 dev, ifs = {}, []
+# 🔴 R422 · 5.4.213 备份 / 5.4 仓 config/mode/*/wireless 形态：wifi-iface 匿名段。
+#   主题仓 CGI w5_iface() 只认 @wifi-iface[N]；具名段会让界面数值全 --。
+#   wifi-device 仍要求具名（6.18 mainline radio1/radio0，band 5g/2g 判据）。
 for b in re.split(r'(?=^config\s)', t, flags=re.M):
-    m = re.match(r"config\s+(\S+)\s+'([^']+)'", b)
+    m = re.match(r"config\s+(\S+)(?:\s+'([^']+)')?", b)
     if not m:
         continue
     typ, n = m.group(1), m.group(2)
     kv = dict(re.findall(r"^\s*option\s+(\S+)\s+'([^']*)'", b, re.M))
     if typ == 'wifi-device':
+        assert n, 'wifi-device 必须具名（uci get wireless.<radio>.band 判据）'
         dev[n] = kv
     elif typ == 'wifi-iface':
         ifs.append(kv)

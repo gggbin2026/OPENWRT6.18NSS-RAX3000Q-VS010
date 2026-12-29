@@ -196,6 +196,10 @@ EOU
   #    AP 双频全开（radio0 + radio1 均 disabled=0）。下面 _d24=$((1 - BAND24)) 即该口径。
   #    6.18 mainline mac80211：只写 band/type/htmode/country/channel/txpower 与业务 iface，
   #    path/phy 由驱动探测（不编造），S97 在射频就绪后仍作有限兜底。
+  #    🔴 R422 · 5.4.213 三份备份包 / 5.4 仓 config/mode/*/wireless 形态：wifi-iface 用**匿名段**。
+  #      主题仓真 CGI ztjm-data 的 w5_iface() 只枚举 `uci show wireless` 的 @wifi-iface[N]，
+  #      具名段时枚举为 0 → WL_IF 退到 radio0(2.4G) → 界面速率/信号/CCQ/连接用户全 -- 或错频段。
+  #      wifi-device 仍具名 radio1/radio0（6.18 mainline band 5g/2g 真值，CGI 判据 case 5g 命中）。
   _wdsopt=''; [ "$WDS" = "1" ] && _wdsopt="	option wds '1'
 "
   _d24=$((1 - BAND24))
@@ -211,7 +215,7 @@ config wifi-device 'radio1'
 	option txpower '28'
 	option disabled '0'
 
-config wifi-iface 'default_radio1'
+config wifi-iface
 	option device 'radio1'
 	option network 'lan'
 	option mode '$MODE5'
@@ -229,7 +233,7 @@ config wifi-device 'radio0'
 	option txpower '28'
 	option disabled '$_d24'
 
-config wifi-iface 'default_radio0'
+config wifi-iface
 	option device 'radio0'
 	option network 'lan'
 	option mode 'ap'
@@ -264,6 +268,12 @@ EOW
   # ③ 登录口令：files/etc/shadow 由本仓 R209 已固化 admin hash，此处只回读不重写。
   grep -qF 'root:$1$nwrt2026$' "$FILES/etc/shadow" 2>/dev/null || { echo "::error::R405 固件仓 root 口令 hash 缺失（主题包不碰 /etc/shadow）"; exit 1; }
   echo "[mode] R405 mode 轨：uhttpd index_page=ztjm.html / wireless radio 段($LABEL) / shadow 口令回读 OK"
+  # 🔴 R422 · 匿名 iface 契约（与 5.4.213 备份形态、主题仓 w5_iface() 的 @wifi-iface[N] 枚举一致）
+  ! grep -qE "^config[[:space:]]+wifi-iface[[:space:]]+'" "$W" \
+    || { echo "::error::R422 编译期 wireless 混入具名 wifi-iface（主题 CGI 枚举不到，界面数值全 --）"; exit 1; }
+  [ "$(grep -c '^config wifi-iface' "$W")" = "2" ] \
+    || { echo "::error::R422 编译期 wireless 匿名 iface 段数不是 2"; exit 1; }
+  echo "[mode] R422 备份形态实证：2 个匿名 wifi-iface（@wifi-iface[N] 可枚举）+ 具名 radio 段 ✅"
 fi
 # 系统后台仍可设置配置；R407 分轨处理「切换模式」歧义：
 #   suite 轨（旧合包带模式页签）→ 隐藏页签与三枚切模式按钮；

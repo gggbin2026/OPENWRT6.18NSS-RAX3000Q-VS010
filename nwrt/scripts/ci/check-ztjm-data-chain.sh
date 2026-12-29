@@ -89,5 +89,19 @@ if [ -f "$ROOT/www/cgi-bin/ztjm-role" ] && grep -q 'timesync' "$ROOT/www/cgi-bin
 fi
 
 echo "[data] R416 取数链实证：ztjm-data/ztjm-entry 可执行 + cgi_prefix=/cgi-bin + iw/iwinfo/jsonfilter/uci/busybox 全在 ✅"
+# 🔴 R422 · 5.4.213 备份形态契约：主题仓真 CGI w5_iface() 只枚举 @wifi-iface[N]。
+#   产物 wireless 具名 iface 时枚举 0 段 → 界面速率/信号/CCQ/连接用户全 --。
+# 只对 mode 轨（uhttpd 根入口 ztjm.html = 编译期固化的 wireless）验；suite 轨不误伤。
+if grep -qF "list index_page 'ztjm.html'" "$ROOT/etc/config/uhttpd" 2>/dev/null; then
+  [ -s "$ROOT/etc/config/wireless" ] \
+    || { echo "::error::R422 mode 轨缺 etc/config/wireless（编译期固化没进固件）"; exit 1; }
+  ! grep -qE "^config[[:space:]]+wifi-iface[[:space:]]+'" "$ROOT/etc/config/wireless" \
+    || { echo "::error::R422 wireless 混入具名 wifi-iface（w5_iface() 的 @wifi-iface[N] 枚举为 0）"; exit 1; }
+  [ "$(grep -c '^config wifi-iface' "$ROOT/etc/config/wireless")" = "2" ] \
+    || { echo "::error::R422 wireless 匿名 iface 不是 2 段"; exit 1; }
+  grep -qE "^[[:space:]]*option[[:space:]]+band[[:space:]]+'5g'" "$ROOT/etc/config/wireless" \
+    || { echo "::error::R422 wireless 缺 5g band 真值（w5_iface() 的 case 5g 判据命中不了）"; exit 1; }
+  echo "[data] R422 备份形态契约：匿名 @wifi-iface[0/1] 可枚举 + 5g band 判据命中 ✅"
+fi
 echo "[data] R416 13 段契约字段齐（速率/匹配速率/频宽/频段信号/连接用户/距离坐标入口），改 HE80 后 ht_mhz 与协商速率可回读 ✅"
 echo "[data] R416 边界：实机 Mbps/km/dBm 由 WDS 建链 + S97 VAP 落地 + 坐标录入决定，编译期不编造数值"
