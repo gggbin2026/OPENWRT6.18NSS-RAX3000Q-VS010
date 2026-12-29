@@ -1878,7 +1878,7 @@ ck('㊿·R417 文件传输插件三件硬断言（ucode 页面 / 菜单 / luci �
       'R417 产物 rootfs 缺 filebrowser 菜单','R417 产物 rootfs 缺 /www/cgi-bin/luci',
       '[rootfs] R417 文件传输实证'))
    and 'R417 产物 rootfs 缺 usr/bin/jsonfilter' in y
-   and 'R417 产物 rootfs 缺 usr/sbin/rpcd' in y
+   and 'R419 产物 rootfs 缺 /sbin/rpcd' in y
    and 'R417 产物 rootfs 缺 $q（mode 轨点测速不出桥接速率）' in y)
 ck('㊿·R417 全仓口径消歧（README / 清单 9.13 / 主日志 / 下载页）',
    'R417' in rd('README.md') and '9.13' in rd('最新配置清单-R408.md')
@@ -1896,6 +1896,28 @@ ck('㊿·R418 清单 9.14 / 主日志 ## R418 / 轮次版本号 + MB 双精度�
    '9.14' in _cur418 and '## R418' in _main and 'R418' in _rd
    and all(k in _cur418 for k in ('1048576','本轮轮次版本号 `R418`','累计补丁包',
       '不再出现 KB','VS010-6.18-R418-0.6MB-累计补丁包.zip','主题仓 R330 命名约定仍只管它自己的交付物')))
+
+# ── ㊿·R419 / #72 编译失败真因修复（rpcd 真实安装路径） ────────────────────
+ck('㊿·R419 产物断言按上游真实路径 /sbin/rpcd + /etc/init.d/rpcd（9 套不再误杀）',
+   '[ -s "$ROOT/sbin/rpcd" ]' in y and '[ -s "$ROOT/etc/init.d/rpcd" ]' in y
+   and 'R419 产物 rootfs 缺 /sbin/rpcd' in y and 'R419 rpcd 真实路径实证' in y
+   and '[ -s "$ROOT/usr/sbin/rpcd" ]' not in y and '缺 usr/sbin/rpcd' not in y)
+ck('㊿·R419 全仓消歧（主日志 / 清单 9.15 / README / 核验说明）',
+   '## R419' in _main and '9.15' in rd('最新配置清单-R408.md')
+   and 'R419' in rd('README.md') and '## R419' in rd('nwrt/docs/修复日志-全量合并-R1-R179.md'))
+
+# ── ㊿·R420 24 小时制 + 同步浏览器时间 ────────────────────────────────────
+_cgi=rd('nwrt/scripts/ci/ztjm-speed.cgi'); _dat=rd('nwrt/scripts/ci/check-ztjm-data-chain.sh')
+ck('㊿·R420 mode 轨 CGI timesync 与主题仓 R393 同口径（admin_gate + date -s + 标记 + sysntpd）',
+   all(k in _cgi for k in ('admin_gate()','sysauth_http=','qsv timesync','1700000000',
+      'date -s "@$EP"','time-browser-synced','/etc/init.d/sysntpd stop','"timezone":"Asia/Shanghai"'))
+   and 'qsv speed' in _cgi and '/usr/sbin/nwrt-speed' in _cgi)
+ck('㊿·R420 两份 build.yml / 校验器 / 全仓消歧（S01 不回滚守卫 + time.epoch 契约 + 清单 9.16）',
+   all(k in y for k in ('R420 已同步浏览器时间，跳过编译墙钟回灌','R420 CGI 兜底缺 timesync',
+      '[time] R420 24 小时制','[rootfs] R420 时间链实证'))
+   and 'time-browser-synced' in y
+   and 'R420 时间链实证' in _dat and '"time":{"epoch"' in _dat
+   and '9.16' in rd('最新配置清单-R408.md') and '## R420' in _main and 'R420' in rd('README.md'))
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)

@@ -379,6 +379,7 @@ def main():
          '- 🔴 R406 命名：`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}`；不标识大小',
          '- 🔴 R408 用户定调：每次编译都拉 `/releases/latest` 最新主题包、永不锁版本；无线**仅 AX**（HE160/HE40，其它模式不要，四处硬断言）', '',
           '- **系统时间**：开机墙钟由本仓 `S01nwrt-buildtime` 设为本轮编译当天北京时间（精确到分，与上同钟）；主题包 NTP 客户端若可达自行校时。', '',
+          '- **24 小时制 + 同步浏览器时间（R420）**：界面 `fmtClock()` 用 `getHours()`(0-23)+补零，无 AM/PM；时区 `Asia/Shanghai`/`CST-8` 由本仓 profile 固化。系统后台点「同步浏览器时间」→ 本仓 mode 轨 CGI 兜底 `date -s` + `/etc/ztjm/time-browser-synced` 标记 + 停 sysntpd，S01 见标记重启不回灌编译日。', '',
          '| 机型 | 模式包 | 管理 IP | UBOOT 首次刷 | SYS 系统内升级 |', '|---|---|---|---|---|']
     for d, mkey in ((d, m) for d in (devs or ORDER) for m in (modes or MODE_ORDER)):
         def cell(k):

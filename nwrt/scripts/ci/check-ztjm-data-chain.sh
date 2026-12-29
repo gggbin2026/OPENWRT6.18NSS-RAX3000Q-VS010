@@ -77,6 +77,17 @@ grep -q 'ztjm.location.latitude' "$ROOT/www/cgi-bin/ztjm-data" \
 grep -q "config location 'location'" "$ROOT/etc/config/ztjm" \
   || bad "出厂 conffile 缺 config location（距离无真值入口，严禁 RSSI 反推）"
 
+# ⑤ R420 · time 段契约 + 24 小时制 / 同步浏览器时间链（mode 轨 CGI 存在才验，suite 轨不误伤）
+grep -q '"time":{"epoch"' "$ROOT/www/cgi-bin/ztjm-data" \
+  || bad "ztjm-data 缺 time.epoch/uptime_s 契约（前端 syncClock 拿不到设备 epoch，同步浏览器时间无基准）"
+if [ -f "$ROOT/www/cgi-bin/ztjm-role" ] && grep -q 'timesync' "$ROOT/www/cgi-bin/ztjm-role"; then
+  grep -qF '"timezone":"Asia/Shanghai"' "$ROOT/www/cgi-bin/ztjm-role" \
+    || bad "mode 轨 CGI 缺 24 小时制时区口径（Asia/Shanghai + getHours 0-23，无 AM/PM）"
+  grep -qF 'time-browser-synced' "$ROOT/etc/init.d/nwrt-buildtime" \
+    || bad "S01 缺浏览器时间标记守卫（同步后重启被编译墙钟拉回）"
+  echo "[data] R420 时间链实证：time.epoch 契约 + CGI timesync + 24 小时制 + S01 不回滚 ✅"
+fi
+
 echo "[data] R416 取数链实证：ztjm-data/ztjm-entry 可执行 + cgi_prefix=/cgi-bin + iw/iwinfo/jsonfilter/uci/busybox 全在 ✅"
 echo "[data] R416 13 段契约字段齐（速率/匹配速率/频宽/频段信号/连接用户/距离坐标入口），改 HE80 后 ht_mhz 与协商速率可回读 ✅"
 echo "[data] R416 边界：实机 Mbps/km/dBm 由 WDS 建链 + S97 VAP 落地 + 坐标录入决定，编译期不编造数值"

@@ -378,6 +378,11 @@ jobs:
           BT=/etc/nwrt-build-time
           boot() {
             [ -s "$BT" ] || return 0
+            # 🔴 R420：用户已在后台「同步浏览器时间」→ 重启不再把墙钟拉回编译日
+            [ -f /etc/ztjm/time-browser-synced ] && {
+              echo "[buildtime] R420 已同步浏览器时间，跳过编译墙钟回灌（24 小时制 Asia/Shanghai）"
+              return 0
+            }
             E="$(sed -n 's/^epoch=//p' "$BT" | head -1)"
             case "$E" in ''|*[!0-9]*) return 0;; esac
             date -s "@$E" >/dev/null 2>&1 || date -u -s "@$E" >/dev/null 2>&1 || true
@@ -760,7 +765,7 @@ jobs:
           #   本仓只补 4 件（不碰主题仓、不改 CGI/页面、不改配置）：
           #     /usr/sbin/nwrt-speed（单次 3s 单流真值）· /usr/libexec/rpcd/ztjm（ubus 对象）
           #     /usr/share/rpcd/acl.d/ztjm-speed.json（未登录全零 session 放行 speed）
-          #     /www/cgi-bin/ztjm-role（只处理 speed 的 CGI 兜底）
+          #     /www/cgi-bin/ztjm-role（R417 speed + R420 timesync 兜底，24 小时制浏览器对时）
           #   suite 轨主题包自带完整 ztjm-role 全套，一律不注入，避免覆盖同名文件。
           if [ "$PKG_TRACK" = "mode" ]; then
             mkdir -p files/usr/sbin files/usr/libexec/rpcd files/usr/share/rpcd/acl.d files/www/cgi-bin
@@ -776,7 +781,11 @@ jobs:
             grep -qF '/usr/sbin/nwrt-speed' files/usr/libexec/rpcd/ztjm || { echo "::error::R417 rpcd 插件未接测速执行器"; exit 1; }
             grep -qF '"unauthenticated"' files/usr/share/rpcd/acl.d/ztjm-speed.json || { echo "::error::R417 ACL 未放行未登录 session"; exit 1; }
             grep -qF 'iperf3 -c' files/usr/sbin/nwrt-speed || { echo "::error::R417 执行器缺 iperf3 -c 真值采集"; exit 1; }
+            grep -qF 'timesync' files/www/cgi-bin/ztjm-role || { echo "::error::R420 CGI 兜底缺 timesync 分支（同步浏览器时间按钮点了必失败）"; exit 1; }
+            grep -qF 'time-browser-synced' files/www/cgi-bin/ztjm-role || { echo "::error::R420 CGI 兜底缺浏览器时间标记（重启会被 S01 拉回编译日）"; exit 1; }
+            grep -qF 'time-browser-synced' files/etc/init.d/nwrt-buildtime || { echo "::error::R420 S01 缺标记守卫（同步过浏览器时间重启会回滚）"; exit 1; }
             echo "[speed] R417 mode 轨测速补链已固化：ubus ztjm.speed + ACL + CGI 兜底 + nwrt-speed 四件齐"
+            echo "[time] R420 24 小时制 + 同步浏览器时间链已固化：CGI timesync + 标记 + sysntpd + S01 守卫"
           else
             echo "[speed] R417 suite 轨跳过（主题包自带 ztjm-role 全套，本仓不覆盖同名文件）"
           fi
@@ -1004,7 +1013,12 @@ jobs:
           fi
           echo "[rootfs] R222-B 配置自有实证：${{ matrix.mode }} 的 mode-profile.env + 99-nwrt-mode-profile + 页签锁定都在固件里 ✅"
           # 🔴 R417 · 测速链产物层实证（mode 轨补链四件 + rpcd 守护 + 单流真值口径）
-          [ -s "$ROOT/usr/sbin/rpcd" ] || { echo "::error::R417 产物 rootfs 缺 usr/sbin/rpcd（ubus 对象 ztjm 无人注册）"; exit 1; }
+          # 🔴 R419 / #72 编译失败真因修复：上游 package/system/rpcd/Makefile:60 把二进制装到
+          #   $(1)/sbin/rpcd（不是 /usr/sbin/rpcd），init 脚本装到 etc/init.d/rpcd（:58）。
+          #   R417 误写 usr/sbin/rpcd → 9 套全在产物断言被误杀；按上游真实安装路径回正。
+          [ -s "$ROOT/sbin/rpcd" ] || { echo "::error::R419 产物 rootfs 缺 /sbin/rpcd（上游 rpcd 装的是 /sbin/rpcd，ubus 对象 ztjm 无人注册）"; exit 1; }
+          [ -s "$ROOT/etc/init.d/rpcd" ] || { echo "::error::R419 产物 rootfs 缺 etc/init.d/rpcd（rpcd 不自启，测速 ubus 对象注册不了）"; exit 1; }
+          echo "[rootfs] R419 rpcd 真实路径实证：/sbin/rpcd + /etc/init.d/rpcd（非 /usr/sbin/rpcd）✅"
           if [ "$PKG_TRACK" = "mode" ]; then
             for q in usr/sbin/nwrt-speed usr/libexec/rpcd/ztjm usr/share/rpcd/acl.d/ztjm-speed.json www/cgi-bin/ztjm-role; do
               [ -s "$ROOT/$q" ] || { echo "::error::R417 产物 rootfs 缺 $q（mode 轨点测速不出桥接速率）"; exit 1; }
@@ -1016,6 +1030,11 @@ jobs:
             grep -qF '"unauthenticated"' "$ROOT/usr/share/rpcd/acl.d/ztjm-speed.json" || { echo "::error::R417 ACL 未放行未登录 session"; exit 1; }
             grep -qF 'iperf3 -c' "$ROOT/usr/sbin/nwrt-speed" || { echo "::error::R417 执行器缺 iperf3 -c 真值采集"; exit 1; }
             echo "[rootfs] R417 测速链实证：rpcd + ubus ztjm.speed + ACL + CGI 兜底 + nwrt-speed 全在固件里 ✅"
+            # 🔴 R420 · 24 小时制 + 同步浏览器时间产物层实证
+            grep -qF 'timesync' "$ROOT/www/cgi-bin/ztjm-role" || { echo "::error::R420 产物 rootfs CGI 缺 timesync（同步浏览器时间按钮点了必失败）"; exit 1; }
+            grep -qF '"timezone":"Asia/Shanghai"' "$ROOT/www/cgi-bin/ztjm-role" || { echo "::error::R420 产物 rootfs CGI 缺 24 小时制时区口径"; exit 1; }
+            grep -qF 'time-browser-synced' "$ROOT/etc/init.d/nwrt-buildtime" || { echo "::error::R420 产物 rootfs S01 缺标记守卫（浏览器时间重启回滚）"; exit 1; }
+            echo "[rootfs] R420 时间链实证：CGI timesync + Asia/Shanghai 24 小时制 + S01 不回滚守卫 ✅"
           else
             echo "[rootfs] R417 suite 轨：主题包自带 ztjm-role 全套，本仓不注入补链文件"
           fi
