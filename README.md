@@ -659,3 +659,11 @@ README 与四份清单/契约列为**固定文件**，覆盖脚本、日志合�
 > 〔R221-C 勘误〕本文涉及 `nwrt/files*`、`theme-ztjm.fragment`、`ztjm.feed.snippet`、
 > `verify-rootfs*`、`sync-files.py` 等**均为分固件/UBNT 时代历史正文，不作为现行判据**；
 > 上述实体已全部删除，现行口径见 `VS010-6.18-配置清单-R179.md` §3.13 与唯一主日志 `## R221-C`。
+
+## R432 · #76 编译失败：编译步重复 defconfig 静默判红（已修）
+
+`ae13e8c` 的 #76 九个 job 全挂「编译」步首行 `make defconfig 2>&1 | tail -30`：
+默认 shell 带 `-eo pipefail`，失败即静默 `exit 1`，错误被 `tail` 吞进需登录才能看的
+日志；`.config` 其实已由 Assemble 步首次+二次 defconfig 成功生成。修法：编译步删
+重复 defconfig 直接进 `make`；`assemble-config.sh` 二次 defconfig 失败由 `::warning::`
+改为 `die` + 完整日志，正确性收口在 Assemble 步。详见 `最新配置清单-R408.md` §9.26。

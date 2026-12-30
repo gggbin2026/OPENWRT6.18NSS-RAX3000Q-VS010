@@ -903,7 +903,10 @@ jobs:
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
-          make defconfig 2>&1 | tail -30
+          # 🔴 R432 / #76：旧首行是重复的 defconfig 管道，默认 bash -eo pipefail 下
+          #   失败即静默判红（9/9 job 5 秒挂、零 ::error::）；.config 已由 Assemble 步
+          #   两次 defconfig 产出（二次失败现硬停编并打完整日志），本步直接进 make。详见 §9.26。
+          echo "[compile] R432 .config 由 Assemble 步两次 defconfig 生成，本步不重复 defconfig"
           # R431 内核 config 合并实证：定位到才硬验（找不到属早期正常，仅 warning）
           _KCFG=$(find build_dir -maxdepth 5 -type f -path '*/linux-*/.config' 2>/dev/null | head -1)
           if [ -n "$_KCFG" ]; then

@@ -2068,6 +2068,24 @@ ck('㊿·R431 内核 .config 合并实证 + R428/R429/R430 链不破',
    and all(k in rd('nwrt/scripts/ci/inject-led-wifi.sh') for k in ('R428 LED hotplug 缺 device_name 回填','R429 闪黄灯分路缺键'))
    and '/etc/ztjm/user-config' in rd('nwrt/scripts/ci/apply-mode-profile.sh'))
 
+
+# ── ㊿·R432 #76 拒编真因修复：编译步不再重复 defconfig ─────────
+_as=rd('nwrt/scripts/ci/assemble-config.sh')
+ck('㊿·R432 #76 真因修复：编译步删重复 defconfig + Assemble 二次 defconfig 失败硬停编',
+   "make defconfig 2>&1 | tail -30" not in y
+   and 'R432 .config 由 Assemble 步两次 defconfig 生成' in y
+   and 'R432 二次 defconfig 失败（含 wds-ap.fragment）' in _as
+   and '二次 defconfig 有告警' not in _as
+   and 'tail -80 /tmp/nwrt-defconfig2.log' in _as
+   and '二次 defconfig OK（含 wds-ap.fragment）' in _as
+   and '9.26' in rd('最新配置清单-R408.md') and '## R432' in _main and 'R432' in rd('README.md'))
+ck('㊿·R432 编译步首段无静默管道 + R431 内核实证/R428/R429 链不破',
+   'R431 内核 .config 实证' in y and 'R431 内核 .config 未带入' in y
+   and '暂未定位 build_dir kernel .config' in y
+   and all(k in y for k in ('R428 LED 实证','R429 闪黄灯实证','R417 测速链 OK'))
+   and 'set -o pipefail' in y and 'R211：关键管道开 pipefail' in y
+   and 'CONFIG_LEDS_TRIGGER_NETDEV=y' in rd('nwrt/board/baselines/flyfish-6.18-nss/upstream/config-6.18'))
+
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

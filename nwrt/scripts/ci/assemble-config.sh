@@ -107,9 +107,16 @@ if [ -f "$FRAG" ] && [ -f "$OPENWRT_DIR/.config" ]; then
       *) : ;;
     esac
   done < "$FRAG" >> "$OPENWRT_DIR/.config"
-  ( cd "$OPENWRT_DIR" && make defconfig >/tmp/nwrt-defconfig2.log 2>&1 ) \
-    && log "二次 defconfig OK（含 wds-ap.fragment）" \
-    || echo "::warning::[assemble] 二次 defconfig 有告警，见 /tmp/nwrt-defconfig2.log"
+  # 🔴 R432 / #76：二次 defconfig 失败旧写法只 echo ::warning::，坏 .config 照样
+  #   流进编译步（编译步再重复 defconfig 时静默判红）。现在失败即停编 + 完整日志，
+  #   把 .config 正确性强保证收口在 Assemble 步，编译步不再需要重复 defconfig。
+  if ! ( cd "$OPENWRT_DIR" && make defconfig >/tmp/nwrt-defconfig2.log 2>&1 ); then
+    echo "::group::[assemble] 二次 defconfig 失败日志（最后 80 行）"
+    tail -80 /tmp/nwrt-defconfig2.log || true
+    echo "::endgroup::"
+    die "R432 二次 defconfig 失败（含 wds-ap.fragment），拒绝拿不完整 .config 继续编译"
+  fi
+  log "二次 defconfig OK（含 wds-ap.fragment）"
 else
   echo "[assemble] ::warning::未叠加 wds-ap.fragment（缺文件或缺 .config）"
 fi
