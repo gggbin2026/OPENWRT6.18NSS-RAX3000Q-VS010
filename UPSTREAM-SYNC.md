@@ -93,3 +93,38 @@ make defconfig && make -j$(nproc)
 > 〔R221-C 勘误〕本文涉及 `nwrt/files*`、`theme-ztjm.fragment`、`ztjm.feed.snippet`、
 > `verify-rootfs*`、`sync-files.py` 等**均为分固件/UBNT 时代历史正文，不作为现行判据**；
 > 上述实体已全部删除，现行口径见 `VS010-6.18-配置清单-R179.md` §3.13 与唯一主日志 `## R221-C`。
+
+## R434 · 上游跟进评估与操作清单（2026-12-30 实测）
+
+**上游确实大更了**，实测数据（非传闻）：
+
+| 项 | 本仓 PIN | 上游 `h3c-magic` HEAD |
+|---|---|---|
+| commit | `1ccf836b4a…`（2026-11-29） | `006eb8a82670…`（2026-12-27） |
+| 内核 | 6.18.64 | **6.18.68**（`target/linux/generic/kernel-6.18` 的 `LINUX_VERSION-6.18`） |
+| 发布标识 | pre.8 | **pre.9**（`h3c.config` 的 `CONFIG_VERSION_CODE`/`CONFIG_H3C_UPDATE_RELEASE`） |
+| 合并 | — | OpenWrt main 2026-12-21、kuncy7/openwrt-nss-edma 10dc2e86d3 |
+
+两 commit 间 **4406 个文件改动**（A 2065 / M 1205 / D 1136；`target/` 3290、`package/` 1033），其中与本仓相关的：
+- **6 份 CRITICAL pinned 快照漂移**：`common.config`、`kmods-extra.config`、`h3c.config`、`config-6.18`、`ipq-wifi/Makefile`、`image/ipq50xx.mk`；`feeds.conf.default` 未变（本仓快照与上游 HEAD 逐字节一致）
+- `target/linux/qualcommax/config-6.18` 删了 `CONFIG_ARM64_PTR_AUTH`/`_KERNEL`/`CONFIG_ARM64_SVE`，且**上游 HEAD 不含 `CONFIG_LEDS_TRIGGER_NETDEV=y`**（本仓 R431 快照独有）
+- 新增 `.github/ci/ipq50xx/h3c.feeds`：把 packages/luci/routing/telephony/nss feeds 钉到 pre.9 的固定 commit；上游 `build-h3c.yml` 改为 `cp "$CI_DIR/h3c.feeds" feeds.conf`
+- 新增 6 个 ath11k 稳定性补丁（CE 描述符 waitqueue / cooling device / 固件重启期 WMI 拦截 / AHB CE 中断寄存器串行化 / root pd notifier 空指针等）、4 个 dnsmasq DNSSEC 校验绕过修复、uhttpd EC curve P-256→P-384（`PKG_SOURCE_VERSION` 仍是 R414 锚点 `93b05e0b`，安全守卫不受影响）
+- `ipq5018-mr3000d-ci.dts` 删了 `nand-ecc-step-size/strength`（commit `32a7931017` "correct default ECC settings"），**本仓 `nwrt/board/cmcc_mr3000d-ci/dts/` 存档仍带这两行**；`ipq5018-rax3000q.dts` 仅加空行
+- `h3c.config`/`kmods-extra.config` 加的是 batman-adv、kmod-zram、libstdcpp、OpenVPN 依赖等 =m 仓库包；`256m.config` 加 3 个新机型
+
+**结论：当前不跟进 PIN，保持 `1ccf836` + R433 修复链先跑通编译。** 理由：
+1. #74~#77 四次失败全部是本仓 workflow 自身问题（引号 / 内核符号落点 / 重复 defconfig / 探测赋值），与上游源码无关；R433 已修好但真 `make world` 尚未实证，此时换底板等于用未验证树替换已验证树。
+2. 本仓 R104/R194 架构是「上游只是底板，25 份已验证快照强制写回」：跟进后 6 份 CRITICAL 会被本仓旧快照覆盖（多 6 条漂移 warning），上游这部分的更新**根本不生效**，反而形成「6.18.68 新内核 + 含 `ARM64_PTR_AUTH`/`SVE` 旧 config 模板」的混合态，`make defconfig` 规整后可能打掉 R211/R416/R417 关键项。
+3. 2539 个 `patches-6.18`/板级改动、6 个 ath11k 补丁、DTS ECC 改动均未过本仓三机型实机验证；且产物名固定 `6.18.64`，跟进后下载页会静默失真。
+4. 实测上游 HEAD 三机型红线仍齐（NSS dtsi / platform.sh / 02_network 分支 / qpic-snand 补丁 ≥2 / RAX3000Q caldata raw extract），**不存在「不跟进就有安全/功能硬缺口」的紧迫性**；R414 的 uhttpd 修复 commit 在上游 HEAD 也未回退。
+
+**已做的零风险吸收/铺路（R434）**：`inject-pinned-upstream.sh` 在 Feeds 前加内核锚点守卫，读编译树真实 `LINUX_VERSION-6.18` 与 `baseline.env` 的 `KERNEL_HINT` 比对，不一致即 `::error::R434` 拒编并打印完整同步清单（当前 PIN 下 PASS、零影响）；门禁加 R434 防回归键；本节给出跟进清单。**不擅自改 PIN、不改 6 份快照、不改 DTS 存档、不改产物名、不动 feeds 源。**
+
+**若将来决定跟进 `006eb8a`（或更新的 HEAD），按此清单一次做完，别逐项试**：
+1. `nwrt/baseline.env`：`PIN_FLYFISH_6_18_NSS` → 目标 sha，`KERNEL_HINT_FLYFISH_6_18_NSS` → `6.18.68`；`build.yml` 的 Checkout `ref` 默认值同步。
+2. 6 份 CRITICAL pinned 快照：从新树取真值重做 `nwrt/board/baselines/flyfish-6.18-nss/upstream/` 对应文件，**务必保留 `config-6.18` 里的 `CONFIG_LEDS_TRIGGER_NETDEV=y`**（R431 闪黄灯落点，上游不带），并复核 `CONFIG_ARM64_PTR_AUTH`/`SVE` 删除后 `make defconfig` 是否仍保住 R211/R416/R417 全部关键项。
+3. 产物名锚点：`build.yml` STEP17 的 `6.18.64`、meta/summary/publish job 文案、`README`、配置清单全部改 `6.18.68`，CHECKSUMS 重算。
+4. 板级存档：`nwrt/board/cmcc_mr3000d-ci/dts/ipq5018-mr3000d-ci.dts` 删 `nand-ecc-step-size/strength` 两行（对齐上游 `32a7931017`），**保留本仓 R106 绿灯改造与 R221-I 的 `label = "lan4"`**；其余两份 DTS 核对后按需同步；`nwrt/board/CHECKSUMS.sha256` 重算。
+5. feeds 若想照上游固定 commit：新增 `h3c.feeds` 并改 STEP6，但注意本仓 `feeds.conf.default` 是 CRITICAL 快照，改动等同于换快照，须单独验证 `./scripts/feeds update -a` 可达性。
+6. 跑 `ci-gate.sh`、`check-principles.py`、`check-upstream-fixes.py`（新树）、三模式全量断言实桩，再发一轮 9 套编译 + 三机型实机刷机验证，最后才更新 PIN。

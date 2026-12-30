@@ -132,6 +132,27 @@ if [ -f "$WS/nwrt/scripts/check-upstream-fixes.py" ]; then
     exit 1; }
 fi
 
+# ── R434 · 上游底板内核版本守卫（防「跟进上游后产物名仍写旧内核」静默失真）──
+#   上游 h3c-magic 已由 1ccf836(6.18.64) 滚到 006eb8a(6.18.68)；本仓产物名 /
+#   baseline.env / README 的 6.18.64 是命名锚点。若手填 source_ref 跟进新树，
+#   .config 与固件会是 .68 而下载页仍写 6.18.64 → 用户刷错版本还看不出来。
+#   这里在 Feeds 之前读编译树【真实】LINUX_VERSION-6.18，与本仓唯一真值
+#   nwrt/baseline.env 的 KERNEL_HINT 比对，不一致即明确拒编并列出同步清单；
+#   当前 PIN 1ccf836 → .64 一致，PASS，编译链零影响。
+_KV=$(sed -n 's/^LINUX_VERSION-6\.18 = //p' "$TREE/target/linux/generic/kernel-6.18" 2>/dev/null | head -1) || true
+_HINT=$(sed -n 's/^KERNEL_HINT_FLYFISH_6_18_NSS=//p' "$WS/nwrt/baseline.env" | head -1) || true
+if [ -n "$_KV" ] && [ -n "$_HINT" ]; then
+  _UPVER="6.18$_KV"
+  if [ "$_UPVER" != "$_HINT" ]; then
+    echo "::error::R434 上游底板内核=$_UPVER 与本仓命名锚点=$_HINT 不符（跟进上游但未同步命名，产物名会静默失真）"
+    echo "::error::R434 同步清单：① nwrt/baseline.env KERNEL_HINT/ PIN ② build.yml 产物名 6.18.64→$_UPVER 与 meta/summary/publish 文案 ③ 6 份 CRITICAL pinned 快照（config-6.18 含 LED netdev 落点 / 三片段 / ipq-wifi Makefile / image-ipq50xx.mk）④ 三机型 DTS 存档的 nand-ecc-step-size/strength（上游 32a7931017 已删）⑤ README/清单/CHECKSUMS；详见 UPSTREAM-SYNC.md §R434"
+    exit 1
+  fi
+  echo "[pinned] R434 上游底板内核与命名锚点一致：$_UPVER ✅（PIN 未漂移/已同步均可编）"
+else
+  echo "::warning::R434 未读到编译树内核版本或 baseline.env KERNEL_HINT，跳过锚点核对（不新增失败点）"
+fi
+
 echo "[pinned] R104 PASS：强制覆盖 $N 份 / 一致跳过 $SAME 份 / 路径不存在跳过 $SKIP 份 / 漂移 $DRIFT 份"
 if [ "$DRIFT" -gt 0 ]; then
   echo "::warning::R104 本次上游有 $DRIFT 份文件漂移，已全部回退到本仓已验证版；明细见 pinned-drift.txt"

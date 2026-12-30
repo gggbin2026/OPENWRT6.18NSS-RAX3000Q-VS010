@@ -2110,6 +2110,24 @@ for _p in R.rglob('*.sh'):
         if _re.match(r'^\s*[A-Za-z_][A-Za-z0-9_]*=.*\$\(.*\|\s*head',_l) and '|| true' not in _l and not _l.rstrip().endswith(chr(92)):
             _sh_bad.append(str(_p.relative_to(R))+':'+_l.strip()[:60])
 ck('㊿·R433 仓内 .sh 脚本层零裸探测赋值（set -e 同款静默点）',not _sh_bad,_sh_bad[:5])
+
+# ── ㊿·R434 上游跟进护栏：不换 PIN，但防命名静默失真 ────────
+_pin=rd('nwrt/scripts/ci/inject-pinned-upstream.sh'); _sync=rd('UPSTREAM-SYNC.md')
+ck('㊿·R434 上游内核锚点守卫在链 + 跟进评估/清单齐',
+   '上游底板内核版本守卫' in _pin
+   and 'LINUX_VERSION-6\\.18 = ' in _pin
+   and 'KERNEL_HINT_FLYFISH_6_18_NSS' in _pin
+   and 'R434 上游底板内核与命名锚点一致' in _pin
+   and 'R434 同步清单' in _pin
+   and all(k in _sync for k in ('006eb8a','6.18.68','4406','h3c.feeds','32a7931017','KERNEL_HINT'))
+   and '9.28' in rd('最新配置清单-R408.md') and '## R434' in _main and 'R434' in rd('README.md'))
+ck('㊿·R434 守卫不破 R104/R431/R432/R433 链 + 探测赋值免疫',
+   'R104 PASS' in _pin and 'check-upstream-fixes.py' in _pin
+   and '|| true' in _pin.split('R434')[1][:600]
+   and 'CONFIG_LEDS_TRIGGER_NETDEV=y' in rd('nwrt/board/baselines/flyfish-6.18-nss/upstream/config-6.18')
+   and 'R432 二次 defconfig 失败（含 wds-ap.fragment）' in rd('nwrt/scripts/ci/assemble-config.sh')
+   and 'R432 .config 由 Assemble 步两次 defconfig 生成' in y
+   and all(k in y for k in ('R431 内核 .config 实证','R428 LED 实证','R429 闪黄灯实证')))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY
