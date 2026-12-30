@@ -866,6 +866,8 @@ jobs:
           grep -qxF 'CONFIG_PACKAGE_iperf3=y' .config || { echo "::error::R221-T iperf3 未进 .config（主题包测速会报「固件未安装 iperf3」）"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_jsonfilter=y' .config || { echo "::error::R221-T jsonfilter 未进 .config（iperf3 -J 的 Mbps 无法精确解析）"; exit 1; }
           echo "[assemble] R221-T 测速链 OK：iperf3=y + jsonfilter=y（点测速时单次 3s 单流，零常驻）"
+          grep -qxF 'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' .config || { echo "::error::R428 LED netdev 内核符号被二次 defconfig 规整掉（无线流量闪灯失效）"; exit 1; }
+          echo "[assemble] R428 LED OK：CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y（备份 netdev 形态落点）"
           # 🔴 R416 · 界面取数链（仿 U-Boot AP / 网桥界面 13 段真值）依赖闭环：
           #   主题仓 ztjm.js → /cgi-bin/ztjm-data → iw station dump / iwinfo / uci / jsonfilter。
           #   三源已写 iw/iwinfo/ubus/jsonfilter=y，这里在二次 defconfig 后钉死，
@@ -897,9 +899,6 @@ jobs:
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
-          # ★ R181 参考 5.4 r29.21/r29.6/r29.35：首轮不带 V=s（日志不再撑爆页面），
-          #   全量 tee 到 /tmp；失败自动 -j1 降级重试；再失败才 V=s 并打错误摘要；
-          #   失败日志上传 artifact（GitHub 页面会把大 step 输出截断）。
           make defconfig 2>&1 | tail -30
           set -o pipefail
           LOG=/tmp/vs010-6.18-build.log
@@ -926,14 +925,10 @@ jobs:
             fi
           fi
           # ── R221-Q · 产物 rootfs 层硬断言（此前所有门禁只验编译期 files/，从没验过 make 出来的根文件系统）──
-          #   include/image.mk:403 实证 prepare_rootfs(...,$(TOPDIR)/files) 在 apk 装包之后覆盖。
-          #   真 make 成功后对最终 rootfs 逐项验「主题界面确实进了固件」，缺一停编；
-          #   从此「刷完没界面」先由编译自己排除，不再让用户刷完才发现。
-          ROOT="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)"
+          #   prepare_rootfs(...,$(TOPDIR)/files) 在 apk 装包之后覆盖（R221-Q 实证）。
+                                        ROOT="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)"
           # 🔴 R407 分轨（主题仓 v1.0.62 三模式包已发版，mode 轨真包装机树与旧合包完全不同）：
-          #   mode 轨包不装 /www/index.html、WDS 主/客包不带 ap.htm、不带 ztjm-role 引擎与 S96；
-          #   一律按 mode/suite 分别验真值，拿旧合包清单验新包会在编译末尾误拒编。
-          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" 2>/dev/null | head -1)"
+                              PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" 2>/dev/null | head -1)"
           if [ -n "$ROOT" ] && [ -d "$ROOT" ]; then
             if [ "$PKG_TRACK" = "mode" ]; then
               case "${{ matrix.mode }}" in
@@ -949,9 +944,8 @@ jobs:
               grep -qF "list index_page 'ztjm.html'" "$ROOT/etc/config/uhttpd" || { echo "::error::R407 产物 rootfs uhttpd 根入口未固化 ztjm.html"; exit 1; }
               grep -qF 'config wifi-device' "$ROOT/etc/config/wireless" || { echo "::error::R407 产物 rootfs 缺编译期 radio 段"; exit 1; }
               # 🔴 R415 边界：以下只验【产物 squashfs 里的出厂默认 wireless】，防默认值写错；
-              #   不读 overlay、不进固件运行期、不约束用户后台改值与保存（AX 归一的旧表述已作废）。
-              #   R408 历史定调「出厂默认一定要 AX、其它模式不要」在此仅作默认值口径。
-              ! grep -qE "option htmode '(VHT|HT|NOHT|11a|11g|11ac|11n)" "$ROOT/etc/config/wireless" \
+              #   不读 overlay、不进固件运行期、不约束用户后台改值与保存。
+                                  ! grep -qE "option htmode '(VHT|HT|NOHT|11a|11g|11ac|11n)" "$ROOT/etc/config/wireless" \
                 || { echo "::error::R415 出厂默认 wireless 混入非 AX 的 htmode（仅验默认值，不约束用户）"; exit 1; }
               grep -qF "option htmode 'HE160'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 5G 未固化 HE160"; exit 1; }
               grep -qF "option htmode 'HE40'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 2.4G 未固化 HE40"; exit 1; }
@@ -975,10 +969,7 @@ jobs:
             echo "[rootfs] R221-Q 产物层实证：34 项关键件 + ztjm-entry 根入口 + S02 自愈都在固件里 ✅"
             fi
           # 🔴 R221-X：openssl / S97 由软诊断升为**产物层硬断言**。
-          #   #1436 实机仍报「admin 密码错误」「无无线」，而编译期 .config 断言全过；
-          #   软诊断（warning）只提示、不停编，等于把「到底进没进固件」推给用户刷完才发现。
-          #   缺一即 ::error:: 停编，从此编译自己证明这两件在 rootfs 里。
-          for q in usr/bin/openssl etc/init.d/nwrt-wifi-heal; do
+                              for q in usr/bin/openssl etc/init.d/nwrt-wifi-heal; do
             [ -s "$ROOT/$q" ] || { echo "::error::R221-X 产物 rootfs 缺 $q（openssl-util / S97 没进固件，密码校验或无线自愈必然失效）"; exit 1; }
           done
           [ -L "$ROOT/etc/rc.d/S97nwrt-wifi-heal" ] || { echo "::error::R221-X 产物 rootfs 缺 S97 软链（开机不自愈）"; exit 1; }
@@ -1002,10 +993,36 @@ jobs:
               || { echo "::error::R422 产物 wireless 匿名 iface 段数不是 2"; exit 1; }
           fi
           echo "[rootfs] R422 备份形态实证：rc.local sleep 10 + wifi up + 匿名 iface 契约（界面可枚举）✅"
+          # 🔴 R423~R425 备份比对产物层实证：仅 mode 轨（配置全由本仓固化），suite 轨不误伤
+          if [ "$PKG_TRACK" = "mode" ]; then
+            _U="$ROOT/etc/config/uhttpd"; _D="$ROOT/etc/uci-defaults/99-nwrt-mode-profile"
+            for q in "option home '/www'" "option max_requests '8'" "option max_connections '200'" "option max_requests_per_source '4'" \
+                     "option script_timeout '15'" "option network_timeout '15'" \
+                     "option http_keepalive '20'" "option tcp_keepalive '1'" "option ubus_prefix '/ubus'"; do
+              grep -qF "$q" "$_U" || { echo "::error::R423 产物 uhttpd 缺备份同款键 $q（界面/主题加载与轮询响应无保证）"; exit 1; }
+            done
+            ! grep -qE "redirect_https|listen_https|lua_prefix|option cert|option key" "$_U" \
+              || { echo "::error::R423 产物 uhttpd 混入 5.4 QSDK 证书/HTTPS 跳转项（界面加载失败或超时）"; exit 1; }
+            for q in "network.lan.force_link='1'" "network.lan.delegate='0'" \
+                     "network.lan.igmp_snooping='0'" "network.lan.multicast_querier='0'" \
+                     'network.lan.stp="$MODE_STP"' 'luci.ccache.enable' "luci.ccache='internal'"; do
+              grep -qF "$q" "$_D" || { echo "::error::R423 产物 uci-defaults 缺备份同款键 $q（桥/STP/ccache 未固化）"; exit 1; }
+            done
+            [ -s "$ROOT/etc/config/luci" ] || { echo "::error::R425 缺 luci 配置"; exit 1; }
+            grep -qF "luci.ccache='internal'" "$_D" || { echo "::error::R425 缺 ccache 可建段"; exit 1; }
+            echo "[rootfs] R425 四链实证：并发+ccache+桥/STP+luci ✅"
+            for q in "uci -q set system.nwrt_green.trigger='none'" "uci -q set system.nwrt_traffic.trigger='netdev'" "uci -q set system.nwrt_traffic.mode='link tx rx'"; do grep -qF "$q" "$_D" || { echo "::error::R428 缺备份 LED UCI 键 $q"; exit 1; }; done
+            for q in 'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' 'echo 0 > "$R/link"'; do grep -qF "$q" "$ROOT/etc/init.d/nwrt-led-wifi" || { echo "::error::R428 缺 LED netdev 绑定键 $q"; exit 1; }; done
+            grep -qF 'printf '%s\n' "$IFC" > "$R/device_name"' "$ROOT/etc/hotplug.d/net/90-nwrt-led-wifi" || { echo "::error::R428 缺 hotplug device_name 回填"; exit 1; }
+            echo "[rootfs] R428 LED 实证：UCI config led 两段 + S98 netdev 预挂 + hotplug 回填 ✅"
+            _LI="$ROOT/etc/init.d/nwrt-led-wifi"; _LH="$ROOT/etc/hotplug.d/net/90-nwrt-led-wifi"
+            for q in 'echo none > "$G/trigger"' 'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' 'echo 0 > "$R/link"'; do grep -qF "$q" "$_LI" || { echo "::error::R429 闪黄灯分路缺键 $q"; exit 1; }; done
+            grep -qF 'echo none > "$G/trigger"' "$_LH" || { echo "::error::R429 hotplug 未保绿常亮（会闪绿灯而非黄灯）"; exit 1; }
+            grep -qF "uci -q set system.nwrt_traffic.name='无线数据·闪黄（红+绿合成）'" "$_D" || { echo "::error::R429 UCI 段名仍用旧'黄绿交替'口径"; exit 1; }
+            echo "[rootfs] R429 闪黄灯实证：绿 none 常亮不闪 + 红 netdev 随包亮灭 = 红绿同亮视觉黄 ✅"
+          fi
           # 🔴 R417 用户定调「文件传输插件要装上并保证能正常使用」：R221-R 软诊断升硬断言。
-          #   luci-app-filebrowser = 纯 ucode 页面 + menu.d 菜单 + luci-base 的 /cgi-bin/luci 路由，
-          #   三件齐才敢说"能用"，缺一停编，不把"刷完发现点不开"推给用户。
-          [ -s "$ROOT/www/luci-static/resources/view/system/filebrowser.js" ] \
+                              [ -s "$ROOT/www/luci-static/resources/view/system/filebrowser.js" ] \
             || { echo "::error::R417 产物 rootfs 缺 filebrowser ucode 页面（文件传输插件装了但用不了）"; exit 1; }
           grep -rq 'filebrowser' "$ROOT/usr/share/luci/menu.d" 2>/dev/null \
             || { echo "::error::R417 产物 rootfs 缺 filebrowser 菜单（/cgi-bin/luci/admin/system/filebrowser 无入口）"; exit 1; }
@@ -1015,7 +1032,6 @@ jobs:
           # R221-T · 产物层测速能力实证（此前只验 .config，没验 make 出来的根文件系统）
           [ -s "$ROOT/usr/bin/iperf3" ] || { echo "::error::R221-T 产物 rootfs 缺 usr/bin/iperf3（测速能力没进固件）"; exit 1; }
           # 🔴 R417：jsonfilter 升硬断言（测速 -J 的 sum_received/sum_sent 精确解析靠它）；
-          #   timeout 仍是软诊断（执行器有"无 timeout 直跑 iperf3"的兜底分支）。
           [ -s "$ROOT/usr/bin/jsonfilter" ] || { echo "::error::R417 产物 rootfs 缺 usr/bin/jsonfilter（测速 -J 解析降级，点测速数值不准）"; exit 1; }
           [ -s "$ROOT/usr/bin/timeout" ] || echo "::warning::R221-T 产物 rootfs 缺 usr/bin/timeout（测速走无 timeout 兜底分支，不影响主链）"
           echo "[rootfs] R221-T 测速链实证：usr/bin/iperf3 在固件里 ✅（对端 -s 由 R221-U S99 自带）"
@@ -1046,9 +1062,7 @@ jobs:
           echo "[rootfs] R222-B 配置自有实证：${{ matrix.mode }} 的 mode-profile.env + 99-nwrt-mode-profile + 页签锁定都在固件里 ✅"
           # 🔴 R417 · 测速链产物层实证（mode 轨补链四件 + rpcd 守护 + 单流真值口径）
           # 🔴 R419 / #72 编译失败真因修复：上游 package/system/rpcd/Makefile:60 把二进制装到
-          #   $(1)/sbin/rpcd（不是 /usr/sbin/rpcd），init 脚本装到 etc/init.d/rpcd（:58）。
-          #   R417 误写 usr/sbin/rpcd → 9 套全在产物断言被误杀；按上游真实安装路径回正。
-          [ -s "$ROOT/sbin/rpcd" ] || { echo "::error::R419 产物 rootfs 缺 /sbin/rpcd（上游 rpcd 装的是 /sbin/rpcd，ubus 对象 ztjm 无人注册）"; exit 1; }
+                              [ -s "$ROOT/sbin/rpcd" ] || { echo "::error::R419 产物 rootfs 缺 /sbin/rpcd（上游 rpcd 装的是 /sbin/rpcd，ubus 对象 ztjm 无人注册）"; exit 1; }
           [ -s "$ROOT/etc/init.d/rpcd" ] || { echo "::error::R419 产物 rootfs 缺 etc/init.d/rpcd（rpcd 不自启，测速 ubus 对象注册不了）"; exit 1; }
           echo "[rootfs] R419 rpcd 真实路径实证：/sbin/rpcd + /etc/init.d/rpcd（非 /usr/sbin/rpcd）✅"
           if [ "$PKG_TRACK" = "mode" ]; then
@@ -1071,7 +1085,6 @@ jobs:
             echo "[rootfs] R417 suite 轨：主题包自带 ztjm-role 全套，本仓不注入补链文件"
           fi
           # 🔴 R416 · 界面取数链实证：编译末尾证明「能读到」，不让刷完才发现数值全是 --。
-          #   只静态核 CGI / uhttpd 路由 / 采集命令 / 13 段契约字段，不跑 CGI、不改配置、不编造实机数值。
           bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-ztjm-data-chain.sh" "$ROOT"
 
           else
@@ -1285,7 +1298,7 @@ jobs:
             echo "🔴 R222-A / 现行口径（清单 §3.37）：每包锁一个 role，输 IP 按 role 分流直接进该模式界面；系统后台不再跨模式切换；"
             echo "   每包出厂即锁 role（ap/master/client）+ 本仓 uci 真值，输 IP 直接该模式界面；主件已同步 R396 断言（sha 95d4673f… / R221-V）。"
             echo "🔴 **LED 绿灯全部由本固件仓自己解决，主题仓不再管**：开机静态绿由本仓三份 DTS 存档（led-boot/led-running 指绿 + default-state=on）"
-            echo "   经 inject-dts.sh 强制写编译树，运行期由本仓 R186 三件套（nwrt-led-wifi initd / hotplug / S98）静态绿 + 内核 netdev trigger 仅 WiFi 收发闪黄；"
+            echo "   运行期由本仓 R186 三件套静态绿 + netdev 仅 WiFi 收发闪黄；R429 绿常亮不闪、红随包亮灭 = 红绿同亮闪黄灯（三机型无独立黄灯）；"
             echo "   主题包 \`ztjm.global.led_boot=green\` 只是口径声明、不执行、不依赖；LED 问题不要往主题仓提。"
             echo "🔴 **性能底线（用户 R209 点名）**：无线信号**满格**（本机型专属 BDF 逐字节注入）、"
             echo "无线速率**满速**与有线数据**满速**（NSS 12.2+LOW / nss-tools-dwmac / ath11k 双固件 / 无线 offload）；"

@@ -24,4 +24,18 @@ for f in "$SRC/led-wifi.initd" "$SRC/led-wifi.hotplug"; do
 done
 grep -q 'USE_PROCD=0' "$SRC/led-wifi.initd" || { echo "::error::R186 initd 不是一次性"; exit 1; }
 grep -q 'echo 0 > "$R/link"' "$SRC/led-wifi.initd" || { echo "::error::R186 缺 link=0（插线会闪）"; exit 1; }
-echo "[led] R186 PASS：开机静态绿 + 仅真实 WiFi 收发包闪黄（内核 netdev，零常驻）"
+# 🔴 R428 · 备份 netdev 形态护栏：预挂 trigger + tx/rx/link/interval + hotplug 回填 device_name
+for q in 'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' \
+         'echo 50 > "$R/interval"' 'R428 netdev 预挂'; do
+  grep -qF "$q" "$SRC/led-wifi.initd" || { echo "::error::R428 LED initd 缺备份形态键 $q"; exit 1; }
+done
+grep -qF 'printf '%s\n' "$IFC" > "$R/device_name"' "$SRC/led-wifi.hotplug" \
+  || { echo "::error::R428 LED hotplug 缺 device_name 回填（VAP 出现也不闪）"; exit 1; }
+# 🔴 R429 闪黄灯必要条件：绿 none/常亮不闪 + 红 netdev 随包亮灭 = 红绿同亮视觉黄
+for q in 'echo none > "$G/trigger"' 'printf '%s\n' "$(max_b "$G")" > "$G/brightness"' \
+         'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' 'echo 0 > "$R/link"'; do
+  grep -qF "$q" "$SRC/led-wifi.initd" || { echo "::error::R429 闪黄灯分路缺键 $q（绿红合成黄被破坏）"; exit 1; }
+done
+grep -qF 'echo none > "$G/trigger"' "$SRC/led-wifi.hotplug" \
+  || { echo "::error::R429 hotplug 未保绿常亮（会闪绿灯而非黄灯）"; exit 1; }
+echo "[led] R186/R428/R429 PASS：绿常亮不闪 + 红 netdev 随包亮灭 = 红+绿同亮闪黄灯（零常驻）"

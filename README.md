@@ -41,6 +41,55 @@
 > 业务真值后 commit）；**不覆盖整份 `/etc/config/network`、不写 radio 探测段**，避开 6.18 DSA 与
 > R221-X 的射频时序坑。**R405 设计时的时点实证 v1.0.61 只作历史留痕、非现行判据**；
 > 现行轨由本轮清单 schema 判定，唯一现行判据见 **[`最新配置清单-R408.md`](最新配置清单-R408.md)**。
+> **R429 现行补充（用户点名「闪黄灯」口径锁死）**：三机型 DTS **全无独立黄灯节点**
+> （VS010 红 GPIO31/绿 GPIO33、RAX3000Q 红 24/绿 19、MR3000D-CI 红 30/绿 46），黄只能由
+> **红+绿同时亮**合成。现行相位正是用户要的：绿灯路 `none`/max **全程不闪**，红灯路 netdev
+> `tx=1 rx=1 link=0` 随真实收发包亮灭 → 空闲 `(绿亮,红灭)`=绿，有包 `(绿亮,红亮)`=**视觉黄（闪黄灯）**。
+> 本轮把这条分路升为编译期 / 注入护栏 / 产物层 / 门禁四层硬断言，并把全仓旧「黄绿交替」、
+> 「S98 守护管理」措辞统一退役（绿不闪、零常驻、无独立黄灯、不是 timer 周期闪）。
+> **主题仓、5.4 仓零改动**，详见清单 9.23。
+> **R428 现行补充（参考 5.4.213 备份 LED 设置，让 LED 有无线流量才闪）**：三份备份
+> `etc/config/system` 实为 **4 段 `config led`**（`trigger netdev` + `mode 'link tx rx'` +
+> `dev wifi0/wifi1/br-lan/eth0` + `sysfs pwr` + `default 0/1`），这是"有无线数据闪灯"的真值来源。
+> 6.18 本仓此前只有 S98/hotplug 手写 sysfs、且 VAP 未起时完全不挂 trigger → 事件一丢就永不闪，
+> 产物层也从未验过这条链。R428 按备份语义固化**两段出厂 UCI `config led`**（绿 `none`/default 1
+> 静态绿；流量 `netdev` + `mode 'link tx rx'`/default 0，sysfs 按颜色名运行期解析、dev 解析真实 VAP），
+> 由官方 `/etc/init.d/led`(S96) 应用；S98 改为**预挂 netdev 并留空 device_name**（内核此时不点灯，
+> 开机绝不闪），hotplug 在 VAP `add` 时只回填 `device_name` 即激活，`link=0 tx=1 rx=1 interval=50`
+> = 仅真实收发包闪黄。Assemble 钉死 `CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y`，产物层五件实证。
+> QSDK 的 `wifi0/wifi1`、单灯 `pwr` 明确不照抄；全部出厂默认 UCI，用户改值不回滚（R222-C）。
+> **主题仓、5.4 仓零改动**，详见清单 9.22。
+> **R425 现行补充（精简 / 丝滑 / 桥接 / 满速四链一次收口）**：R424 调完 uhttpd 槽位后
+> 又核出第二个响应链隐患——R423 的 LuCI `ccache` 守卫是"段存在才 set"，mode 轨从没验过
+> `/etc/config/luci`，段不存在就静默跳过，系统后台/文件传输 ucode 页仍每次重编译模板。
+> R425 改成"文件在即保证段与键存在"（只补两键、不覆盖整份 luci），产物层补落点实证。
+> 同时一次核清四链：精简（**40 个 =y 包**，PPP/VPN/防火墙/DNS/DHCP 全 `not set`，
+> 常驻仅 S99 `iperf3 -s` 一个 procd、其余 init.d 全一次性）、丝滑（uhttpd 8/4/15 + ccache）、
+> 桥接稳定（`force_link`/`delegate`/组播/按模式 STP + R421 自启双链）、
+> 无线满速（R211 四项 + ECM + NSS 12.2/LOW + zram 双件 + 6 份机型 BDF + AX 出厂默认可改）。
+> **主题仓、5.4 仓零改动**，配置仍可改可保存。详见清单 9.21。
+> **R424 现行补充（"点什么卡"根因定位）**：**不是主题仓问题**——主题仓
+> `ztjm.js` 四份（含 `resources-5.4` / `resources-6.18`）逐字节一致（sha `380deabfd3006b02`），
+> 5.4/6.18 用同一套前端与同一套 `ztjm-data` CGI，前端本身就是链式 setTimeout + 5s 轮询 + inflight 闸防堆积。
+> **是固件仓 uhttpd 脚本槽位**：官方 `uhttpd.config` 明确 `max_requests` = 最大并发
+> CGI/Lua/ucode 请求数，超出排队；`script_timeout 60` 让慢脚本占槽 60 秒。（官方 uhttpd.config / uhttpd 配置样例）
+> 6.18 mainline 的 `ztjm-data` 单次 **207 个子 shell**（28 `uci` / 17 `iwinfo` / 17 `station dump` /
+> 12 `jsonfilter`），5s 心跳 + 切页 + 系统后台/文件传输 ucode + 测速 CGI 兜底全抢备份同款的 3 个槽，
+> 三槽占满即"点什么都排队"。R424 按 mainline 重 CGI 调参：`max_requests 8`、
+> `max_requests_per_source 4`（25.12.7 修复版新增 （OpenWrt 25.12.7 公告））、
+> `script_timeout/network_timeout 15`、`max_connections 200`，并保留 R423 的
+> LuCI `ccache`（5.4 备份同款，ucode 页不重编译模板）。**主题仓、5.4 仓零改动**，
+> 仍是出厂默认 UCI、可改可保存。详见清单 9.20。
+> **R423 现行补充（5.4.213 备份逐项比对二次收口）**：三份备份的
+> `etc/config/{network,uhttpd,luci,system,dhcp,rpcd}` 等 27 份配置 + 5.4 仓现行
+> `config/mode/*` 全量一一比对后，二次吸收：① `network.lan` 的 `force_link=1`、
+> `delegate=0`、`igmp_snooping=0`、`multicast_querier=0` 与**按模式 `stp` 落到 netifd 真实桥**
+> （备份备注「WDS 桥接模式…有线侧开 STP」之前只在 `ztjm.global.stp`、mode 轨无引擎读它）；
+> ② `uhttpd` 的 `home/max_requests/max_connections/超时/keepalive/ubus_prefix` 备份同款显式化
+> （界面主题加载 + 1s 心跳轮询响应快丝滑）；③ LuCI `ccache.enable=1`（ucode 页首屏更快）。
+> **明确不照搬** `redirect_https`/`listen_https`/证书/`lua_prefix`/`[::]:80` 等 QSDK 项
+> （本仓无证书，强制跳 HTTPS 反而让界面加载失败或等超时）。均为出厂默认 UCI、可改可保存不回滚。
+> 详见清单 9.19。
 > **R422 现行补充（5.4.213 三模式备份参考）**：逐行核过 5.4 仓
 > `5.4系统备份文件/编译固件用的备份文件/5.4内核备份文件/` 三份 `.tar.gz` 与
 > `config/mode/{AP,WDS-Z,WDS-K}/wireless`：备份用**匿名 `config wifi-iface`**（主题仓真 CGI

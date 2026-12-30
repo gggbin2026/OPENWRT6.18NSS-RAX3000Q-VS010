@@ -5,7 +5,11 @@
 # 只在【无线 VAP 真正出现】时把红灯路 netdev trigger 指到它。
 # 开机阶段本脚本不触发 → 绿灯静态常亮、绝不闪；
 # VAP 出现后也只有真实 tx/rx 包才闪黄（link 事件不闪）。
+# 🔴 R429：绿灯路由 S98 锁 none/常亮（从不闪），这里只动红灯路 netdev →
+#   红+绿同亮 = 用户点名的「闪黄灯」，三机型 DTS 均无独立黄灯节点。
 # 不 fork、不 sleep、不拉守护；一次 hotplug 调用跑完即退。
+# 🔴 R428 · 5.4.213 备份 LED  netdev 形态：S98 已预挂 netdev + mode 位，
+#   这里在 VAP 的 add 事件里只回填 device_name 即激活（link=0 tx=1 rx=1 → 有流量才闪黄）。
 # ==========================================================================
 [ "${ACTION:-}" = add ] || exit 0
 IFC=${INTERFACE:-${DEVICENAME:-}}

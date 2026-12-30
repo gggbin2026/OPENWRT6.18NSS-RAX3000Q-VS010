@@ -46,6 +46,19 @@ printf '%s\n' "$MODE" > "$FILES/etc/ztjm/mode-locked"
 #   不再把 network / system / dhcp 全交给主题包运行期下发。
 #   真值依据：主题仓 firmware-integration/最新配置与设置清单-R386.md（含 R387~R403 补编）
 #             + 5.4.213 三份备份语义真值（network.lan.ipaddr / hostname / wireless iface）。
+#   R428 补：参考 5.4.213 三份备份 /etc/config/system 的 4 段 `config led`
+#             （trigger netdev + mode 'link tx rx' + dev wifi0/wifi1/br-lan/eth0 + sysfs pwr + default 0/1），
+#             把"无线流量闪灯"按 6.18 mainline 语义固化进出厂 UCI：sysfs 按颜色名运行期解析、
+#             dev 不写死 QSDK wifi0/wifi1，由官方 /etc/init.d/led(S96) 应用 UCI 声明，
+#             本仓 S98/hotplug 收敛 link=0 并回填真实 VAP 的 device_name。见清单 9.22。
+#   R425 补：ccache 守卫改"缺段即建段"（旧守卫段不存在时静默跳过，缓存没真开）；
+#            精简 / 丝滑 / 桥接 / 无线满速四链一次核验收口，见清单 9.21。
+#   R424 补：uhttpd 并发/超时按 6.18 mainline 重 CGI 调参（不照抄备份 3/60），
+#            5.4/6.18 主题前端与 CGI 逐字同一套，卡顿根因在固件仓 uhttpd 脚本槽位。
+#   R423 补：5.4.213 三份备份 /etc/config/{network,uhttpd,luci,system} 与 5.4 仓现行
+#             config/mode/* 逐项比对，吸收桥参数（force_link/delegate/igmp_snooping/
+#             multicast_querier + 按模式 stp）、uhttpd 性能/超时/ubus 路由键、LuCI ccache；
+#             QSDK 专属（redirect_https/lua_prefix/证书/qcacfg80211 等）明确不照搬。
 #   R222-C 补：AP 设备名 = AP-<本机 MAC>（同 mac_id() 取法）；用户后台改 IP/设备名后
 #   （/etc/ztjm/user-config 标记）本出厂链整体跳过，绝不回滚用户值。
 #   只 `uci set` 关键键、不覆盖整份 /etc/config/network（保留上游 6.18 DSA br-lan 与
@@ -97,6 +110,17 @@ fi
   uci -q set network.lan.proto='static'
   uci -q set network.lan.ipaddr="$MODE_IP"
   uci -q set network.lan.netmask="$MODE_MASK"
+  # 🔴 R423 · 5.4.213 三份备份 network.lan 同款桥参数（有线/无线二层桥"能正常用、丝滑"）：
+  #   force_link=1 桥不依赖 carrier 即 UP；delegate=0 不委托 IPv6（本仓已关 IPv6 网络层）；
+  #   igmp_snooping/multicast_querier=0 与备份一致，组播不被 snoop 拖慢；
+  #   stp 按模式落 **netifd 真实桥参数**：备份备注「WDS 桥接模式…有线侧开 STP」，
+  #   之前只写在 ztjm.global.stp 给主题仓引擎读，mode 轨无引擎 → 等于没生效。
+  #   全部是普通 UCI 默认值，用户后台可改可保存，R222-C 标记存在时整段跳过不回滚。
+  uci -q set network.lan.force_link='1'
+  uci -q set network.lan.delegate='0'
+  uci -q set network.lan.igmp_snooping='0'
+  uci -q set network.lan.multicast_querier='0'
+  uci -q set network.lan.stp="$MODE_STP"
   uci -q commit network
 }
 [ -f /etc/config/system ] && {
@@ -117,6 +141,66 @@ fi
   uci -q commit system
 }
 [ -f /etc/config/dhcp ] && { uci -q set dhcp.lan.ignore='1'; uci -q commit dhcp; }
+# 🔴 R428 · 5.4.213 三份备份 LED 设置（/etc/config/system 的 4 段 config led）语义落地：
+#   备份 = trigger 'netdev' + mode 'link tx rx' + dev wifi0/wifi1/br-lan/eth0 + sysfs 'pwr' + default 0/1。
+#   6.18 mainline 不能照抄 QSDK 的 wifi0/wifi1 与单灯 pwr：sysfs 按颜色名运行期解析（三机型通用），
+#   dev 解析真实无线 VAP（phy*-ap*/sta*/wlan*），取不到用 'phy0-ap0' 作出厂声明占位，
+#   实际 device_name 由本仓 S98 nwrt-led-wifi / hotplug 在 VAP 出现时回填。
+#   绿灯段 none/default 1 = 开机静态绿（全程不闪）；流量段 netdev/default 0 + mode 'link tx rx'
+#     = 红灯随真实收发包亮灭，红+绿同亮即视觉黄 → 用户点名的「闪黄灯」（三机型无独立黄灯）；
+#   S98/hotplug 随后收敛 link=0 tx=1 rx=1（用户口径：真实收发包才闪，建链/插线不闪），绝不周期闪。
+# 🔴 R429 用户定调「无线闪的时候要闪黄灯（红绿不就是黄灯）」：
+#   三机型 DTS 全无独立黄灯节点（VS010 红 GPIO31/绿 GPIO33、RAX3000Q 红 24/绿 19、
+#   MR3000D-CI 红 30/绿 46）→ 黄只能由【红+绿同时亮】合成。
+#   现行相位即用户要的：绿灯 constant none/max（从不闪），红灯 netdev tx=1 rx=1 link=0
+#   随真实收发包亮灭 → 空闲 (绿亮,红灭)=绿；有包 (绿亮,红亮)=视觉黄 → 闪的是黄灯。
+#   禁：闪绿灯 / timer/heartbeat 周期闪 / 独立黄灯假设 / link 事件闪。
+#   官方 /etc/init.d/led 的 netdev 分支实读：dev → device_name，mode 逐项 echo 1 到 link/tx/rx 文件。
+#   全部是出厂默认 UCI，/etc/ztjm/user-config 标记存在时整段跳过（R222-C 可改可保存不锁死）。
+if [ -f /etc/config/system ]; then
+  _lg=''; _lr=''; _vap=''
+  for _d in /sys/class/leds/*; do
+    [ -d "$_d" ] || continue
+    case "${_d##*/}" in
+      ath11k*|*phy*) continue ;;
+      *green*) [ -z "$_lg" ] && _lg=${_d##*/} ;;
+      *red*|*power*) [ -z "$_lr" ] && _lr=${_d##*/} ;;
+    esac
+  done
+  for _n in /sys/class/net/*; do
+    case "${_n##*/}" in phy*-ap*|phy*-sta*|wlan*|wifi*) _vap=${_n##*/}; break ;; esac
+  done
+  [ -n "$_vap" ] || _vap='phy0-ap0'
+  [ -n "$_lg" ] && {
+    uci -q get system.nwrt_green >/dev/null 2>&1 || uci -q set system.nwrt_green='led'
+    uci -q set system.nwrt_green.name='系统就绪·绿'
+    uci -q set system.nwrt_green.sysfs="$_lg"
+    uci -q set system.nwrt_green.trigger='none'
+    uci -q set system.nwrt_green.default='1'
+  }
+  [ -n "$_lr" ] && {
+    uci -q get system.nwrt_traffic >/dev/null 2>&1 || uci -q set system.nwrt_traffic='led'
+    uci -q set system.nwrt_traffic.name='无线数据·闪黄（红+绿合成）'
+    uci -q set system.nwrt_traffic.sysfs="$_lr"
+    uci -q set system.nwrt_traffic.trigger='netdev'
+    uci -q set system.nwrt_traffic.dev="$_vap"
+    uci -q set system.nwrt_traffic.mode='link tx rx'
+    uci -q set system.nwrt_traffic.interval='50'
+    uci -q set system.nwrt_traffic.default='0'
+  }
+  uci -q commit system
+fi
+# 🔴 R423/R425 · 5.4.213 备份 /etc/config/luci 的 `config internal 'ccache' option enable '1'`：
+#   LuCI 模板缓存开 → 系统后台/文件传输等 ucode 页首屏更快、点击不重编译模板。
+#   🔴 R425 修真缺口：旧守卫 `uci -q get luci.ccache` 命中才 set，mode 轨从没验过
+#      `/etc/config/luci` 是否有 ccache 段 → 段不存在时整段跳过，缓存实际没开，
+#      等于 R424 调完槽位还在慢。改为"文件在即保证段与键存在"，只补这两键、
+#      不覆盖整份 luci 配置、不设 mediaurlbase（本仓主题是 ztjm 不是 argon）；
+#      `/etc/config/luci` 缺失或写失败一律跳过不拒编，不影响开机。
+if [ -f /etc/config/luci ]; then
+  uci -q get luci.ccache >/dev/null 2>&1 || uci -q set luci.ccache='internal'
+  uci -q set luci.ccache.enable='1' && uci -q commit luci
+fi
 # 🔴 R415 · 出厂默认补齐（**唯一允许写 htmode 的场景：该项缺失**）
 #   用户已改的任何 htmode（HE80/HE40/其它）一律不动、不归一、不回滚；
 #   5G 默认 HE160 可手动改 80/40，所有配置自己编译、自己修改、自己保存。
@@ -186,9 +270,35 @@ if [ "$TRACK" = "mode" ]; then
   # ① 根入口：主题包装 /www/ztjm.html（内含跳 /cgi-bin/ztjm-entry），固件仓写 uhttpd。
   #    不装 /www/index.html（归 luci-base）、不写 /etc/config/uhttpd 之外任何主题包配置。
   mkdir -p "$FILES/etc/config"
+  # 🔴 R423/R424 · 5.4.213 三份备份 /etc/config/uhttpd 逐项比对（界面/主题加载 + 响应快丝滑）：
+  #   home=/www（ztjm.html 由主题包装在这里）、max_requests/max_connections/超时/keepalive/
+  #   ubus_prefix 全部显式固化，避免只靠 uhttpd 内置默认值；
+  #   ubus_prefix=/ubus 是 uhttpd-mod-ubus 的 /ubus 路由（R414 安全修复版 + R417 测速主路径）。
+  #   🔴 R424 卡顿真因修正（**不照抄备份数值**）：备份的 max_requests 3 / script_timeout 60
+  #      是 5.4 QSDK 轻 CGI 口径；官方 uhttpd.config 明确 max_requests = 最大并发
+  #      CGI/Lua/ucode 请求数，超出排队；script_timeout 60 让慢脚本占槽 60 秒。
+  #      6.18 mainline 主题 CGI ztjm-data 单次 207 个子 shell（28 uci / 17 iwinfo /
+  #      17 station dump / 12 jsonfilter），5s 心跳 + 1s 时钟 + 切页 + 系统后台/文件传输 ucode
+  #      + 测速 CGI 兜底全抢 3 个槽 → 三槽占满即"点什么都排队、卡顿"。
+  #      本仓按 mainline 重 CGI 调参：并发 8、单源上限 4（25.12.7 修复版新增
+  #      max_requests_per_source，防单客户端吃满）、脚本/网络超时 15 早释放、连接 200。
+  #   ❌ 不照搬：redirect_https/listen_https/cert/key（本仓无证书，强制跳 HTTPS 会让界面
+  #      加载失败或等超时）、[::]:80（本仓关 IPv6）、lua_prefix（6.18 是 ucode LuCI）、
+  #      index_page=cgi-bin/luci（mode 轨根入口是主题包 ztjm.html）、cert defaults 段。
   cat > "$FILES/etc/config/uhttpd" <<'EOU'
 config uhttpd 'main'
+	list listen_http '0.0.0.0:80'
+	option home '/www'
+	option rfc1918_filter '1'
+	option max_requests '8'
+	option max_connections '200'
+	option max_requests_per_source '4'
 	option cgi_prefix '/cgi-bin'
+	option script_timeout '15'
+	option network_timeout '15'
+	option http_keepalive '20'
+	option tcp_keepalive '1'
+	option ubus_prefix '/ubus'
 	list index_page 'ztjm.html'
 EOU
   # ② 无线：编译期就产出带 wifi-device(radio) 的段，按模式分 AP 双频 / WDS 主 5G / WDS 客 5G。
@@ -310,6 +420,31 @@ grep -qF "MODE_TRACK='$TRACK'" "$FILES/etc/ztjm/mode-profile.env" || { echo "::e
 if [ "$TRACK" = "mode" ]; then
   grep -qF "list index_page 'ztjm.html'" "$FILES/etc/config/uhttpd" || { echo "::error::R405 固件仓未固化 uhttpd 根入口 ztjm.html"; exit 1; }
   grep -qF "option cgi_prefix '/cgi-bin'" "$FILES/etc/config/uhttpd" || { echo "::error::R405 uhttpd cgi_prefix 未固化"; exit 1; }
+  # 🔴 R423 · 备份同款 uhttpd 性能/路由键编译期实证 + QSDK 坏项反向核验
+  for q in "option home '/www'" "option max_requests '8'" "option max_connections '200'" "option max_requests_per_source '4'" \
+           "option script_timeout '15'" "option network_timeout '15'" \
+           "option http_keepalive '20'" "option tcp_keepalive '1'" "option ubus_prefix '/ubus'"; do
+    grep -qF "$q" "$FILES/etc/config/uhttpd" || { echo "::error::R423 编译期 uhttpd 缺备份同款键 $q"; exit 1; }
+  done
+  ! grep -qE "redirect_https|listen_https|lua_prefix|option cert|option key" "$FILES/etc/config/uhttpd" \
+    || { echo "::error::R423 编译期 uhttpd 混入 5.4 QSDK 证书/HTTPS 跳转项（界面会加载失败或超时）"; exit 1; }
+  # 🔴 R423 · 桥参数 + STP 落 netifd + LuCI ccache 守卫，编译期证明写进 uci-defaults
+  _ud="$FILES/etc/uci-defaults/99-nwrt-mode-profile"
+  for q in "network.lan.force_link='1'" "network.lan.delegate='0'" \
+           "network.lan.igmp_snooping='0'" "network.lan.multicast_querier='0'" \
+           'network.lan.stp="$MODE_STP"' 'luci.ccache.enable' "luci.ccache='internal'" \
+           "uci -q set system.nwrt_green.trigger='none'" \
+           "uci -q set system.nwrt_traffic.trigger='netdev'" \
+           "uci -q set system.nwrt_traffic.mode='link tx rx'" \
+           "uci -q set system.nwrt_traffic.dev=" \
+           "uci -q set system.nwrt_green.default='1'" \
+           "uci -q set system.nwrt_traffic.default='0'" \
+           "uci -q set system.nwrt_traffic.interval='50'"; do
+    grep -qF "$q" "$_ud" || { echo "::error::R423 编译期 uci-defaults 缺备份同款键 $q"; exit 1; }
+  done
+  echo "[mode] R425 四链实证：uhttpd 并发调参 + ccache 可建段 + 桥/STP + 无 QSDK 坏项 ✅"
+  echo "[mode] R428 LED 备份形态实证：UCI config led 两段（绿 none / 流量 netdev mode link tx rx）+ sysfs 颜色解析 + VAP 占位 ✅"
+  echo "[mode] R429 闪黄灯实证：绿 none/常亮不闪 + 红 netdev(tx=1 rx=1 link=0) 随包亮灭 = 红绿同亮视觉黄，无独立黄灯 ✅"
   grep -qF 'config wifi-device' "$FILES/etc/config/wireless" || { echo "::error::R405 编译期 radio 段缺失"; exit 1; }
   grep -qF "option ssid '$SSID5'" "$FILES/etc/config/wireless" || { echo "::error::R405 5G SSID 真值未固化"; exit 1; }
   grep -qF "option country 'CN'" "$FILES/etc/config/wireless" || { echo "::error::R405 国家码 CN 未固化"; exit 1; }

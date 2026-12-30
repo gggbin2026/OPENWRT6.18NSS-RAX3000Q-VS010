@@ -231,7 +231,7 @@ echo "[rootfs] R141 PASS：三界面低于 1G 提示 + 已连接恒绿（红只�
 echo "[rootfs] R140 PASS：$P 界面分家 + 网口实际速率/<1G 红/已连接 + 高级后台互通"
 echo "[rootfs] R138 PASS：开机默认界面已单模式化为 $P（对方块/文案零残留 + 互访入口在）"
 # R104-hotfix1 · 编译期 LED 事件登记（5.4 老仓 99-vs010-zfinalize 的做法） ──
-#    让 LuCI「系统 → LED 配置」能看到两条事件；实际黄绿交替由 S98 守护负责。
+#    让 LuCI「系统 → LED 配置」能看到两条事件；R429 口径：绿常亮不闪 + 红随包亮灭 = 红绿同亮闪黄灯。
 SYSCFG=openwrt/files/etc/config/system
 # R106-hotfix7 · UCI LED 事件的 sysfs 名按机型分流（原来硬编码 VS010 的
 #   green:status / red:power，在另两台指向不存在的灯，LuCI 里是死配置）。
@@ -253,12 +253,12 @@ config led 'nwrt_green'
         option default '1'
 
 config led 'nwrt_traffic'
-        option name '无线数据·黄绿交替（S98 守护管理）'
+        option name '无线数据·闪黄（红+绿合成）'
         option sysfs '$LED_RED_SYSFS'
         option trigger 'none'
         option default '0'
 EOFLED
-  echo "[rootfs] R104-hotfix1 LED 事件已静态登记（绿常亮 / WiFi 收发黄绿交替）"
+  echo "[rootfs] R104-hotfix1 LED 事件已静态登记（绿常亮 / WiFi 收发闪黄：红+绿合成）"
 fi
 # ── R104-hotfix1 · 静态无线出厂基线硬断言（用户实机曾是 OpenWrt/disabled=1/20dBm） ──
 WCFG=openwrt/files/etc/config/wireless

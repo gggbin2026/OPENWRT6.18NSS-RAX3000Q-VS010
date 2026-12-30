@@ -222,8 +222,8 @@ ck('⑮ 开机不闪：代码行无 timer/heartbeat/blink/sleep/后台守护',
 ck('⑮ 仅真实 WiFi 数据闪：netdev tx=1 rx=1 link=0 + 只认无线 VAP',
    all(k in _i for k in ('echo netdev > "$R/trigger"','echo 1 > "$R/tx"','echo 1 > "$R/rx"','echo 0 > "$R/link"',"phy*-ap*|phy*-sta*|wlan*|wifi*"))
    and all(k in _h for k in ('echo 0 > "$R/link"','echo 1 > "$R/tx"','echo 1 > "$R/rx"')) and 'ACTION' in _h and '= add' in _h)
-ck('⑮ VAP 未起不挂 trigger（开机静态绿，等 hotplug）',
-   'VAP 未起 → 静态绿' in _i and '无线 VAP 真正出现' in _h and 'grep -qw netdev' in _h)
+ck('⑮ VAP 未起预挂 netdev 且 device_name 留空（R428：内核不点灯，开机静态绿）',
+   'R428 netdev 预挂' in _i and 'device_name 留空' in _i and '无线 VAP 真正出现' in _h and 'grep -qw netdev' in _h)
 ck('⑮ 内核 netdev trigger 已勾（CONFIG_KERNEL_，非用户态插件）',
    'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
 ck('⑮ 注入脚本建 S98 链接且带禁止项硬断言',
@@ -1948,6 +1948,91 @@ ck('㊿·R422 备份真值边界：QSDK 专有项不照搬、R415 可改可保�
    and 'if [ "$PKG_TRACK" = "mode" ]; then' in y
    and "list index_page 'ztjm.html'" in _zd
    and 'R415' in _a and '不归一、不锁死' in rd('nwrt/scripts/ci/nwrt-wifi-heal.initd'))
+
+# ── ㊿·R423 5.4.213 备份逐项比对（桥/STP + uhttpd 性能键 + LuCI ccache）────
+_a=rd('nwrt/scripts/ci/apply-mode-profile.sh')
+ck('㊿·R423 备份同款键落地：uhttpd home/超时/keepalive/ubus_prefix + network 桥参数/STP + LuCI ccache',
+   all(k in _a for k in ("option home '/www'","option max_requests '8'","option max_connections '200'",
+      "option script_timeout '15'","option network_timeout '15'","option http_keepalive '20'",
+      "option tcp_keepalive '1'","option ubus_prefix '/ubus'","network.lan.force_link='1'",
+      "network.lan.delegate='0'","network.lan.igmp_snooping='0'","network.lan.multicast_querier='0'",
+      'network.lan.stp="$MODE_STP"','luci.ccache.enable','R423 编译期 uhttpd 缺备份同款键'))
+   and all(k in y for k in ('R423 产物 uhttpd 缺备份同款键','R423 产物 uci-defaults 缺备份同款键',
+      'R425 四链实证'))
+   and '9.19' in rd('最新配置清单-R408.md') and '## R423' in _main and 'R423' in rd('README.md'))
+ck('㊿·R423 边界：QSDK 坏项反向核验 + R415 可改可保存不破 + 文档逐条列明不照搬',
+   all(k in y for k in ('R423 产物 uhttpd 混入 5.4 QSDK','redirect_https|listen_https|lua_prefix'))
+   and '用户后台可改可保存' in _a and '/etc/ztjm/user-config' in _a
+   and all(k in rd('最新配置清单-R408.md') for k in ('qcawificfg80211','redirect_https','lua_prefix',
+      'ucitrack','qcacfg80211','5.4 仓','可改可保存','丝滑'))
+   and 'R423' in rd('nwrt/scripts/ci/make-release-page.py'))
+
+# ── ㊿·R424 卡顿根因：uhttpd 脚本槽位按 6.18 重 CGI 调参（主题仓零改动）────────
+_a=rd('nwrt/scripts/ci/apply-mode-profile.sh')
+ck('㊿·R424 卡顿修复落地：max_requests 8 / 单源 4 / 超时 15 / 连接 200，两份 workflow 同步',
+   all(k in _a for k in ("option max_requests '8'","option max_requests_per_source '4'",
+      "option max_connections '200'","option script_timeout '15'","option network_timeout '15'",
+      'R424 卡顿真因修正','207 个子 shell'))
+   and all(k in y for k in ("option max_requests '8'","option max_requests_per_source '4'",
+      "option script_timeout '15'","option network_timeout '15'",'R425 四链实证'))
+   and '9.20' in rd('最新配置清单-R408.md') and '## R424' in _main
+   and 'R424' in rd('README.md') and 'R424' in rd('nwrt/scripts/ci/make-release-page.py'))
+ck('㊿·R424 边界：主题仓零改动 / 备份 3/60 不照抄 / R423 其余真值与 R415 可改可保存不破',
+   all(k in rd('最新配置清单-R408.md') for k in ('max_requests','script_timeout','380deabfd3006b02',
+      '主题仓零改动','可改可保存','207'))
+   and "option max_requests '3'" not in _a and "option script_timeout '60'" not in _a
+   and 'luci.ccache.enable' in _a and 'network.lan.stp="$MODE_STP"' in _a
+   and '/etc/ztjm/user-config' in _a and 'R415' in _a)
+
+# ── ㊿·R425 精简/丝滑/桥接/满速四链 + ccache 可建段 ───────────────────
+_a=rd('nwrt/scripts/ci/apply-mode-profile.sh')
+ck('㊿·R425 ccache 真缺口修复：缺段即建段 + 产物层 /etc/config/luci 落点实证',
+   all(k in _a for k in ("luci.ccache='internal'",'luci.ccache.enable','/etc/config/luci','R425 修真缺口'))
+   and all(k in y for k in ("luci.ccache='internal'",'R425 缺 luci 配置',
+      'R425 缺 ccache 可建段','R425 四链实证'))
+   and '9.21' in rd('最新配置清单-R408.md') and '## R425' in _main
+   and 'R425' in rd('README.md') and 'R425' in rd('nwrt/scripts/ci/make-release-page.py'))
+ck('㊿·R425 四链边界：精简 =y 无 PPP/防火墙/DNS + 满速件硬链 + 桥 STP + 可改可保存不破',
+   all(k in (_fs+_frg+_cs) for k in ('CONFIG_PACKAGE_zram-swap=y','CONFIG_PACKAGE_kmod-zram=y',
+      'CONFIG_NSS_FIRMWARE_VERSION_12_2=y','CONFIG_NSS_MEM_PROFILE_LOW=y'))
+   and all(k in y for k in ('CONFIG_PACKAGE_nss-tools-dwmac=y','CONFIG_PACKAGE_nss-firmware=y',
+      'CONFIG_PACKAGE_ath11k-firmware-ipq5018-qcn6122=y','CONFIG_PACKAGE_kmod-ath11k-ahb=y'))
+   and 'network.lan.stp="$MODE_STP"' in _a and '/etc/ztjm/user-config' in _a
+   and all(k in rd('最新配置清单-R408.md') for k in ('9.21','精简','桥接稳定','无线满速','40 个','主题仓零改动')))
+
+# ── ㊿·R428 参考 5.4.213 备份 LED 设置：无线流量闪灯 ─────────────────
+_a=rd('nwrt/scripts/ci/apply-mode-profile.sh'); _i=rd('nwrt/scripts/ci/led-wifi.initd'); _h=rd('nwrt/scripts/ci/led-wifi.hotplug'); _j=rd('nwrt/scripts/ci/inject-led-wifi.sh')
+ck('㊿·R428 备份 LED UCI 形态落地：config led 两段 + netdev + mode link tx rx + sysfs 颜色解析',
+   all(k in _a for k in ("uci -q set system.nwrt_traffic.trigger='netdev'","uci -q set system.nwrt_traffic.mode='link tx rx'",
+      "uci -q set system.nwrt_green.trigger='none'",'/sys/class/leds/*','phy0-ap0','R428 LED 备份形态实证'))
+   and all(k in y for k in ('CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y','R428 LED OK',
+      "uci -q set system.nwrt_traffic.mode='link tx rx'",'R428 LED 实证'))
+   and '9.22' in rd('最新配置清单-R408.md') and '## R428' in _main and 'R428' in rd('README.md'))
+ck('㊿·R428 S98 预挂与 hotplug 回填边界：零常驻 / link=0 tx=rx=1 / 开机不闪 / 可改可保存不破',
+   all(k in _i for k in ('R428 netdev 预挂','echo netdev > "$R/trigger"','echo 1 > "$R/tx"',
+      'echo 1 > "$R/rx"','echo 0 > "$R/link"','USE_PROCD=0'))
+   and '"$IFC" > "$R/device_name"' in _h and 'R428' in _h
+   and all(k in _j for k in ('R428 LED initd 缺备份形态键','R428 LED hotplug 缺 device_name 回填'))
+   and '/etc/ztjm/user-config' in _a and 'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag
+   and 'USE_PROCD=0' in _i and 'R428 LED initd 缺备份形态键' in _j)
+
+# ── ㊿·R429 用户点名「闪黄灯」：红+绿合成相位锁死 + 全仓消歧 ──────
+_a=rd('nwrt/scripts/ci/apply-mode-profile.sh'); _i=rd('nwrt/scripts/ci/led-wifi.initd'); _h=rd('nwrt/scripts/ci/led-wifi.hotplug'); _j=rd('nwrt/scripts/ci/inject-led-wifi.sh')
+ck('㊿·R429 闪黄灯合成链：绿 none 常亮不闪 + 红 netdev 随包亮灭 = 红绿同亮视觉黄',
+   all(k in _i for k in ('echo none > "$G/trigger"','max_b "$G"','echo netdev > "$R/trigger"',
+      'echo 1 > "$R/tx"','echo 1 > "$R/rx"','echo 0 > "$R/link"','红+绿同亮视觉黄'))
+   and 'echo none > "$G/trigger"' in _h and '红+绿同亮' in _h
+   and all(k in _j for k in ('R429 闪黄灯分路缺键','R429 hotplug 未保绿常亮'))
+   and all(k in y for k in ('R429 闪黄灯实证','R429 闪黄灯分路缺键',"无线数据·闪黄（红+绿合成）"))
+   and "无线数据·闪黄（红+绿合成）" in _a and 'R429 闪黄灯实证' in _a
+   and '9.23' in rd('最新配置清单-R408.md') and '## R429' in _main)
+ck('㊿·R429 全仓消歧：旧「黄绿交替/S98 守护管理」退役 + 三机型无独立黄灯 + 不闪绿灯/周期闪',
+   '黄绿交替' not in _a and '黄绿交替' not in _i and '黄绿交替' not in _h
+   and '黄绿交替' not in rd('nwrt/scripts/ci/inject-rootfs.sh')
+   and '三机型 DTS 全无独立黄灯节点' in _a and '红绿不就是黄灯' in rd('最新配置清单-R408.md')
+   and 'R429' in rd('README.md') and 'R429' in rd('nwrt/scripts/ci/make-release-page.py')
+   and 'echo timer' not in _i.replace('R186','').replace('R428','').replace('R429','')
+   and 'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
