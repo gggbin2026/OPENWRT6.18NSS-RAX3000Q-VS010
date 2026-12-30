@@ -667,3 +667,9 @@ README 与四份清单/契约列为**固定文件**，覆盖脚本、日志合�
 日志；`.config` 其实已由 Assemble 步首次+二次 defconfig 成功生成。修法：编译步删
 重复 defconfig 直接进 `make`；`assemble-config.sh` 二次 defconfig 失败由 `::warning::`
 改为 `die` + 完整日志，正确性收口在 Assemble 步。详见 `最新配置清单-R408.md` §9.26。
+
+## R433 · #77 编译失败：探测型赋值在默认 shell 下静默判红（已全量加固）
+
+`bash --noprofile --norc -e -o pipefail {0}` 会把「赋值里的 `find | head`」返回值当赋值
+退出码；`build_dir` 早期不存在即静默 `exit 1`。已把全仓 19 处同构探测行统一加 `|| true`，
+并在门禁加动态扫描键防第三次复发。详见 `最新配置清单-R408.md` §9.27。

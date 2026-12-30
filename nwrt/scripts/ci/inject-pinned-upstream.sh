@@ -109,9 +109,9 @@ for dev in cucc_vs010 cmcc_rax3000q cmcc_mr3000d-ci; do
 done
 
 # 438 spinand 补丁：上游文件名带版本号，按 glob 找，找不到只 warning
-PATCH_SRC=$(find "$BASE" -maxdepth 1 -type f -name '438-DS35M1GA-spinand.patch' | head -1)
+PATCH_SRC=$(find "$BASE" -maxdepth 1 -type f -name '438-DS35M1GA-spinand.patch' | head -1) || true
 if [ -n "$PATCH_SRC" ]; then
-  PATCH_DST=$(find "$TREE/target/linux/generic" -maxdepth 3 -type f -name '438-*DS35M1GA*' 2>/dev/null | head -1)
+  PATCH_DST=$(find "$TREE/target/linux/generic" -maxdepth 3 -type f -name '438-*DS35M1GA*' 2>/dev/null | head -1) || true
   if [ -n "$PATCH_DST" ]; then
     a=$(sha256sum "$PATCH_SRC" | awk '{print $1}'); b=$(sha256sum "$PATCH_DST" | awk '{print $1}')
     if [ "$a" != "$b" ]; then

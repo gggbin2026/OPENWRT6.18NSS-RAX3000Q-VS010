@@ -2086,6 +2086,30 @@ ck('㊿·R432 编译步首段无静默管道 + R431 内核实证/R428/R429 链�
    and 'set -o pipefail' in y and 'R211：关键管道开 pipefail' in y
    and 'CONFIG_LEDS_TRIGGER_NETDEV=y' in rd('nwrt/board/baselines/flyfish-6.18-nss/upstream/config-6.18'))
 
+
+# ── ㊿·R433 #77 拒编真因修复：探测型赋值全部对 -eo pipefail 免疫 ───
+import re as _re
+_probe_lines=y.splitlines()  # y = workflow 全文（门禁内为文本）
+_bad=[l.strip() for l in _probe_lines if not l.rstrip().endswith(chr(92)) and _re.match(r'^\s*[A-Za-z_][A-Za-z0-9_]*=.*\$\(.*\|\s*(head|tail|sort \| head)',l)
+      and '|| true' not in l and '|| :' not in l]
+ck('㊿·R433 #77 真因修复：全仓探测型赋值零裸管道（-eo pipefail 下不静默判红）',
+   not _bad and '9.27' in rd('最新配置清单-R408.md') and '## R433' in _main and 'R433' in rd('README.md'),_bad[:5])
+ck('㊿·R433 编译步首段/R431/R432/R428/R429 链不破且无裸 find 管道',
+   '_KCFG=$(find build_dir' in y and '_KCFG=$(find build_dir -maxdepth 5 -type f -path' in y
+   and 'R432 .config 由 Assemble 步两次 defconfig 生成' in y
+   and 'R431 内核 .config 实证' in y and '暂未定位 build_dir kernel .config' in y
+   and 'R432 二次 defconfig 失败（含 wds-ap.fragment）' in rd('nwrt/scripts/ci/assemble-config.sh')
+   and all(k in y for k in ('R428 LED 实证','R429 闪黄灯实证','R417 测速链 OK'))
+   and '9.26' in rd('最新配置清单-R408.md'))
+
+_sh_bad=[]
+for _p in R.rglob('*.sh'):
+    _s=_p.read_text(encoding='utf-8',errors='replace')
+    if not re.search(r'set\s+-[a-z]*e',_s): continue
+    for _l in _s.splitlines():
+        if _re.match(r'^\s*[A-Za-z_][A-Za-z0-9_]*=.*\$\(.*\|\s*head',_l) and '|| true' not in _l and not _l.rstrip().endswith(chr(92)):
+            _sh_bad.append(str(_p.relative_to(R))+':'+_l.strip()[:60])
+ck('㊿·R433 仓内 .sh 脚本层零裸探测赋值（set -e 同款静默点）',not _sh_bad,_sh_bad[:5])
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

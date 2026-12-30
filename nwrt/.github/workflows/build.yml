@@ -383,7 +383,7 @@ jobs:
               echo "[buildtime] R420 已同步浏览器时间，跳过编译墙钟回灌（24 小时制 Asia/Shanghai）"
               return 0
             }
-            E="$(sed -n 's/^epoch=//p' "$BT" | head -1)"
+            E="$(sed -n 's/^epoch=//p' "$BT" | head -1)" || true
             case "$E" in ''|*[!0-9]*) return 0;; esac
             date -s "@$E" >/dev/null 2>&1 || date -u -s "@$E" >/dev/null 2>&1 || true
             # 有 RTC 才写硬件钟；无 RTC 设备跳过，不报错、不常驻
@@ -480,13 +480,13 @@ jobs:
             # R220：不再 find | head -1 猜包；按权威清单锁定的精确资产名取，且 DEST 只允许 1 个 apk。
             # 汇总把 tag / 包名 / sha 前 12 / 来源打出来，主题仓一眼可核「是不是最新包」。
             STAMP="$DEST/release-stamp.txt"
-            PKG_NAME="$(sed -n 's/^ZTJM_PKG_NAME=//p' "$STAMP" | head -1)"
-            PKG_SHA="$(sed -n 's/^ZTJM_PKG_SHA256=//p' "$STAMP" | head -1 | cut -c1-12)"
-            PKG_TAG="$(sed -n 's/^ZTJM_PKG_TAG=//p' "$STAMP" | head -1)"
-            PKG_SRC="$(sed -n 's/^ZTJM_SOURCE=//p' "$STAMP" | head -1)"
-            PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$STAMP" | head -1)"
-            MODE_PKG="$(sed -n 's/^ZTJM_MODE_PACKAGE=//p' "$STAMP" | head -1)"
-            LATEST_URL="$(sed -n 's/^ZTJM_LATEST_URL=//p' "$STAMP" | head -1)"
+            PKG_NAME="$(sed -n 's/^ZTJM_PKG_NAME=//p' "$STAMP" | head -1)" || true
+            PKG_SHA="$(sed -n 's/^ZTJM_PKG_SHA256=//p' "$STAMP" | head -1 | cut -c1-12)" || true
+            PKG_TAG="$(sed -n 's/^ZTJM_PKG_TAG=//p' "$STAMP" | head -1)" || true
+            PKG_SRC="$(sed -n 's/^ZTJM_SOURCE=//p' "$STAMP" | head -1)" || true
+            PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$STAMP" | head -1)" || true
+            MODE_PKG="$(sed -n 's/^ZTJM_MODE_PACKAGE=//p' "$STAMP" | head -1)" || true
+            LATEST_URL="$(sed -n 's/^ZTJM_LATEST_URL=//p' "$STAMP" | head -1)" || true
             # 🔴 R411 全仓排查补强：版本戳字段空值不再静默写进 /etc/ztjm-release
             [ -n "$PKG_TAG" ] || { echo "::error::R411 stamp 缺 ZTJM_PKG_TAG（版本戳无法逐字核对）"; exit 1; }
             [ -n "$MODE_PKG" ] || { echo "::error::R411 stamp 缺 ZTJM_MODE_PACKAGE（模式包名无法核对）"; exit 1; }
@@ -499,7 +499,7 @@ jobs:
             #   更不允许失败后回退三路链拼老包名。
             [ "$PKG_SRC" = "latest-release.json+api-assets" ] || { echo "::error::R221-C 主题包来源=$PKG_SRC 不是权威清单（拒绝降级/混存老包）；请核主题仓 latest-release.json 可达性后重编"; exit 1; }
             # 5.4 式加固（只用于交叉校验、不放行降级）：stamp 必须带权威 latest 通道来源
-            AUTH="$(sed -n 's/^ZTJM_AUTH_SOURCE=//p' "$STAMP" | head -1)"
+            AUTH="$(sed -n 's/^ZTJM_AUTH_SOURCE=//p' "$STAMP" | head -1)" || true
             [ -n "$AUTH" ] || { echo "::error::R221-C stamp 缺 ZTJM_AUTH_SOURCE（无法证明是最新 Release）"; exit 1; }
             echo "[ztjm-pre] 权威 latest 交叉校验通过：来源=$PKG_SRC / 权威通道=$AUTH"
             export ZTJM_LOCAL_PKG="$DEST/$PKG_NAME"
@@ -611,7 +611,7 @@ jobs:
           # 🔴 R405 主题仓建议：三模式主题包按模式拉；主题包不再下发任何配置，全部由固件仓固化。
           # 轨由 step11 权威清单判定（mode=清单含 mode_packages / suite=清单仍是合包 schema），双轨不破坏编译链；
           # 🔴 R410：轨判定与具体版本号无关，每轮清单都是当轮 /releases/latest 的最新版。
-          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)"
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)" || true
           [ -n "$PKG_TRACK" ] || { echo "::error::R405 缺模式包轨标记，无法按轨固化配置"; exit 1; }
           sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/apply-mode-profile.sh" \
              "$NWRT_MODE" "$GITHUB_WORKSPACE/openwrt/files" "$PKG_TRACK"
@@ -628,7 +628,7 @@ jobs:
           set -e
           # 🔴 R409 / #69 编译失败真因修复：本步旧断言全是 suite 合包轨（S96 开机收敛链）口径；
           #   R407 mode 轨三模式包零配置下发、不装 ztjm-role 引擎与 S96，必须按轨分流，否则 9 套全挂。
-          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)"
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)" || true
           [ -n "$PKG_TRACK" ] || { echo "::error::R409 缺模式包轨标记，无法按轨回读"; exit 1; }
           # 只读回读，不写任何文件；模式真值由 R222-A 步固化后在这里复核。
           [ -s files/etc/ztjm/role ] || { echo "::error::R222-A 模式 role 未固化"; exit 1; }
@@ -768,7 +768,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         run: |
           set -e
-          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)"
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)" || true
           [ -n "$PKG_TRACK" ] || { echo "::error::R417 缺模式包轨标记，无法按轨注入补链"; exit 1; }
           # ── R417 · mode 轨测速链补链（用户定调：WDS 两端点一下测速就出桥接速率）──
           #   真断链：主题仓 R405 三模式包界面 ztjm.js 的 speedOnce() 走
@@ -903,12 +903,12 @@ jobs:
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
-          # 🔴 R432 / #76：旧首行是重复的 defconfig 管道，默认 bash -eo pipefail 下
-          #   失败即静默判红（9/9 job 5 秒挂、零 ::error::）；.config 已由 Assemble 步
-          #   两次 defconfig 产出（二次失败现硬停编并打完整日志），本步直接进 make。详见 §9.26。
+          # 🔴 R432/R433：删重复 defconfig 管道（#76 静默判红）；所有探测型赋值统一
+          #   `|| true`（#77 实证：find build_dir 不存在 → rc=1 被 -eo pipefail 静默杀）。
+          #   .config 由 Assemble 步两次 defconfig 产出，本步直接进 make。详见 §9.26/§9.27。
           echo "[compile] R432 .config 由 Assemble 步两次 defconfig 生成，本步不重复 defconfig"
           # R431 内核 config 合并实证：定位到才硬验（找不到属早期正常，仅 warning）
-          _KCFG=$(find build_dir -maxdepth 5 -type f -path '*/linux-*/.config' 2>/dev/null | head -1)
+          _KCFG=$(find build_dir -maxdepth 5 -type f -path '*/linux-*/.config' 2>/dev/null | head -1) || true
           if [ -n "$_KCFG" ]; then
             grep -qxF 'CONFIG_LEDS_TRIGGER_NETDEV=y' "$_KCFG" \
               || { echo "::error::R431 内核 .config 未带入 LED netdev trigger（闪黄失效）"; exit 1; }
@@ -942,9 +942,9 @@ jobs:
           fi
           # ── R221-Q · 产物 rootfs 层硬断言（此前所有门禁只验编译期 files/，从没验过 make 出来的根文件系统）──
           #   prepare_rootfs(...,$(TOPDIR)/files) 在 apk 装包之后覆盖（R221-Q 实证）。
-                                        ROOT="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)"
+                                        ROOT="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)" || true
           # 🔴 R407 分轨（主题仓 v1.0.62 三模式包已发版，mode 轨真包装机树与旧合包完全不同）：
-                              PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" 2>/dev/null | head -1)"
+                              PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" 2>/dev/null | head -1)" || true
           if [ -n "$ROOT" ] && [ -d "$ROOT" ]; then
             if [ "$PKG_TRACK" = "mode" ]; then
               case "${{ matrix.mode }}" in
@@ -1137,7 +1137,7 @@ jobs:
           #   必须【保留 .ubi 扩展名】交给 U-Boot 救援页按 UBI 卷写入；R204 的「仅改扩展名
           #   内容逐字节相同 → factory.bin」字节上没错，但刷入语义错了（被当 raw .bin 整片写）。
           #   现按来源扩展名原样输出（.ubi → .ubi / .bin → .bin），不改名、不伪装两种固件。
-          FF=$(find bin/targets -type f \( -name '*-factory.ubi' -o -name '*-factory.bin' \) 2>/dev/null | sort | head -5)
+          FF=$(find bin/targets -type f \( -name '*-factory.ubi' -o -name '*-factory.bin' \) 2>/dev/null | sort | head -5) || true
           if [ -z "$FF" ]; then
             echo "::error::未找到 factory(UBOOT 刷机) 产物"
             find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
@@ -1149,7 +1149,7 @@ jobs:
           #   factory.bin 是 R204 的错误语义（raw .bin 整片写），不再当 UBOOT 包交付。
           NF=$(echo "$FF" | wc -l)
           [ "$NF" = "1" ] || { echo "::error::R413 UBOOT 候选 $NF 份（应恰好 1），拒绝多产/漏产"; echo "$FF"; exit 1; }
-          F=$(echo "$FF" | head -1)
+          F=$(echo "$FF" | head -1) || true
           case "$F" in
             *-factory.ubi) ;;
             *) echo "::error::R413 UBOOT 来源是 $(basename "$F")（非 factory.ubi UBI 卷镜像，U-Boot 救援页不认）"; exit 1 ;;
@@ -1159,7 +1159,7 @@ jobs:
           echo "· $(basename "$F") -> ${TAG}-UBOOT.ubi  ($(du -h "$F" | cut -f1))  [UBOOT 刷机包]"
           echo "  [art] 来源为上游 factory.ubi（Device/UbiFit UBI 卷镜像），扩展名保留 .ubi，U-Boot 救援页按 UBI 卷写入"
           # ① 只收源码树原生 sysupgrade 产物（名字不固定，自动发现，不硬编码）
-          SU=$(find bin/targets -type f -name '*-sysupgrade.bin' 2>/dev/null | sort | head -5)
+          SU=$(find bin/targets -type f -name '*-sysupgrade.bin' 2>/dev/null | sort | head -5) || true
           # 🔴 R413 双包保证②：无原生 sysupgrade.bin 一律拒编，绝不复制 factory 伪装升级包。
           #   UBI 卷镜像不是 sysupgrade 镜像，拿去 sysupgrade 会判 Image check failed，
           #   用户点了升不了；宁可停编也不发一份「能下载但不能升级」的 SYS 包。
@@ -1170,7 +1170,7 @@ jobs:
           fi
           NS=$(echo "$SU" | wc -l)
           [ "$NS" = "1" ] || { echo "::error::R413 SYS 候选 $NS 份（应恰好 1），拒绝多产/漏产"; echo "$SU"; exit 1; }
-          S=$(echo "$SU" | head -1)
+          S=$(echo "$SU" | head -1) || true
           [ -s "$S" ] || { echo "::error::R413 原生 sysupgrade.bin 为空文件（无法升级）"; exit 1; }
           # 双包必须逐字节不同：证明 SYS 不是 UBOOT 的拷贝（#63/#68 Release 两份大小不同实证）
           if cmp -s "$F" "$S"; then echo "::error::R413 SYS 与 UBOOT 逐字节相同（不是两类镜像）"; exit 1; fi

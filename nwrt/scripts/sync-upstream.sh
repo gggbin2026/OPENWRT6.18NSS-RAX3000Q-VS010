@@ -30,7 +30,7 @@ case "${1:-}" in
   *) echo "用法: sh nwrt/scripts/sync-upstream.sh --init | --check | --merge"; exit 2 ;;
 esac
 
-PIN=$(sed -n 's/^PIN_FLYFISH_6_18_NSS=//p' nwrt/baseline.env | head -1)
+PIN=$(sed -n 's/^PIN_FLYFISH_6_18_NSS=//p' nwrt/baseline.env | head -1) || true
 if [ -n "${UPSTREAM_HEAD_OVERRIDE:-}" ]; then
   UP="$UPSTREAM_HEAD_OVERRIDE"
 else

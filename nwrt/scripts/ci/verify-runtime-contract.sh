@@ -26,7 +26,7 @@ grep -q "/ztjm/$P.htm" "$R/www/ztjm.html" || { echo "::error::跳转页没烤成
 [ -s "$R/www/ztjm/$P.htm" ] || { echo "::error::最新主题界面 /ztjm/$P.htm 不在"; exit 1; }
 [ -s "$Z/css/cascade.css" ] || { echo "::error::界面引用的 css/cascade.css 不在"; exit 1; }
 [ -s "$Z/js/ztjm.js" ] || { echo "::error::界面引用的 js/ztjm.js 不在"; exit 1; }
-BAD=$(find "$Z" -maxdepth 1 -name '*.htm' ! -name 'login.htm' | head -1)
+BAD=$(find "$Z" -maxdepth 1 -name '*.htm' ! -name 'login.htm' | head -1) || true
 [ -z "$BAD" ] || { echo "::error::6.18 混入业务htm($BAD)会白屏"; exit 1; }
 
 # ── R177 · 主题版本可查 + 适用 6.18 + 长稳零新增常驻 ──────────────────
@@ -34,12 +34,12 @@ BAD=$(find "$Z" -maxdepth 1 -name '*.htm' ! -name 'login.htm' | head -1)
 grep -q 'ZTJM_THEME_VER=' "$R/etc/ztjm-release" || { echo "::error::缺 ZTJM_THEME_VER（不知道这版固件装的是哪个主题版本）"; exit 1; }
 grep -q 'ZTJM_KERNEL=6.18' "$R/etc/ztjm-release" || { echo "::error::主题内核标识不是 6.18（不适用于本系统）"; exit 1; }
 if [ "${ZTJM_REQUIRE_LATEST:-1}" = 1 ] && [ "${ZTJM_LATEST_OK:-0}" = 1 ]; then
-  VT="$(sed -n 's/^ZTJM_PKG_TAG=//p' "$R/etc/ztjm-release" | head -1)"
+  VT="$(sed -n 's/^ZTJM_PKG_TAG=//p' "$R/etc/ztjm-release" | head -1)" || true
   [ "$VT" = "${ZTJM_LATEST_TAG:-}" ] || { echo "::error::固件主题 tag '$VT' ≠ 主题仓最新 '${ZTJM_LATEST_TAG:-}'"; exit 1; }
   echo "[R177] ✅ 主题为编译前核验过的最新版 $VT（可拉取/可落地/适用6.18）"
 fi
 # 新版本若偷偷引入 procd 常驻，长时间跑会吃内存 → 编译期拦下
-RES="$(grep -rl 'USE_PROCD=1\|procd_set_param respawn' "$Z" "$R/etc/init.d" 2>/dev/null | head -3)"
+RES="$(grep -rl 'USE_PROCD=1\|procd_set_param respawn' "$Z" "$R/etc/init.d" 2>/dev/null | head -3)" || true
 [ -z "$RES" ] || { echo "::error::主题/固件 init.d 出现常驻守护 $RES（长稳红线）"; exit 1; }
 echo "[R177] ✅ 主题版本可查 / 6.18 适用 / 零新增常驻（长时间用有据可依）"
 # ── R178 · 安装包能装好、能正常使用（不缺件 / 可执行 / 不抢主题 / 不瞎编速率） ──
@@ -56,7 +56,7 @@ for q in usr/sbin/ztjm-role usr/sbin/ztjm-update www/cgi-bin/ztjm-role \
          www/cgi-bin/ztjm-data www/www/cgi-bin/ztjm-data etc/init.d/ztjm-role; do
   [ -x "$R/$q" ] || echo "::warning::$q 无可执行位（落地脚本已 chmod 755，git 索引需保留）"
 done
-STEAL="$(grep -rlE 'uci[[:space:]]+(-q[[:space:]]+)?set.*(mediaurlbase|index_page)|option[[:space:]]+index_page' "$R/etc/uci-defaults" 2>/dev/null | head -3)"
+STEAL="$(grep -rlE 'uci[[:space:]]+(-q[[:space:]]+)?set.*(mediaurlbase|index_page)|option[[:space:]]+index_page' "$R/etc/uci-defaults" 2>/dev/null | head -3)" || true
 [ -z "$STEAL" ] || { echo "::error::uci-defaults 抢主题/入口 $STEAL（R282 约定只由 luci-fix 设）"; exit 1; }
 grep -q "var NA = '--'" "$Z/ztjm.js" || { echo "::error::ztjm.js 无 NA='--' 口径（取不到会瞎编速率）"; exit 1; }
 grep -q 'exec /www/cgi-bin/ztjm-data' "$R/www/www/cgi-bin/ztjm-data" || { echo "::error::转发层没 exec 真 CGI（实时数据全 --）"; exit 1; }
