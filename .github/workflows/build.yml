@@ -1013,7 +1013,7 @@ jobs:
             echo "[rootfs] R425 四链实证：并发+ccache+桥/STP+luci ✅"
             for q in "uci -q set system.nwrt_green.trigger='none'" "uci -q set system.nwrt_traffic.trigger='netdev'" "uci -q set system.nwrt_traffic.mode='link tx rx'"; do grep -qF "$q" "$_D" || { echo "::error::R428 缺备份 LED UCI 键 $q"; exit 1; }; done
             for q in 'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' 'echo 0 > "$R/link"'; do grep -qF "$q" "$ROOT/etc/init.d/nwrt-led-wifi" || { echo "::error::R428 缺 LED netdev 绑定键 $q"; exit 1; }; done
-            grep -qF 'printf '%s\n' "$IFC" > "$R/device_name"' "$ROOT/etc/hotplug.d/net/90-nwrt-led-wifi" || { echo "::error::R428 缺 hotplug device_name 回填"; exit 1; }
+            grep -qF '"$IFC" > "$R/device_name"' "$ROOT/etc/hotplug.d/net/90-nwrt-led-wifi" || { echo "::error::R428 缺 hotplug device_name 回填"; exit 1; }
             echo "[rootfs] R428 LED 实证：UCI config led 两段 + S98 netdev 预挂 + hotplug 回填 ✅"
             _LI="$ROOT/etc/init.d/nwrt-led-wifi"; _LH="$ROOT/etc/hotplug.d/net/90-nwrt-led-wifi"
             for q in 'echo none > "$G/trigger"' 'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' 'echo 0 > "$R/link"'; do grep -qF "$q" "$_LI" || { echo "::error::R429 闪黄灯分路缺键 $q"; exit 1; }; done

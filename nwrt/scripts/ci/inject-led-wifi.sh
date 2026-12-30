@@ -29,13 +29,16 @@ for q in 'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' \
          'echo 50 > "$R/interval"' 'R428 netdev 预挂'; do
   grep -qF "$q" "$SRC/led-wifi.initd" || { echo "::error::R428 LED initd 缺备份形态键 $q"; exit 1; }
 done
-grep -qF 'printf '%s\n' "$IFC" > "$R/device_name"' "$SRC/led-wifi.hotplug" \
+# 🔴 R430 · #74 拒编真因：旧写法 'printf '%s\n' ...' 被 shell 拼成 printf %s\n ...，
+#   与 hotplug 真实行 printf '%s\n' ... 永远对不上 → 9 套全在注入步被自己拒编。
+#   改为不含嵌套单引号的字面子串，grep -qF 真能命中。
+grep -qF '"$IFC" > "$R/device_name"' "$SRC/led-wifi.hotplug" \
   || { echo "::error::R428 LED hotplug 缺 device_name 回填（VAP 出现也不闪）"; exit 1; }
 # 🔴 R429 闪黄灯必要条件：绿 none/常亮不闪 + 红 netdev 随包亮灭 = 红绿同亮视觉黄
-for q in 'echo none > "$G/trigger"' 'printf '%s\n' "$(max_b "$G")" > "$G/brightness"' \
+for q in 'echo none > "$G/trigger"' '"$(max_b "$G")" > "$G/brightness"' \
          'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' 'echo 0 > "$R/link"'; do
   grep -qF "$q" "$SRC/led-wifi.initd" || { echo "::error::R429 闪黄灯分路缺键 $q（绿红合成黄被破坏）"; exit 1; }
 done
 grep -qF 'echo none > "$G/trigger"' "$SRC/led-wifi.hotplug" \
   || { echo "::error::R429 hotplug 未保绿常亮（会闪绿灯而非黄灯）"; exit 1; }
-echo "[led] R186/R428/R429 PASS：绿常亮不闪 + 红 netdev 随包亮灭 = 红+绿同亮闪黄灯（零常驻）"
+echo "[led] R186/R428/R429/R430 PASS：绿常亮不闪 + 红 netdev 随包亮灭 = 红+绿同亮闪黄灯（零常驻）"

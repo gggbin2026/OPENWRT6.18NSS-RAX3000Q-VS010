@@ -2034,6 +2034,21 @@ ck('㊿·R429 全仓消歧：旧「黄绿交替/S98 守护管理」退役 + 三�
    and 'echo timer' not in _i.replace('R186','').replace('R428','').replace('R429','')
    and 'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
 
+# ── ㊿·R430 #74 拒编真因修复：护栏字面串执行级自洽 ──────────────
+_j=rd('nwrt/scripts/ci/inject-led-wifi.sh'); _i2=rd('nwrt/scripts/ci/led-wifi.initd'); _h2=rd('nwrt/scripts/ci/led-wifi.hotplug')
+ck('㊿·R430 #74 真因修复：三处嵌套单引号 grep -qF 回正为可命中的字面子串',
+   "grep -qF 'printf '" not in _j and "grep -qF 'printf '" not in y
+   and '"$IFC" > "$R/device_name"' in _j and '"$IFC" > "$R/device_name"' in y
+   and '"$(max_b "$G")" > "$G/brightness"' in _j
+   and '"$IFC" > "$R/device_name"' in _h2 and '"$(max_b "$G")" > "$G/brightness"' in _i2
+   and '9.24' in rd('最新配置清单-R408.md') and '## R430' in _main and 'R430' in rd('README.md'))
+ck('㊿·R430 护栏引号自洽防回归：所有 grep -qF 单引号行均为偶数引号 + 闪黄灯/R428 键不破',
+   all(l.count("'")%2==0 for l in (_j+'\n'+y).splitlines() if "grep -qF '" in l)
+   and all(k in _j for k in ('R428 LED hotplug 缺 device_name 回填','R429 闪黄灯分路缺键','R429 hotplug 未保绿常亮'))
+   and all(k in y for k in ('R428 LED 实证','R429 闪黄灯实证','R429 闪黄灯分路缺键'))
+   and '/etc/ztjm/user-config' in rd('nwrt/scripts/ci/apply-mode-profile.sh')
+   and 'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
+
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY
