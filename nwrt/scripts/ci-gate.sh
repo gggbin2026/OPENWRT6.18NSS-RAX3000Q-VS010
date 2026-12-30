@@ -2005,7 +2005,7 @@ _a=rd('nwrt/scripts/ci/apply-mode-profile.sh'); _i=rd('nwrt/scripts/ci/led-wifi.
 ck('㊿·R428 备份 LED UCI 形态落地：config led 两段 + netdev + mode link tx rx + sysfs 颜色解析',
    all(k in _a for k in ("uci -q set system.nwrt_traffic.trigger='netdev'","uci -q set system.nwrt_traffic.mode='link tx rx'",
       "uci -q set system.nwrt_green.trigger='none'",'/sys/class/leds/*','phy0-ap0','R428 LED 备份形态实证'))
-   and all(k in y for k in ('CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y','R428 LED OK',
+   and all(k in y for k in ('CONFIG_LEDS_TRIGGER_NETDEV=y','R431 LED OK',
       "uci -q set system.nwrt_traffic.mode='link tx rx'",'R428 LED 实证'))
    and '9.22' in rd('最新配置清单-R408.md') and '## R428' in _main and 'R428' in rd('README.md'))
 ck('㊿·R428 S98 预挂与 hotplug 回填边界：零常驻 / link=0 tx=rx=1 / 开机不闪 / 可改可保存不破',
@@ -2048,6 +2048,25 @@ ck('㊿·R430 护栏引号自洽防回归：所有 grep -qF 单引号行均为�
    and all(k in y for k in ('R428 LED 实证','R429 闪黄灯实证','R429 闪黄灯分路缺键'))
    and '/etc/ztjm/user-config' in rd('nwrt/scripts/ci/apply-mode-profile.sh')
    and 'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' in _frag)
+
+# ── ㊿·R431 #75 拒编真因修复：内核符号落点回正 ──────────────────
+_kc=rd('nwrt/board/baselines/flyfish-6.18-nss/upstream/config-6.18')
+ck('㊿·R431 #75 真因修复：CONFIG_LEDS_TRIGGER_NETDEV=y 落在 target config 模板、顶层 .config 断言退役',
+   'CONFIG_LEDS_TRIGGER_NETDEV=y' in _kc
+   and "grep -qxF 'CONFIG_LEDS_TRIGGER_NETDEV=y' target/linux/qualcommax/config-6.18" in y
+   and 'R431 LED OK' in y and 'R431 LED netdev 内核模板缺' in y
+   and 'R428 LED netdev 内核符号被二次 defconfig 规整掉' not in y
+   and "grep -qxF 'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' .config" not in y
+   and '# CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y   ← 仅历史留痕' in _frag
+   and "CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y" in _frag
+   and "pin 'config-6.18'" in rd('nwrt/scripts/ci/inject-pinned-upstream.sh')
+   and '9.25' in rd('最新配置清单-R408.md') and '## R431' in _main and 'R431' in rd('README.md'))
+ck('㊿·R431 内核 .config 合并实证 + R428/R429/R430 链不破',
+   'R431 内核 .config 实证' in y and 'R431 内核 .config 未带入' in y
+   and '暂未定位 build_dir kernel .config' in y
+   and all(k in y for k in ('R428 LED 实证','R429 闪黄灯实证','"$IFC" > "$R/device_name"','R417 测速链 OK'))
+   and all(k in rd('nwrt/scripts/ci/inject-led-wifi.sh') for k in ('R428 LED hotplug 缺 device_name 回填','R429 闪黄灯分路缺键'))
+   and '/etc/ztjm/user-config' in rd('nwrt/scripts/ci/apply-mode-profile.sh'))
 
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)

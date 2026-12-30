@@ -221,6 +221,10 @@ CONFIG_IRQ_MSI_LIB=y
 CONFIG_IRQ_WORK=y
 # CONFIG_KPSS_XCC is not set
 CONFIG_LEDS_TLC591XX=y
+# R431 · #75：内核 netdev LED trigger（无线流量闪黄灯的内核能力）。
+#   OpenWrt 顶层 .config 的 CONFIG_KERNEL_LEDS_TRIGGER_NETDEV 无 Config-kernel.in 定义，
+#   二次 defconfig 会静默规整掉；真值必须落在 target config 模板，由 kconfig.pl 合进内核 .config。
+CONFIG_LEDS_TRIGGER_NETDEV=y
 CONFIG_LIBFDT=y
 CONFIG_LOCK_DEBUGGING_SUPPORT=y
 CONFIG_LOCK_SPIN_ON_OWNER=y

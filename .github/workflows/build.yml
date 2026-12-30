@@ -866,8 +866,12 @@ jobs:
           grep -qxF 'CONFIG_PACKAGE_iperf3=y' .config || { echo "::error::R221-T iperf3 未进 .config（主题包测速会报「固件未安装 iperf3」）"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_jsonfilter=y' .config || { echo "::error::R221-T jsonfilter 未进 .config（iperf3 -J 的 Mbps 无法精确解析）"; exit 1; }
           echo "[assemble] R221-T 测速链 OK：iperf3=y + jsonfilter=y（点测速时单次 3s 单流，零常驻）"
-          grep -qxF 'CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y' .config || { echo "::error::R428 LED netdev 内核符号被二次 defconfig 规整掉（无线流量闪灯失效）"; exit 1; }
-          echo "[assemble] R428 LED OK：CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y（备份 netdev 形态落点）"
+          # 🔴 R431 · #75 真因：顶层 .config 的 CONFIG_KERNEL_* 只对 Config-kernel.in
+          #   定义过的符号有效，LEDS_TRIGGER_NETDEV 无对应定义 → 二次 defconfig 静默规整掉。
+          #   真值由 Feeds 前 critical 写回的 target/linux/qualcommax/config-6.18 承载。
+          grep -qxF 'CONFIG_LEDS_TRIGGER_NETDEV=y' target/linux/qualcommax/config-6.18 \
+            || { echo "::error::R431 LED netdev 内核模板缺 CONFIG_LEDS_TRIGGER_NETDEV=y（无线流量闪灯失效）"; exit 1; }
+          echo "[assemble] R431 LED OK：target config-6.18 已固化 CONFIG_LEDS_TRIGGER_NETDEV=y（备份 netdev 形态落点）"
           # 🔴 R416 · 界面取数链（仿 U-Boot AP / 网桥界面 13 段真值）依赖闭环：
           #   主题仓 ztjm.js → /cgi-bin/ztjm-data → iw station dump / iwinfo / uci / jsonfilter。
           #   三源已写 iw/iwinfo/ubus/jsonfilter=y，这里在二次 defconfig 后钉死，
@@ -900,6 +904,15 @@ jobs:
           GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
           make defconfig 2>&1 | tail -30
+          # R431 内核 config 合并实证：定位到才硬验（找不到属早期正常，仅 warning）
+          _KCFG=$(find build_dir -maxdepth 5 -type f -path '*/linux-*/.config' 2>/dev/null | head -1)
+          if [ -n "$_KCFG" ]; then
+            grep -qxF 'CONFIG_LEDS_TRIGGER_NETDEV=y' "$_KCFG" \
+              || { echo "::error::R431 内核 .config 未带入 LED netdev trigger（闪黄失效）"; exit 1; }
+            echo "[kernel] R431 内核 .config 实证：CONFIG_LEDS_TRIGGER_NETDEV=y ✅"
+          else
+            echo "::warning::R431 暂未定位 build_dir kernel .config（编译早期属正常），模板已由 Assemble 钉死"
+          fi
           set -o pipefail
           LOG=/tmp/vs010-6.18-build.log
           : > "$LOG"
@@ -951,7 +964,6 @@ jobs:
               grep -qF "option htmode 'HE40'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 2.4G 未固化 HE40"; exit 1; }
               echo "[rootfs] R415 出厂默认实证：wireless HE160/HE40（仅默认值，运行期不锁） ✅"
               # 🔴 R415 边界：WDS 只开 5G / AP 双频全开只作【出厂默认】；用户后台可改可保存。
-              #   产物层逐段实证 radio + iface 的 disabled，只验编译期默认文件，不进运行期。
               case "${{ matrix.mode }}" in ap) D24=0 ;; wds-master|wds-client) D24=1 ;; *) D24=0 ;; esac
               python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-dualband.py" "$ROOT/etc/config/wireless" "$D24" \
                 || { echo "::error::R408 补记 产物 rootfs 双频开闭与模式不符（WDS 只开 5G / AP 双频全开）"; exit 1; }
@@ -968,24 +980,20 @@ jobs:
             grep -q 'ztjm-entry' "$ROOT/www/index.html" || { echo "::error::R221-Q 产物 rootfs 的 /www/index.html 未指向分流 CGI"; exit 1; }
             echo "[rootfs] R221-Q 产物层实证：34 项关键件 + ztjm-entry 根入口 + S02 自愈都在固件里 ✅"
             fi
-          # 🔴 R221-X：openssl / S97 由软诊断升为**产物层硬断言**。
                               for q in usr/bin/openssl etc/init.d/nwrt-wifi-heal; do
             [ -s "$ROOT/$q" ] || { echo "::error::R221-X 产物 rootfs 缺 $q（openssl-util / S97 没进固件，密码校验或无线自愈必然失效）"; exit 1; }
           done
           [ -L "$ROOT/etc/rc.d/S97nwrt-wifi-heal" ] || { echo "::error::R221-X 产物 rootfs 缺 S97 软链（开机不自愈）"; exit 1; }
           echo "[rootfs] R221-X 实证：usr/bin/openssl + S97 无线自愈（含软链）都在固件里 ✅"
-          # 🔴 R421 · 网页界面 + 无线 VAP 两链产物层实证（#R421 串口实机两问题）
           [ -L "$ROOT/etc/rc.d/S50uhttpd" ] || { echo "::error::R421 产物 rootfs 缺 S50uhttpd 开机自启软链（apk 镜像无 postinst，网页界面/CGI 全断）"; exit 1; }
           [ "$(readlink "$ROOT/etc/rc.d/S50uhttpd")" = '../init.d/uhttpd' ] || { echo "::error::R421 S50uhttpd 软链目标错误"; exit 1; }
           grep -qF 'svc_enable uhttpd' "$ROOT/etc/init.d/nwrt-entry-heal" || { echo "::error::R421 S02 缺 uhttpd/rpcd 幂等 enable 兜底"; exit 1; }
           grep -qF '/sbin/wifi detect' "$ROOT/etc/init.d/nwrt-wifi-heal" || { echo "::error::R421 S97 缺 wifi detect 驱动 path 回填"; exit 1; }
           grep -qF 'R421 VAP 已落地' "$ROOT/etc/init.d/nwrt-wifi-heal" || { echo "::error::R421 S97 缺 VAP 有限重试"; exit 1; }
           echo "[rootfs] R421 双链实证：S50uhttpd 自启 + S02 enable 兜底 + S97 path 回填/有限重试 ✅"
-          # 🔴 R422 · 5.4.213 备份形态产物层实证（无线启动 + 界面取数契约）
           [ -s "$ROOT/etc/rc.local" ] || { echo "::error::R422 产物 rootfs 缺 /etc/rc.local（备份形态 wifi up 开机保险没进固件）"; exit 1; }
           grep -qF 'sleep 10' "$ROOT/etc/rc.local" || { echo "::error::R422 rc.local 缺延时（射频 probe 未就绪就 wifi up）"; exit 1; }
           grep -qF 'wifi up' "$ROOT/etc/rc.local" || { echo "::error::R422 rc.local 缺 wifi up"; exit 1; }
-          # 匿名 iface 契约只对 mode 轨（编译期固化的 wireless）；suite 轨无线由 wifi config 生成具名段，不误伤。
           if [ "$PKG_TRACK" = "mode" ]; then
             ! grep -qE "^config[[:space:]]+wifi-iface[[:space:]]+'" "$ROOT/etc/config/wireless" \
               || { echo "::error::R422 产物 wireless 混入具名 wifi-iface（主题 CGI @wifi-iface[N] 枚举为 0，界面数值全 --）"; exit 1; }
@@ -993,7 +1001,6 @@ jobs:
               || { echo "::error::R422 产物 wireless 匿名 iface 段数不是 2"; exit 1; }
           fi
           echo "[rootfs] R422 备份形态实证：rc.local sleep 10 + wifi up + 匿名 iface 契约（界面可枚举）✅"
-          # 🔴 R423~R425 备份比对产物层实证：仅 mode 轨（配置全由本仓固化），suite 轨不误伤
           if [ "$PKG_TRACK" = "mode" ]; then
             _U="$ROOT/etc/config/uhttpd"; _D="$ROOT/etc/uci-defaults/99-nwrt-mode-profile"
             for q in "option home '/www'" "option max_requests '8'" "option max_connections '200'" "option max_requests_per_source '4'" \
@@ -1021,7 +1028,6 @@ jobs:
             grep -qF "uci -q set system.nwrt_traffic.name='无线数据·闪黄（红+绿合成）'" "$_D" || { echo "::error::R429 UCI 段名仍用旧'黄绿交替'口径"; exit 1; }
             echo "[rootfs] R429 闪黄灯实证：绿 none 常亮不闪 + 红 netdev 随包亮灭 = 红绿同亮视觉黄 ✅"
           fi
-          # 🔴 R417 用户定调「文件传输插件要装上并保证能正常使用」：R221-R 软诊断升硬断言。
                               [ -s "$ROOT/www/luci-static/resources/view/system/filebrowser.js" ] \
             || { echo "::error::R417 产物 rootfs 缺 filebrowser ucode 页面（文件传输插件装了但用不了）"; exit 1; }
           grep -rq 'filebrowser' "$ROOT/usr/share/luci/menu.d" 2>/dev/null \
@@ -1029,7 +1035,6 @@ jobs:
           [ -s "$ROOT/www/cgi-bin/luci" ] \
             || { echo "::error::R417 产物 rootfs 缺 /www/cgi-bin/luci（LuCI 路由断了，文件传输入口 404）"; exit 1; }
           echo "[rootfs] R417 文件传输实证：ucode 页面 + 菜单 + /cgi-bin/luci 路由三件齐 ✅"
-          # R221-T · 产物层测速能力实证（此前只验 .config，没验 make 出来的根文件系统）
           [ -s "$ROOT/usr/bin/iperf3" ] || { echo "::error::R221-T 产物 rootfs 缺 usr/bin/iperf3（测速能力没进固件）"; exit 1; }
           # 🔴 R417：jsonfilter 升硬断言（测速 -J 的 sum_received/sum_sent 精确解析靠它）；
           [ -s "$ROOT/usr/bin/jsonfilter" ] || { echo "::error::R417 产物 rootfs 缺 usr/bin/jsonfilter（测速 -J 解析降级，点测速数值不准）"; exit 1; }

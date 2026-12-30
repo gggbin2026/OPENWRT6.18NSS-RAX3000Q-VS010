@@ -41,6 +41,16 @@
 > 业务真值后 commit）；**不覆盖整份 `/etc/config/network`、不写 radio 探测段**，避开 6.18 DSA 与
 > R221-X 的射频时序坑。**R405 设计时的时点实证 v1.0.61 只作历史留痕、非现行判据**；
 > 现行轨由本轮清单 schema 判定，唯一现行判据见 **[`最新配置清单-R408.md`](最新配置清单-R408.md)**。
+> **R431 现行补充（#75 编译失败修复 · 内核 netdev trigger 落点回正）**：线上在 Assemble 二次
+> defconfig 后报 `R428 LED netdev 内核符号被二次 defconfig 规整掉`，9 套全拒。真因是
+> `CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y` 写在顶层 .config，而 OpenWrt `config/Config-kernel.in`
+> 没有对应 `KERNEL_` 定义 → `make defconfig` 静默规整掉未知符号，**断言钉在一个不可能成立的符号上**。
+> R431 把真值落回本仓 baseline 存档 `nwrt/board/baselines/.../upstream/config-6.18` 的
+> **`CONFIG_LEDS_TRIGGER_NETDEV=y`**（`inject-pinned-upstream.sh` 在 Feeds 前 `critical` 强制写回
+> `target/linux/qualcommax/config-6.18`，由 `kconfig.pl` 合进内核 .config）；Assemble 改验模板，
+> 编译步加内核 .config 合并实证（找不到只 warning、不拒编），fragment 旧行降为历史留痕注释。
+> 门禁 ㊿·R431 两键（**407/407**）；闪黄灯/ netdev 相位、R428/R429/R430 全部真值、
+> 编译链与 5.4 式发布链一字未动；主题仓、5.4 仓零改动，详见清单 9.25。
 > **R430 现行补充（#74 编译失败修复 · 护栏字面串执行级自洽）**：线上 `dd045fd` 的 9 套 build
 > 全挂在注入步 `R428 LED hotplug 缺 device_name 回填（VAP 出现也不闪）`，2m11s 拒编、未进 make。
 > 真因是 `inject-led-wifi.sh` 与两份 build.yml 产物层共 3 处
