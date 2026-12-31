@@ -809,13 +809,27 @@ jobs:
         run: |
           # ★ R181 参考 5.4 r29.65ak：仓内 86MB 离线包先装配进 dl/，清掉残留 .dl 锁，
           #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
+          # 🔴 R437 / #78 真因根治：9 套并发撞官方源致 2 套 ath11k-firmware tarball
+          #   下载失败，旧链只 warning 继续 → 2 小时后编译步炸 8 条 make 级联 Error。
+          #   现改为：失败即多镜像兜底 + sha256 校验 + make download -j1 复核，
+          #   仍失败在下载步 ::error:: 早停（明确缺件名），绝不拖进 make world。
           sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+          set -o pipefail
           if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
             echo "[dl] make download 完成"
           else
             echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
             grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || exit 1
+            if make download -j1 2>&1 | tee -a /tmp/nwrt-download.log | tail -80; then
+              echo "[dl] R437 兜底后 make download -j1 完成（关键源码包已拉齐）"
+            else
+              echo "::error::R437 关键源码包仍未拉齐：禁止进编译（旧链会拖 2 小时才炸，这里直接给缺件名）"
+              grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|404|503|unable' /tmp/nwrt-download.log | tail -40 || true
+              exit 1
+            fi
           fi
+          set +o pipefail
 
       - name: Assemble .config
         if: steps.gate.outputs.go == 'true'
@@ -908,9 +922,8 @@ jobs:
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
-          # 🔴 R432/R433：删重复 defconfig 管道（#76 静默判红）；所有探测型赋值统一
-          #   `|| true`（#77 实证：find build_dir 不存在 → rc=1 被 -eo pipefail 静默杀）。
-          #   .config 由 Assemble 步两次 defconfig 产出，本步直接进 make。详见 §9.26/§9.27。
+          # 🔴 R432/R433：删重复 defconfig 管道；探测型赋值统一 `|| true`（#77 实证）。
+          #   .config 由 Assemble 步产出，本步直接进 make。详见 §9.26/§9.27。
           echo "[compile] R432 .config 由 Assemble 步两次 defconfig 生成，本步不重复 defconfig"
           # R431 内核 config 合并实证：定位到才硬验（找不到属早期正常，仅 warning）
           _KCFG=$(find build_dir -maxdepth 5 -type f -path '*/linux-*/.config' 2>/dev/null | head -1) || true
@@ -929,6 +942,8 @@ jobs:
           else
             echo "[compile] 首轮失败：再装配一次仓内离线包并 -j1 降级重试"
             sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+            # R437 下载兜底（保留三次重试语义）
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true
             if make -j1 2>&1 | tee -a "$LOG"; then
               echo "[compile] -j1 重试成功"
             elif make -j1 V=s 2>&1 | tee -a "$LOG"; then

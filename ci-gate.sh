@@ -2146,6 +2146,25 @@ ck('㊿·R435 装配链不破：11 文件/34 项分流/13 段/R431~R434 全在',
       'R432 .config 由 Assemble 步两次 defconfig 生成','R428 LED 实证','R429 闪黄灯实证'))
    and 'R432 二次 defconfig 失败（含 wds-ap.fragment）' in rd('nwrt/scripts/ci/assemble-config.sh')
    and '上游底板内核版本守卫' in rd('nwrt/scripts/ci/inject-pinned-upstream.sh'))
+# ── ㊿·R437 #78 真因根治：下载失败早停 + 多镜像兜底（不再拖 2 小时到 make world）──
+_pf=rd('nwrt/scripts/ci/prefetch-dl-critical.sh')
+ck('㊿·R437 关键源码包兜底脚本在链 + 下载步/编译步双调用 + 失败早停',
+   ex('nwrt/scripts/ci/prefetch-dl-critical.sh')
+   and all(k in _pf for k in ('sources.openwrt.org','mirror2.openwrt.org','sources.cdn.openwrt.org',
+      'PKG_HASH','sha256sum','::error::R437','/tmp/nwrt-download.log','curl -fsSL --retry'))
+   and y.count('prefetch-dl-critical.sh') == 2
+   and 'prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || exit 1' in y
+   and 'R437 关键源码包仍未拉齐' in y
+   and '[dl] R437 兜底后 make download -j1 完成' in y
+   and 'set -o pipefail' in y.split('Download sources')[1].split('Assemble .config')[0]
+   and '9.30' in rd('最新配置清单-R408.md') and '## R437' in _main and 'R437' in rd('README.md'))
+ck('㊿·R437 装配/编译链不破：R431~R435 全在 + 两份一致 + 不新增静默点',
+   all(k in y for k in ('R432 .config 由 Assemble 步两次 defconfig 生成',
+      'R431 内核 .config 实证','R428 LED 实证','R429 闪黄灯实证',
+      'R435 ip-full=y','check-ztjm-data-chain.sh" "$ROOT" || exit 1'))
+   and '|| true' in _pf.split('SRC=')[1][:200]
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

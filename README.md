@@ -687,3 +687,20 @@ README 与四份清单/契约列为**固定文件**，覆盖脚本、日志合�
 不拉主题仓源码。用 main 真包跑三模式全链 30/30 PASS。本轮补三处护栏：取数链实证
 真接 rc、`ip-full`（R413 网络页接口/路由真值）、`authed`/`ports`/`operstate` 契约字段与
 `?v=` 页面资源落点。详见 `最新配置清单-R408.md` §9.29。
+
+## R437 · #78 编译失败根治：源码包「编译前拉齐 + 多镜像兜底 + 失败早停」
+
+#78 的 13 个 job 里 7 套成功、2 套（`mr3000d-ci/wds-master`、`vs010/wds-client`）
+挂在「编译」步，8 条 error 全是同一条级联：`dl/ath11k-firmware-2024.10.14~15f05012.tar.zst`
+下载失败 → `package/firmware/ath11k-firmware/compile Error 1` → `world Error 2`。
+9 套并发各自撞官方源，2 套被限流；旧 `Download sources` 步只 `::warning::` 继续，
+真失败拖到 2 小时后的 make world 才炸。**R435 补丁已上传成功且生效**（线上
+`95d19cd` 与 R435 树零差异，7 个成功 job 的 24 step 全绿），与本次失败无关。
+
+修法：新增 `nwrt/scripts/ci/prefetch-dl-critical.sh`——从下载日志解析失败包 +
+叠加编译树关键包 PKG_SOURCE，按三个官方 sources 镜像与 `PKG_SOURCE_URL` 逐个
+curl 重试、`PKG_HASH` 为 64 位 sha256 时严格校验；`Download sources` 失败即调兜底
+并 `make download -j1` 复核，仍缺件在**下载步** `::error::R437` 早停并打印缺件名；
+编译步首轮失败也复用同一脚本（不硬拒编，保留三次重试语义）。门禁 R437 两键、
+清单 §9.30、两份 build.yml / ci-gate / CHECKSUMS 同步。R431~R435 链、拉包/装配/
+发布链、主题仓、5.4 仓一字未动。
