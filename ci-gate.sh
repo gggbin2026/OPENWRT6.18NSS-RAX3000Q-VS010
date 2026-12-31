@@ -2128,6 +2128,24 @@ ck('㊿·R434 守卫不破 R104/R431/R432/R433 链 + 探测赋值免疫',
    and 'R432 二次 defconfig 失败（含 wds-ap.fragment）' in rd('nwrt/scripts/ci/assemble-config.sh')
    and 'R432 .config 由 Assemble 步两次 defconfig 生成' in y
    and all(k in y for k in ('R431 内核 .config 实证','R428 LED 实证','R429 闪黄灯实证')))
+
+# ── ㊿·R435 主题仓 R413~R416 适配：取数链护栏真接 rc + 新增真值件 ──
+_dc=rd('nwrt/scripts/ci/check-ztjm-data-chain.sh'); _is=rd('nwrt/scripts/ci/ztjm-install-suite.sh')
+ck('㊿·R435 主题仓更新适配：取数链真接 rc / ip-full 三层落点 / 新契约字段',
+   'check-ztjm-data-chain.sh" "$ROOT" || exit 1' in y
+   and "grep -qxF 'CONFIG_PACKAGE_ip-full=y' .config" in y
+   and 'R435 ip-full=y' in y
+   and '/usr/libexec/ip-full' in _dc and '_found_ip' in _dc
+   and all(k in _dc for k in ("'authed'", "'ports'", "'operstate'", '_refs'))
+   and '9.29' in rd('最新配置清单-R408.md') and '## R435' in _main and 'R435' in rd('README.md'))
+ck('㊿·R435 装配链不破：11 文件/34 项分流/13 段/R431~R434 全在',
+   'www/cgi-bin/ztjm-entry' in _is and 'R407 模式包装机完成' in _is
+   and "'wireless'" in _dc and 'R422 备份形态契约' in _dc
+   and 'R434 上游底板内核与命名锚点一致' in rd('nwrt/scripts/ci/inject-pinned-upstream.sh')
+   and all(k in y for k in ('R431 内核 .config 实证',
+      'R432 .config 由 Assemble 步两次 defconfig 生成','R428 LED 实证','R429 闪黄灯实证'))
+   and 'R432 二次 defconfig 失败（含 wds-ap.fragment）' in rd('nwrt/scripts/ci/assemble-config.sh')
+   and '上游底板内核版本守卫' in rd('nwrt/scripts/ci/inject-pinned-upstream.sh'))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

@@ -879,7 +879,12 @@ jobs:
           for q in iw iwinfo jsonfilter ubus uhttpd-mod-ubus; do
             grep -qxF "CONFIG_PACKAGE_$q=y" .config || { echo "::error::R416 取数链依赖 CONFIG_PACKAGE_$q 未进 .config（界面速率/频段/信号读不出来）"; exit 1; }
           done
-          echo "[assemble] R416 取数链 OK：iw/iwinfo/jsonfilter/ubus/uhttpd-mod-ubus 五件 =y"
+                    echo "[assemble] R416 取数链 OK：iw/iwinfo/jsonfilter/ubus/uhttpd-mod-ubus 五件 =y"
+          # 🔴 R435 · 主题仓 R413 新增 net_interfaces()/net_routes()：ip -4 addr/route + awk
+          #   取真值。ip-full 由 pinned ci-common.config 的 CONFIG_PACKAGE_ip-full=y 提供
+          #   （iproute2 ALTERNATIVES:=300:/sbin/ip:/usr/libexec/ip-full），此处钉死不漂移。
+          grep -qxF 'CONFIG_PACKAGE_ip-full=y' .config || { echo "::error::R435 ip-full 未进 .config（主题仓 R413 网络页接口/路由表永远 --）"; exit 1; }
+          echo "[assemble] R435 ip-full=y：R413 网络页接口/路由真值可读 ✅"
           # 🔴 R417：rpcd 是 /usr/libexec/rpcd/ztjm 的注册守护进程（luci-base 依赖会 select，
           #   但二次 defconfig 后必须钉死）；缺它则 ubus 无 ztjm 对象，点测速直接「未取到结果」。
           grep -qxF 'CONFIG_PACKAGE_rpcd=y' .config || { echo "::error::R417 rpcd 未进 .config（ubus 对象 ztjm 注册不了，测速按钮点了不出值）"; exit 1; }
@@ -1092,8 +1097,8 @@ jobs:
           else
             echo "[rootfs] R417 suite 轨：主题包自带 ztjm-role 全套，本仓不注入补链文件"
           fi
-          # 🔴 R416 · 界面取数链实证：编译末尾证明「能读到」，不让刷完才发现数值全是 --。
-          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-ztjm-data-chain.sh" "$ROOT"
+          # 🔴 R416/R435 取数链实证：真接 rc，防「数值全 --」只成 annotation
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-ztjm-data-chain.sh" "$ROOT" || exit 1
 
           else
             echo "::warning::R221-Q 未定位到 build_dir/root-*（上游目录布局变化），跳过产物层断言；编译期 files/ 回读仍全绿"

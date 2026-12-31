@@ -56,15 +56,25 @@ for spec in 'iw:/usr/sbin/iw:/usr/bin/iw' 'iwinfo:/usr/sbin/iwinfo:/usr/bin/iwin
   IFS=$OLDIFS
   [ "$found" = 1 ] || bad "产物 rootfs 缺采集命令 $name（对应字段永远 --）"
 done
-# busybox applet：awk / ip / brctl / date / df / uname / sed / grep 全由它提供
-[ -x "$ROOT/bin/busybox" ] || bad "产物 rootfs 缺 /bin/busybox（CGI 的 awk/ip/brctl/date 全断）"
+# 🔴 R435 · 主题仓 R413 的 net_interfaces()/net_routes() 新增 ip -4 addr/route + awk
+#   采集；ip-full 由 pinned ci-common.config 提供，iproute2 的 alternatives 把
+#   /sbin/ip 指向 /usr/libexec/ip-full。只靠 busybox 的 ip applet 无 -4/-j 全能力，
+#   故单独钉死（旧注释"busybox 提供 ip"在 25.12 不成立）。
+_found_ip=0
+for p in /sbin/ip /usr/libexec/ip-full /usr/sbin/ip /bin/ip; do
+  [ -x "$ROOT$p" ] && _found_ip=1 && break
+done
+[ "$_found_ip" = 1 ] || bad "产物 rootfs 缺 ip-full 的 /sbin/ip（主题仓 R413 网络页接口/路由表永远 --）"
+# busybox applet：awk / brctl / date / df / uname / sed / grep 全由它提供
+[ -x "$ROOT/bin/busybox" ] || bad "产物 rootfs 缺 /bin/busybox（CGI 的 awk/brctl/date 全断）"
 
 # ④ 13 段契约字段静态核（只验 CGI 会产出这些键，不验实机值）
 for k in 'wireless' 'w24' 'traffic' 'self' 'peer' 'system' 'network' 'time' \
          'links' 'interfaces' 'routes' 'leases' 'log' \
          'rate_mbps' 'rx_rate_mbps' 'tx_rate_mbps' 'ht_mhz' 'freq_mhz' \
          'rssi' 'snr_db' 'noise' 'ccq' 'txpower' 'ssid' 'assoc_count' \
-         'connected_s' 'rx_bytes' 'tx_bytes' 'expected_throughput_mbps'; do
+         'connected_s' 'rx_bytes' 'tx_bytes' 'expected_throughput_mbps' \
+         'authed' 'ports' 'operstate'; do
   grep -q "$k" "$ROOT/www/cgi-bin/ztjm-data" \
     || bad "ztjm-data 缺契约字段 $k（页面对应 data-k 永远 --）"
 done
@@ -105,3 +115,20 @@ if grep -qF "list index_page 'ztjm.html'" "$ROOT/etc/config/uhttpd" 2>/dev/null;
 fi
 echo "[data] R416 13 段契约字段齐（速率/匹配速率/频宽/频段信号/连接用户/距离坐标入口），改 HE80 后 ht_mhz 与协商速率可回读 ✅"
 echo "[data] R416 边界：实机 Mbps/km/dBm 由 WDS 建链 + S97 VAP 落地 + 坐标录入决定，编译期不编造数值"
+
+# ── R435 · 页面资源引用落点（主题仓 R415 ?v= 版本化资源 / R416 内联 SVG 零外链）──
+#   从 3 份模式页 + 3 份 admin.htm 解析本机 /luci-static/ztjm/ 的 css/js 引用，
+#   去掉 ?v= 版本戳后钉死 rootfs 里文件真在；缺一件即浏览器 404 → 白屏/无主题。
+#   只认本机绝对路径，外链/CDN 由主题仓护栏自己禁，本仓不重复判。
+_refs=$(grep -hoE '(src|href)="/luci-static/ztjm/[^"]+\.(css|js)[^"]*"' \
+  "$ROOT"/www/luci-static/ztjm/*.htm 2>/dev/null | sed -E 's/.*="([^"?]+).*/\1/' | sort -u) || true
+if [ -n "$_refs" ]; then
+  for q in $_refs; do
+    case "$q" in /luci-static/ztjm/*) ;; *) continue ;; esac
+    [ -s "$ROOT/www${q}" ] || bad "页面资源引用 $q 在 rootfs 不存在（?v= 版本化资源漏装 → 白屏/无主题）"
+  done
+  echo "[data] R435 页面资源引用落点齐：$(printf '%s' "$_refs" | tr '\n' ' ') ✅"
+else
+  echo "::warning::R435 模式页未解析到本机 css/js 引用（目录布局可能变化），跳过资源落点核对"
+fi
+echo "[data] R435 主题仓 R413~R416 适配实证：ip-full / authed / ports+operstate / ?v= 资源落点全在 ✅"
