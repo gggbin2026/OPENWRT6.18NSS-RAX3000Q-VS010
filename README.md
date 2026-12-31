@@ -704,3 +704,21 @@ curl 重试、`PKG_HASH` 为 64 位 sha256 时严格校验；`Download sources` 
 编译步首轮失败也复用同一脚本（不硬拒编，保留三次重试语义）。门禁 R437 两键、
 清单 §9.30、两份 build.yml / ci-gate / CHECKSUMS 同步。R431~R435 链、拉包/装配/
 发布链、主题仓、5.4 仓一字未动。
+
+## R438 · #79 编译失败根治：兜底脚本永不判红，唯一裁判是 make download
+
+#79（head `4370dd48` = R437 树）9 套 job 全挂在 STEP16「Download sources」、
+各 3 errors + 8 warnings = 11 标注、7 分钟早停 —— R437 的"下载步早停"确实
+生效了（不再拖 2 小时），但**护栏自己成了新拒编点**：R437 兜底脚本第 ② 步
+把 Makefile 的 `PKG_SOURCE` 字面串直接当文件名，OpenWrt 的 backports 写的是
+`backports-$(PKG_SOURCE_VERSION).tar.zst`（含未展开 Make 变量），被当真缺件去
+三个镜像下载 → 必然全失败 → 脚本 `exit 1` → 下载步 `|| exit 1` → 9 套全停。
+
+**结构性根治（一次性）**：兜底脚本新增 `valid_fn()` 统一过滤（只允许
+`[A-Za-z0-9_.+~-]` + 白名单扩展名，含 `$`/`(`/`)`/`/`/空格一律丢弃），
+且**永不 `exit 1`、永不 `::error::`**——全镜像失败只 `::warning::` 汇总返回 0；
+下载步改 `|| true`，**唯一裁判 = `make download -j1` 的 rc**：复核成功即编译
+（dl/ 实际齐了就行），复核仍失败才由工作流 `::error::R437` 在下载步早停给缺件名。
+这样"护栏误判"在结构上不可能再杀编译。门禁 R438 两键、清单 §9.31、主日志
+## R438、两份 build.yml / ci-gate、CHECKSUMS 同步。R431~R437 链、拉包/装配/
+发布链、主题仓、5.4 仓一字未动。

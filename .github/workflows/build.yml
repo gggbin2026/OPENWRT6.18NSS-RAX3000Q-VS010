@@ -809,10 +809,11 @@ jobs:
         run: |
           # ★ R181 参考 5.4 r29.65ak：仓内 86MB 离线包先装配进 dl/，清掉残留 .dl 锁，
           #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
-          # 🔴 R437 / #78 真因根治：9 套并发撞官方源致 2 套 ath11k-firmware tarball
-          #   下载失败，旧链只 warning 继续 → 2 小时后编译步炸 8 条 make 级联 Error。
-          #   现改为：失败即多镜像兜底 + sha256 校验 + make download -j1 复核，
-          #   仍失败在下载步 ::error:: 早停（明确缺件名），绝不拖进 make world。
+          # 🔴 R438 / #79 真因根治：R437 兜底把 backports-$(PKG_SOURCE_VERSION).tar.zst
+          #   这类未展开 Make 变量当真缺件 → 脚本自己 exit 1 → 9 套全在下载步早停。
+          #   现改为「兜底脚本永不判红、唯一裁判是 make download -j1 的 rc」：
+          #   兜底只尽力补齐（|| true），复核成功即编译、复核仍失败才在下载步
+          #   ::error::R437 早停给缺件名，绝不拖进 make world。详见 §9.31。
           sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
           set -o pipefail
           if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
@@ -820,7 +821,7 @@ jobs:
           else
             echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
             grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
-            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || exit 1
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true
             if make download -j1 2>&1 | tee -a /tmp/nwrt-download.log | tail -80; then
               echo "[dl] R437 兜底后 make download -j1 完成（关键源码包已拉齐）"
             else
