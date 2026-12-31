@@ -722,3 +722,32 @@ curl 重试、`PKG_HASH` 为 64 位 sha256 时严格校验；`Download sources` 
 这样"护栏误判"在结构上不可能再杀编译。门禁 R438 两键、清单 §9.31、主日志
 ## R438、两份 build.yml / ci-gate、CHECKSUMS 同步。R431~R437 链、拉包/装配/
 发布链、主题仓、5.4 仓一字未动。
+
+## R439 · #80 编译失败根治（真因到底）：.config 先于 make download
+
+#80（head `ccf3ef28` = R438 树）9 套全挂 STEP16「Download sources」，2 errors + 7 warnings；
+错误原文：
+```
+For a resolution refer to Documentation/kbuild/kconfig-language.rst
+subsection "Kconfig recursive dependency limitations"
+ncurses: cannot initialize terminal type ($TERM="unknown"); exiting
+make[1]: *** [include/toplevel.mk:170: menuconfig] Error 1
+make: *** [include/toplevel.mk:128: .config] Error 2
+```
+**这才是一直没挖到底的根因**：`include/toplevel.mk:129-133` 的 `.config` 规则在
+`.config` 不存在或没有 `CONFIG_HAVE_DOT_CONFIG` 时调 `menuconfig`（mconf/ncurses），
+CI 无终端 `TERM=unknown` 必失败。而本仓 workflow 把 `Download sources` 放在
+`Assemble .config` **之前** → 下载步时权威 `.config` 还没生成 → `make download`
+先撞 `.config` 目标 → menuconfig 退出 → 源码包从未在下载步拉齐。
+#78 时该失败被无 pipefail 的 `tee|tail` 吞掉（STEP16 假 success），到编译步才以
+`dl/...tar.zst Error 1` 暴露；R437 加 `set -o pipefail` 后暴露在下载步，
+R438 的 `make download -j1` 裁判又把它误判成"关键源码包未拉齐"。
+
+**一次性结构性根治**：把 `Assemble .config` 整个 step 移到 `Download sources` 之前
+（顺序 回读 → Assemble → Download → 编译）。权威 `.config` 由 gen-config +
+两次 `make defconfig` 先生成（带 `CONFIG_HAVE_DOT_CONFIG=y`，非交互），
+`make download` 不再触发 menuconfig，R437 的 pipefail / R438 的兜底不判红 /
+`make download -j1` 唯一裁判 / 早停给缺件名全部保留且从此代表真实下载结果。
+门禁 ㊲ 顺序契约与 R437 键同步、新增 ㊿·R439 两键、清单 §9.32、主日志 ## R439、
+两份 build.yml / ci-gate、CHECKSUMS 同步。R431~R438 链、拉包/装机/发布链、
+产物名与 18 份结构、主题仓、5.4 仓一字未动。

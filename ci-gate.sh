@@ -738,9 +738,9 @@ ck('㊲ .config 满速回读移到 Assemble 步末尾（4 项满速件 + 12.5 �
 ck('㊲ Assemble 关键管道 pipefail 加固（assemble 真失败不再被 tee|tail 吞掉）',
    'set -o pipefail' in _a211 and 'set +o pipefail' in _a211
    and 'bash "$ASSEM"' in _a211 and '2>&1 | tee /tmp/nwrt-assemble.log | tail -120' in _a211)
-ck('㊲ step 顺序：回读 < Download < Assemble < 编译（.config 只在 Assemble 后存在）',
+ck('㊲ step 顺序：回读 < Assemble < Download < 编译（R439：.config 先生成，下载步不触发 menuconfig）',
    (lambda st: st.index('关 IPv6 与 LED 回读（LED 绿灯本仓自管 · 配置真值由本仓模式 profile 落地）')
-      < st.index('Download sources') < st.index('Assemble .config') < st.index('编译'))(
+      < st.index('Assemble .config') < st.index('Download sources') < st.index('编译'))(
       [s['name'] for s in yaml.safe_load(y)['jobs']['build']['steps']]))
 ck('㊲ 命名 R217 + 363/363 + 主日志 ## R217 + 两份门禁/workflow 一致',
    '25.12-6.18.64-${{ needs.meta.outputs.batch }}' in y and '25.12-6.18.64-<批次>' in _cur and '## R216' in _main
@@ -2157,7 +2157,7 @@ ck('㊿·R437 关键源码包兜底脚本在链 + 下载步/编译步双调用 +
    and '::error::R437 关键源码包仍未拉齐' in y
    and 'R437 关键源码包仍未拉齐' in y
    and '[dl] R437 兜底后 make download -j1 完成' in y
-   and 'set -o pipefail' in y.split('Download sources')[1].split('Assemble .config')[0]
+   and 'set -o pipefail' in str((step('Download sources') or {}).get('run',''))
    and '9.30' in rd('最新配置清单-R408.md') and '## R437' in _main and 'R437' in rd('README.md'))
 ck('㊿·R437 装配/编译链不破：R431~R435 全在 + 两份一致 + 不新增静默点',
    all(k in y for k in ('R432 .config 由 Assemble 步两次 defconfig 生成',
@@ -2184,6 +2184,23 @@ ck('㊿·R438 R431~R437 链不破 + 三镜像/sha 校验/两份一致',
       'PKG_HASH','sha256sum','curl -fsSL --retry'))
    and all(k in y for k in ('R432 .config 由 Assemble 步两次 defconfig 生成',
       'R431 内核 .config 实证','R435 ip-full=y','R428 LED 实证','R429 闪黄灯实证'))
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+# ── ㊿·R439 #80 真因根治：.config 先于 make download 生成，杜绝 menuconfig 交互式失败 ──
+_st=[s['name'] for s in yaml.safe_load(y)['jobs']['build']['steps']]
+_dlrun=str((step('Download sources') or {}).get('run',''))
+_asrun=str((step('Assemble .config') or {}).get('run',''))
+ck('㊿·R439 .config 先于下载步生成 + 下载步不再触发 menuconfig（#80 结构性根治）',
+   _st.index('Assemble .config') < _st.index('Download sources') < _st.index('编译')
+   and 'bash "$ASSEM"' in _asrun and 'make download -j8' in _dlrun
+   and 'set -o pipefail' in _dlrun and 'make download -j1' in _dlrun
+   and 'prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true' in _dlrun
+   and 'R437 关键源码包仍未拉齐' in _dlrun
+   and '9.32' in rd('最新配置清单-R408.md') and '## R439' in _main and 'R439' in rd('README.md'))
+ck('㊿·R439 R431~R438 全链不破 + 两份一致 + 兜底仍纯辅助',
+   all(k in y for k in ('R432 .config 由 Assemble 步两次 defconfig 生成',
+      'R431 内核 .config 实证','R435 ip-full=y','R428 LED 实证','R429 闪黄灯实证'))
+   and 'valid_fn()' in _pf and '::error::' not in _pf_code and 'exit 1' not in _pf_code
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))

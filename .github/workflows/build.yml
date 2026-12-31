@@ -802,36 +802,6 @@ jobs:
           else
             echo "[speed] R417 suite 轨跳过（主题包自带 ztjm-role 全套，本仓不覆盖同名文件）"
           fi
-      - name: Download sources
-        if: steps.gate.outputs.go == 'true'
-        env:
-          GITHUB_WORKSPACE: ${{ github.workspace }}
-        run: |
-          # ★ R181 参考 5.4 r29.65ak：仓内 86MB 离线包先装配进 dl/，清掉残留 .dl 锁，
-          #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
-          # 🔴 R438 / #79 真因根治：R437 兜底把 backports-$(PKG_SOURCE_VERSION).tar.zst
-          #   这类未展开 Make 变量当真缺件 → 脚本自己 exit 1 → 9 套全在下载步早停。
-          #   现改为「兜底脚本永不判红、唯一裁判是 make download -j1 的 rc」：
-          #   兜底只尽力补齐（|| true），复核成功即编译、复核仍失败才在下载步
-          #   ::error::R437 早停给缺件名，绝不拖进 make world。详见 §9.31。
-          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
-          set -o pipefail
-          if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
-            echo "[dl] make download 完成"
-          else
-            echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
-            grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
-            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true
-            if make download -j1 2>&1 | tee -a /tmp/nwrt-download.log | tail -80; then
-              echo "[dl] R437 兜底后 make download -j1 完成（关键源码包已拉齐）"
-            else
-              echo "::error::R437 关键源码包仍未拉齐：禁止进编译（旧链会拖 2 小时才炸，这里直接给缺件名）"
-              grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|404|503|unable' /tmp/nwrt-download.log | tail -40 || true
-              exit 1
-            fi
-          fi
-          set +o pipefail
-
       - name: Assemble .config
         if: steps.gate.outputs.go == 'true'
         run: |
@@ -916,6 +886,36 @@ jobs:
             echo "[assemble] R221-M 满速链 OK：ECM 在 + R211 四项在 + 12.2/LOW 未破"
           fi
           echo "[assemble] R221-J 禁拉：PPP/VPN/隧道类 0 个（=y/=m 均无） + 文件传输 luci-app-filebrowser 在 ✅"
+
+      - name: Download sources
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          # ★ R181 参考 5.4 r29.65ak：仓内 86MB 离线包先装配进 dl/，清掉残留 .dl 锁，
+          #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
+          # 🔴 R438 / #79 真因根治：R437 兜底把 backports-$(PKG_SOURCE_VERSION).tar.zst
+          #   这类未展开 Make 变量当真缺件 → 脚本自己 exit 1 → 9 套全在下载步早停。
+          #   现改为「兜底脚本永不判红、唯一裁判是 make download -j1 的 rc」：
+          #   兜底只尽力补齐（|| true），复核成功即编译、复核仍失败才在下载步
+          #   ::error::R437 早停给缺件名，绝不拖进 make world。详见 §9.31。
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+          set -o pipefail
+          if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
+            echo "[dl] make download 完成"
+          else
+            echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
+            grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true
+            if make download -j1 2>&1 | tee -a /tmp/nwrt-download.log | tail -80; then
+              echo "[dl] R437 兜底后 make download -j1 完成（关键源码包已拉齐）"
+            else
+              echo "::error::R437 关键源码包仍未拉齐：禁止进编译（旧链会拖 2 小时才炸，这里直接给缺件名）"
+              grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|404|503|unable' /tmp/nwrt-download.log | tail -40 || true
+              exit 1
+            fi
+          fi
+          set +o pipefail
 
       - name: 编译
         if: steps.gate.outputs.go == 'true'
