@@ -350,6 +350,7 @@ def main():
           '- TTYD 网页终端 `:7681`（`/bin/login` 官方认证、不绑 interface），出厂 `/etc/shadow` 固化 `admin` hash，TTL 紫色框提示改密。', '',
           '> 主题包版本戳见固件内 `/etc/ztjm-release`；编译期读主题仓 `/releases/latest/download/latest-release.json` 权威清单 + API 精确资产（**本轮锁定 %s**，来源非权威清单直接拒编）；刷机后 `grep ZTJM_PKG /etc/ztjm-release` 可逐字核对，别按本页旧字符串判断新旧。' % html.escape(a.ztjm_version or '以固件内版本戳为准'),
           '',
+          '<details><summary>历史口径、实机诊断与逐项真值（点开看细节；上方速览为现行唯一口径）</summary>', '',
           '### 🔴 刷完看不到界面 / 文件传输？先核这四处（R221-P 实机验收）',
           '',
           '| 现象 | 先核 | 说明 |',
@@ -367,6 +368,7 @@ def main():
           '电脑手动设 `172.10.10.x/22` → 输 `http://172.10.10.241`（WDS 客包用 `.242`）'
           ' **直接进该模式界面，无需切换**。'
           '构建批次 %s · Run `%s` · Release `%s`。' % (a.build_time or '—', a.run_id, a.tag), '',
+          '</details>', '',
           '> %s' % DISCLAIMER]
     (rel / 'release-body.md').write_text('\n'.join(M) + '\n', encoding='utf-8')
 

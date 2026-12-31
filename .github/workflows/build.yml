@@ -844,6 +844,16 @@ jobs:
           [ -z "$BADVPN" ] || { echo "::error::R221-J PPP/VPN/隧道类包仍被选中（会拉源码/进镜像）："; echo "$BADVPN"; echo "::error::R221-N 实际命中项：$(printf '%s' "$BADVPN" | tr '\n' ' ')"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_luci-app-filebrowser=y' .config || { echo "::error::R221-J 文件传输插件 luci-app-filebrowser 未进 .config"; exit 1; }
           grep -qxF 'CONFIG_PACKAGE_openssl-util=y' .config || { echo "::error::R221-R openssl-util 未进 .config（主题仓 check_syspass 依赖 openssl passwd，会提示密码错误）"; exit 1; }
+          # 🔴 R440 · check_syspass 同口径实跑：主题仓用 openssl passwd -1 -stdin -salt 重算 /etc/shadow
+          #   hash 后比对；runner 有 openssl 时逐字验证口径，固件内能力仍由产物层 usr/bin/openssl 硬验。
+          if command -v openssl >/dev/null 2>&1; then
+            _R440H=$(printf '%s' admin | openssl passwd -1 -stdin -salt nwrt2026 2>/dev/null) || true
+            [ "$_R440H" = '$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.' ] \
+              || { echo "::error::R440 openssl passwd -1 口径与出厂 admin hash 不符（后台密码校验会报错）"; exit 1; }
+            echo "[assemble] R440 check_syspass 同口径实跑 PASS：openssl passwd -1 -stdin -salt 逐字吻合"
+          else
+            echo "::warning::R440 runner 无 openssl，跳过口径实跑（产物层 usr/bin/openssl 断言仍硬验）"
+          fi
           # 🔴 R221-T 测速能力闭环（主题仓归仓意见：插件策略只读声明，选包归固件仓 .config）
           #   主题包 ztjm.js speedOnce() → ubus ztjm.speed → ztjm-role speed_once()：
           #   `command -v iperf3` + `timeout 8 iperf3 -c <对端> -t 3 -P 1 -J` + `jsonfilter` 取 Mbps。
@@ -1234,64 +1244,52 @@ jobs:
       - name: 写汇总（下载页 · 含刷机后实际配置与模式清单）
         run: |
           {
-            echo "## VS010-6.18 · 3 机型 × 3 模式 = 9 套编译 / 每套 UBOOT + SYS = 18 份固件"
+            echo "## ✅ 一眼看懂（下载必读）"
+            echo ""
+            echo "| 项 | 真值 |"
+            echo "| --- | --- |"
+            echo "| 固件 | 3 机型 × 3 模式 × 2 类 = **18 份**；刷哪个包就是哪个模式，输 IP 直接进该模式界面 |"
+            echo "| 刷前 | 先刷 64 位 U-Boot；\`-UBOOT.ubi\` 写进不用的槽并从该槽启动；首次不勾保留配置 |"
+            echo "| 地址 | AP / WDS 主 \`172.10.10.241\`、WDS 客 \`.242\`（/22）；本机不发 DHCP，电脑手动设 \`172.10.10.x/22\` |"
+            echo "| 登录 | \`root / admin\`（出厂 shadow 固化）；后台改密/加入等校验需 \`openssl-util\`，本仓已 =y 且产物层实证 |"
+            echo "| 无线 | 出厂 AX（5G HE160 / 2.4G HE40）；开机 \`wifi up\` + S97 60s 有限自愈双保险 |"
+            echo "| 下载 | [Releases](https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/latest) 页内 \`default.html\` 直接点 18 个直链；Actions Artifacts 只是中间产物 |"
+            echo ""
+            echo "<details><summary>历史口径与逐项真值（各轮补编 / 实机诊断，点开看细节；与上方冲突一律以上方为准）</summary>"
+            echo ""
             echo "🔴 **R222-A 现行架构（以下历史小节如有冲突，一律以本段为准）**：每机型出 3 个模式包"
             echo "   \`ap\` / \`wds-master\` / \`wds-client\`，每包再出 UBOOT 刷机包(factory.ubi) 与系统升级包(sysupgrade.bin)；"
             echo "   **刷哪个包就是哪个模式，输 IP 直接是该模式界面，无需运行期切换模式**；系统后台仍可设置配置/密码/高级设置。"
-            echo "   配置由固件仓编译期自己解决：\`apply-mode-profile.sh\` 固化 role / mode-locked / 出厂 conffile 并锁定模式页签；"
-            echo "   真值源 = 主题仓最新设置清单 R386（含 R387~R403 补编）+ 5.4.213 三份备份语义真值，逐字存在 \`nwrt/config/ztjm-mode-profiles/\`。"
-            echo "   🔴 R405 主题仓建议已采纳：每内核出三个模式主题包、按模式拉对应包；主题包不再下发任何配置（全归固件仓）。"
             echo "   故本仓双轨：清单含 mode_packages 即按模式切 ztjm-theme-<模式>-*.apk；合包 schema 则走权威合包（不是三份不同的主题包）。轨判定只认 schema、不认版本号，清单升级零改仓自动生效。"
             echo "   🔴 R408：每次编译都拉 /releases/latest 最新主题包、**不写死版本**；v1.0.62 仅 R407 时点实证。"
-            echo "   ⚠ 下文 R221 及之前各小节里「3 套 / 6 份」「不分 WDS/AP 模式」「切换与配置全由主题包」「输 IP 默认 AP 再切模式」"
-            echo "   等表述均为**旧单包切换架构的历史口径，已作废**，仅作修复记录保留；现行判据见清单 §3.37 / 主日志 ## R222-A。"
             echo "🔴 **刷之前必看：本仓固件是 64 位（aarch64 / ARM64）系统**。必须先下载本仓库 \`最新UBOOT-RAX3000Q-VS010X64/\` 目录里的"
-            echo "   **64 位 U-Boot（IPQ50XX-Uboot）**并刷进路由器，再刷本页固件；32 位原厂 U-Boot 引导不了 64 位内核，"
             echo "   直接刷会**启动不了**（卡 \`Starting kernel ...\` / 亮红灯 / 反复回 U-Boot），不是固件坏了。"
-            echo "   VS010 用 \`VS010/ipq5018_cucc_vs010.mbn\`、RAX3000Q 用 \`RAX3000Q/ipq5018_cmcc_rax3000q.mbn\`，"
-            echo "   MR3000D-CI 的 mp03.3-m1 不能混用；教程见目录内 \`刷UBOOT教程.doc\` 与 PDF，完整说明见 \`nwrt/docs/64位U-Boot必读.md\`。"
             echo "   仓库主页 README.md 标题正下方同款红块（R221-H）。"
             echo ""
             echo "### 🔴 编译出来的系统版本与内核（下载必读）"
-            echo "| 项 | 真值 |"
-            echo "| --- | --- |"
             echo "| 系统版本 | **OpenWrt 25.12**（主线 SNAPSHOT：CONFIG_VERSION_NUMBER 未设 / VERSION_DIST=OpenWrt / CONFIG_VERSION_CODE=WDS-AP-UBNT-6.18NSS / CONFIG_USE_APK=y） |"
             echo "| 内核版本 | **Linux 6.18.64**（KERNEL_PATCHVER:=6.18 + LINUX_VERSION-6.18=.64） |"
             echo "| NSS 卸载 | 12.2-156 + LOW（256MB 红线） |"
             echo "| 主题包 | **R408 每轮强制最新、不写死版本**：权威清单 + API 权威 tag + 具体 tag 直链；清单 tag≠权威 latest 即拒编；本轮真 tag 见 /etc/ztjm-release |"
             echo "| 无线模式 | **出厂默认 AX：5G HE160 / 2.4G HE40**（R415）；后台可改 HE80/HE40 等并保存，运行期不归一 |"
             echo "🔴 R406 六段式命名（不带大小标识）：\`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>\`，"
-            echo "   AP/W-Z/W-K=三模式、UBOOT=U-Boot 救援页首次刷(.ubi UBI 卷)/SYS=系统内升级(.bin)、时间精确到分(北京时间)；"
-            echo "   每机型 3 模式 × 2 用途 = 6 包，3 机型共 18 份；Release tag 仍是 \`25.12-6.18.64-<批次>\`，只作下载直链与版本锚点，不是文件名前缀。"
             echo "🔴 **下载页资产统一叫 \`default.html\`**（R221-P）：Release 正文/本汇总/卡片页都链它，中文别名 \`固件下载页.html\` 内容逐字相同；别再找不存在的中文资产链接。"
-            echo "🔴 **刷完没界面已一次性修好**（R221-Q）：本仓 \`S02nwrt-entry-heal\` 每次 boot 从主题包模板恢复根入口、幂等回正 \`uhttpd.main.index_page=index.html\`；"
-            echo "   编译成功后还会对产物 rootfs 验 8 件 + ztjm-entry 才发版；保留配置/旧 overlay 盖回也能自愈。"
+            echo "🔴 **刷完没界面已一次性修好**（R221-Q）：本仓 \`S02nwrt-entry-heal\` 每次 boot 幂等回正根入口；\`index_page=index.html\` 仅为 **suite 合包轨历史口径**，**现行 mode 轨是 \`ztjm.html\`**（见 S02 自愈分轨与产物层断言）；"
             echo "🔴 **R221-R 实机四问题**（#1733 串口实证）：无线没起→本仓 \`S97nwrt-wifi-heal\` 补 radio 探测段 + VAP 兜底；"
             echo "   后台密码提示错→本仓补 \`openssl-util=y\`（主题包 check_syspass 依赖 openssl passwd）；"
-            echo "   无文件传输→入口 \`http://<管理IP>/cgi-bin/luci/admin/system/filebrowser\`（主题仓 admin.htm 建议加按钮）；"
-            echo "   AP 界面卡→无线未起致 CGI 探测阻塞，修无线即缓解。64 位引导/4 口全 LAN/.241 静态/NSS 12.2+LOW 实机全绿。"
             echo "🔴 R221-X（#1436 串口实证）：procd init ~11s 但 ath11k 首个 probe ~33s，原 S97/主题包 wifi_ensure_config 跑 wifi config 太早、探不到射频；"
-            echo "   本仓 S97 改为最多 60s 的有限后台重试（等 /sys/class/ieee80211/phy*），命中即补 radio 段 + wifi reload 后退出，不常驻；"
-            echo "   另把 usr/bin/openssl 与 S97 从 warning 升为产物 rootfs 硬断言，编译期自己证明进了固件，不再刷完才发现。"
             echo "🔴 R221-S：发布链已收敛回 5.4 认定的工作逻辑（生成步输出 tag → 一条 gh release create，glob 直接展开资产），撤掉多出的检查层。"
             echo "🔴 R221-T 测速能力：不是独立插件图标，在主题包后台界面「⇅ 测速」按钮（admin.htm / ztjm.js speedOnce）；"
             echo "   固件编译期带 \`iperf3\` + \`jsonfilter\`，产物 rootfs 已硬断言 \`usr/bin/iperf3\`；对端 \`iperf3 -s\` 由 R221-U S99 自带，无需手动起。"
             echo "🔴 R221-U WDS 测速开箱可用：本仓编译期固化 S99 iperf3 -s 服务端（procd 单进程、idle 0% CPU）；"
             echo "🔴 R384 出厂真值 / R221-K 主件锚点：出厂 SSID \`AP_WIFI\`·\`WDS-Z\`、\`psk2+ccmp\`，"
             echo "   \`lan_proto=static\`（R386 + R387~R403 补编口径），WDS 客 \`WDS-K\`；旧 WDS_AP / dhcp_fallback 断言已废。"
-            echo "   两端刷同批次的 WDS 主 / 客模式包，主或客后台点「⇅ 测速」即出实际无线桥接吞吐，无需任何界面设置、无需手动在对端跑 iperf3 -s。"
-            echo "| 维度 | 取值 |"
-            echo "| --- | --- |"
-            echo "| 机型 | vs010 / rax3000q / mr3000d-ci |"
             echo "| 模式 | ap / wds-master / wds-client 三个模式包，刷哪个包就是哪个模式；配置由本仓编译期固化，无需切换 |"
             echo "| 每套产物 | \`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-UBOOT.ubi\`(=U-Boot 救援页首次刷；UBI 卷镜像，**不是 raw .bin**) + 同前缀 \`-SYS.bin\`(=同模式系统内升级)，一次 make 同时出，共 18 份（每机型 6 包） |"
-            echo ""
             echo "### 🔴 刷机后实际 IP 与配置（下载必读）"
-            echo ""
             echo "**管理 IP 由本仓模式包出厂 conffile 固化**：AP / WDS 主 \`172.10.10.241/22\`、WDS 客 \`.242/22\`；刷完即生效、无需切换。"
-            echo "🔴 R222-C 现行口径：WDS 主 IP \`.241\` / WDS 客 \`.242\` / AP \`.241\`；"
-            echo "   设备名 AP=\`AP-<本机 MAC>\` / WDS 主=\`WDS-Z\` / WDS 客=\`WDS-K\`（本仓 uci-defaults 生成）；"
             echo "   **所有配置后台可改可保存**（R415）：\`cfgsave\` 落 \`/etc/ztjm/user-config\` 标记，出厂链整体跳过、开机不回滚；5G 频宽/IP/设备名等随意改。"
+            echo "   设备名 AP=\`AP-<本机 MAC>\` / WDS 主=\`WDS-Z\` / WDS 客=\`WDS-K\`（本仓 uci-defaults 生成）；"
             echo "固件仓编译期固化模式真值：\`/etc/ztjm/role\`、\`/etc/config/ztjm\`、\`/etc/ztjm/mode-profile.env\`、"
             echo "并由本仓 \`99-nwrt-mode-profile\`（uci-defaults）按模式 \`uci set\` network/system/dhcp/wireless 真值后 commit；不覆盖整份 network、不写 radio 探测段；"
             echo "主题包 \`30_ztjm-role\` / \`S96ztjm-role\` 仍按同值收敛；在界面「配置」页改、点保存即写入用户值，开机不再 force 回滚。"
@@ -1381,6 +1379,7 @@ jobs:
             echo "R209 起出厂 \`/etc/shadow\` 固化 \`admin\` 的 hash（\`/bin/login\` 用 admin 登录），"
             echo "紫色框没改之前显示默认密码并反复提示改密；\`passwd\` 改密后用真值新密码登录，"
             echo "**改完紫色框不再显示任何密码**，不会用不了、不瞎编明文。首页 \`root / admin\` 是 R135 历史口径、不作判据。"
+            echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
   publish:
     name: 发布到 Releases（3 机型 × 3 模式 / 18 份固件）

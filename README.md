@@ -1,5 +1,21 @@
 # VS010-6.18 · 三机型 × 三模式分固件
 
+## 一眼看懂（现行唯一口径）
+
+| 项 | 真值 |
+| --- | --- |
+| 固件 | 3 机型（VS010 / RAX3000Q / MR3000D-CI）× 3 模式（ap / wds-master / wds-client）× 2 类（UBOOT.ubi 首刷 / SYS.bin 升级）= **18 份**，一次编译全发 |
+| 用法 | **刷哪个包就是哪个模式**，输 IP 直接进该模式界面，无需切换；配置由本仓编译期固化，后台可改可保存 |
+| 刷前必做 | 先刷 `最新UBOOT-RAX3000Q-VS010X64/` 的 **64 位 U-Boot**，首次刷 `-UBOOT.ubi` 写进不用的槽并从该槽启动，**不勾保留配置** |
+| 管理地址 | AP / WDS 主 `http://172.10.10.241`、WDS 客 `.242`（/22）；本机不发 DHCP，电脑手动设 `172.10.10.x/22` |
+| 登录 | `root / admin`（出厂 `/etc/shadow` 固化 admin hash）；**系统后台改密等校验依赖 `openssl-util`，本仓已 =y 并产物层实证** |
+| 无线 | 出厂 AX（5G HE160 / 2.4G HE40），`rc.local` 开机 `wifi up` + S97 60s 有限自愈双保险；WDS 只开 5G，AP 双频 |
+| 下载 | 看 [Releases](https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010/releases/latest) 的 `default.html`；Actions Artifacts 只是中间产物 |
+| 详情 | 逐项真值见 `最新配置清单-R408.md`；修复链见 `nwrt/docs/修复日志-全量合并-R1-R179.md`（唯一主日志） |
+
+<details>
+<summary>历史口径与逐项真值（R222-A 起各轮补编，点开看细节；与上表冲突一律以上表为准）</summary>
+
 > ## 🔴 R222-A 现行架构（本页下方所有历史小节与此冲突时，一律以本段为准）
 >
 > **每机型出 3 个模式包**：`ap`（AP 模式）/ `wds-master`（WDS 主）/ `wds-client`（WDS 客户端）；
@@ -183,6 +199,8 @@
 > 新仓，以后只在这里修复、优化、编译。
 > 上游：[FlyFish-go/H3C-Magic-NSS](https://github.com/FlyFish-go/H3C-Magic-NSS)（OpenWrt 主线 + 内核 6.18 + Qualcomm NSS 卸载），本仓是它的 fork。
 > 命名：`VS010-6.18-Rxx-*`，与 5.4 老仓 `VS010-5.4-*` 区分。
+
+</details>
 
 ## 这个仓库是什么
 
@@ -720,7 +738,7 @@ curl 重试、`PKG_HASH` 为 64 位 sha256 时严格校验；`Download sources` 
 下载步改 `|| true`，**唯一裁判 = `make download -j1` 的 rc**：复核成功即编译
 （dl/ 实际齐了就行），复核仍失败才由工作流 `::error::R437` 在下载步早停给缺件名。
 这样"护栏误判"在结构上不可能再杀编译。门禁 R438 两键、清单 §9.31、主日志
-## R438、两份 build.yml / ci-gate、CHECKSUMS 同步。R431~R437 链、拉包/装配/
+`## R438` 章节记录两份 build.yml / ci-gate / CHECKSUMS 同步；R431~R437 链、拉包/装配/
 发布链、主题仓、5.4 仓一字未动。
 
 ## R439 · #80 编译失败根治（真因到底）：.config 先于 make download
@@ -751,3 +769,10 @@ R438 的 `make download -j1` 裁判又把它误判成"关键源码包未拉齐"�
 门禁 ㊲ 顺序契约与 R437 键同步、新增 ㊿·R439 两键、清单 §9.32、主日志 ## R439、
 两份 build.yml / ci-gate、CHECKSUMS 同步。R431~R438 链、拉包/装机/发布链、
 产物名与 18 份结构、主题仓、5.4 仓一字未动。
+
+## R440 · 日志整合消歧 + 刷机后登录链产物层实证
+
+首页/下载页改「一眼看懂 + 历史细节折叠」，消除 `index_page=index.html` 等旧轨歧义；
+补产物 rootfs 层 `/etc/shadow` admin hash、`usr/bin/openssl` 可执行、`svc_enable rpcd`
+三项硬断言与 `openssl passwd -1` 同口径实跑，闭环 5.4 仓同款「后台输 admin 报错」链。
+详见 `最新配置清单-R408.md` §9.33 与唯一主日志 `## R440`。

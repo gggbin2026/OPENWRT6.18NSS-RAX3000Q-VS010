@@ -2203,6 +2203,24 @@ ck('㊿·R439 R431~R438 全链不破 + 两份一致 + 兜底仍纯辅助',
    and 'valid_fn()' in _pf and '::error::' not in _pf_code and 'exit 1' not in _pf_code
    and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
    and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
+# ── ㊿·R440 日志整合消歧 + 刷机后登录链产物层实证（5.4 同款问题核验）──
+_pg440=rd('nwrt/scripts/ci/make-release-page.py')
+ck('㊿·R440 主页/下载页言简意赅 + 全仓消歧（折叠历史 / 一眼看懂 / 轨标注）',
+   '<details>' in _rd_r and '</details>' in _rd_r and '一眼看懂（现行唯一口径）' in _rd_r
+   and '## R438、' not in _rd_r
+   and '一眼看懂（下载必读）' in _sum and '<details>' in _sum and '</details>' in _sum
+   and '<details>' in _pg440 and '</details>' in _pg440
+   and 'suite 合包轨历史口径' in _sum and '现行 mode 轨是' in _sum
+   and 'openssl-util' in _sum and '9.33' in rd('最新配置清单-R408.md') and '## R440' in _main)
+ck('㊿·R440 登录链产物层实证 + check_syspass 同口径实跑 + R431~R439 链不破',
+   all(k in _dc for k in ('R440','usr/bin/openssl','root:$1$nwrt2026$','svc_enable rpcd','登录链实证'))
+   and 'R440 check_syspass 同口径实跑 PASS' in y
+   and 'openssl passwd -1 -stdin -salt nwrt2026' in y
+   and 'R440' in rd('README.md')
+   and all(k in y for k in ('R432 .config 由 Assemble 步两次 defconfig 生成',
+      'R435 ip-full=y','R428 LED 实证','R429 闪黄灯实证','R437 关键源码包仍未拉齐'))
+   and rd('.github/workflows/build.yml')==rd('nwrt/.github/workflows/build.yml')
+   and rd('ci-gate.sh')==rd('nwrt/scripts/ci-gate.sh'))
 print('[ci-gate] %s %d/%d PASS'%('✅' if not F else '❌',TOT[0]-len(F),TOT[0]))
 sys.exit(1 if F else 0)
 PY

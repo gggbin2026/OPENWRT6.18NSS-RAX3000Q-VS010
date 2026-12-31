@@ -132,3 +132,19 @@ else
   echo "::warning::R435 模式页未解析到本机 css/js 引用（目录布局可能变化），跳过资源落点核对"
 fi
 echo "[data] R435 主题仓 R413~R416 适配实证：ip-full / authed / ports+operstate / ?v= 资源落点全在 ✅"
+
+# ── R440 · 刷机后「后台输 admin 密码报错」链产物层闭环（5.4 仓同款病根核验）──
+#   主题仓 check_syspass() 用 openssl passwd -1 -stdin -salt 重算 /etc/shadow 的
+#   root hash 后比对；5.4 仓三份 .config 全是 `# CONFIG_PACKAGE_openssl-util is not set`
+#   → 无 openssl 二进制 → return 2 → 界面报「系统密码不正确或无法校验」。
+#   本仓 R221-R 已三源 openssl-util=y + Assemble 断言 + R221-X 产物 usr/bin/openssl，
+#   但产物 rootfs 层从未验过 /etc/shadow 的 admin hash 与 S02 的 rpcd 自启兜底 → 补三件。
+[ -x "$ROOT/usr/bin/openssl" ] \
+  || { echo "::error::R440 产物 rootfs usr/bin/openssl 不可执行（check_syspass 的 openssl passwd 跑不了）"; exit 1; }
+[ -s "$ROOT/etc/shadow" ] \
+  || { echo "::error::R440 产物 rootfs 缺 /etc/shadow（刷机后无法登录）"; exit 1; }
+grep -qF 'root:$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.:' "$ROOT/etc/shadow" \
+  || { echo "::error::R440 产物 rootfs /etc/shadow 缺出厂 admin hash（刷机后输 admin 报密码错）"; exit 1; }
+grep -qF 'svc_enable rpcd' "$ROOT/etc/init.d/nwrt-entry-heal" \
+  || { echo "::error::R440 S02 缺 rpcd 自启兜底（后台 LuCI 登录链断）"; exit 1; }
+echo "[data] R440 登录链实证：shadow admin hash + openssl 可执行 + rpcd 自启兜底 ✅（5.4 同款密码报错链已闭）"
