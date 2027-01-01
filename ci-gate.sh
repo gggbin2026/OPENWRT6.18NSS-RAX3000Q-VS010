@@ -188,8 +188,8 @@ _smy = d['jobs']['summary']['steps'][-1]['run']
 ck('H1 更新日志.md 恰好两条（本次/上次），每条含更新与修复',
    _CH.count('## 本次更新') == 1 and _CH.count('## 上次更新') == 1
    and _CH.count('- 更新：') == 2 and _CH.count('- 修复：') == 2)
-ck('H2 更新日志-完整.md 在包内且按轮次可追加（含 R446/R445 两节）',
-   '## R446' in _FULL and '## R445' in _FULL and '每次更新在此追加' in _FULL)
+ck('H2 更新日志-完整.md 在包内且按轮次可追加（≥2 节 R4xx 详细）',
+   '每次更新在此追加' in _FULL and len(re.findall(r'^## R4\d\d（', _FULL, re.M)) >= 2)
 ck('H3 生成器只读两条日志、无长篇口径/折叠历史块',
    all(k in _page for k in ('load_changes','更新日志.md','更新日志-完整.md','changes_html','changes_md'))
    and not any(k in _page for k in ('<details>','IP_HTML','MODE_TABLE_HTML','ABILITY_HTML',
@@ -200,8 +200,56 @@ ck('H5 四处页面产物都输出两条日志 + 完整日志链接（含机器�
    'changes_html(entries' in _page and _page.count('changes_md(entries') >= 2
    and "'changelog': entries" in _page and 'changelog_full' in _page)
 ck('H6 README 主页只显示最近两条、不堆 R4xx 历史',
-   '## 最近两次更新' in _RM and '本次 · R446' in _RM and '上次 · R445' in _RM
+   '## 最近两次更新' in _RM and '本次 · R' in _RM and '上次 · R' in _RM
+   and _RM.count('- 更新：') == 2 and _RM.count('- 修复：') == 2
    and '更新日志-完整.md' in _RM and len(_RM.splitlines()) < 70)
+# ── I R447 编译链资产存活（防清仓误删 · #83 根因护栏） ────────────────
+# #83 实证：R444 清仓把 nwrt/config/flyfish-6.18-nss.seed 当"配置历史留档"删掉，
+#   但 gen-config.sh 第 108 行硬引用它、assemble-config.sh R181 契约要它提供的
+#   12.2/LOW 两个符号；旧门禁 CFG 白名单也没列它 → 52/52 全绿却编不了。
+#   I 段把"运行代码引用的资产必须真实存在"收进上传后门禁。
+_gen_all = rd('nwrt/config/gen-config.sh')
+_asm = rd('nwrt/scripts/ci/assemble-config.sh')
+_seedp = 'nwrt/config/flyfish-6.18-nss.seed'
+_seed = rd(_seedp) if ex(_seedp) else ''
+# I1：gen-config.sh 用 $CFG_DIR/ 拼出来的每一个文件都必须在包内
+CFG_REFS = sorted(set(re.findall(r'\$CFG_DIR/([A-Za-z0-9_.\-]+)', _gen_all)))
+CFG_MISS = [x for x in CFG_REFS if not ex('nwrt/config/'+x)]
+ck('I1 gen-config.sh 的 $CFG_DIR/ 引用资产全在（防清仓误删）',
+   bool(CFG_REFS) and not CFG_MISS, {'refs': CFG_REFS, '缺': CFG_MISS})
+# I2：assemble-config.sh 的 $NWRT_ROOT/config/ 引用同样必须在
+ASM_REFS = sorted(set(re.findall(r'\$NWRT_ROOT/config/([A-Za-z0-9_.\-]+)', _asm)))
+ASM_MISS = [x for x in ASM_REFS if not ex('nwrt/config/'+x)]
+ck('I2 assemble-config.sh 的 $NWRT_ROOT/config/ 引用资产全在',
+   bool(ASM_REFS) and not ASM_MISS, {'refs': ASM_REFS, '缺': ASM_MISS})
+# I3：overlay seed 自身的关键契约（12.2/LOW 只有它提供，缺失必挂 R181）
+ck('I3 overlay seed 提供 NSS 12.2 + LOW 与底座关键符号',
+   all(k in _seed for k in ('CONFIG_NSS_FIRMWARE_VERSION_12_2=y','CONFIG_NSS_MEM_PROFILE_LOW=y',
+      '# CONFIG_NSS_FIRMWARE_VERSION_12_5 is not set','# CONFIG_NSS_MEM_PROFILE_MEDIUM is not set',
+      'CONFIG_PACKAGE_iperf3=y','CONFIG_PACKAGE_luci-app-filebrowser=y',
+      '# CONFIG_PACKAGE_luci is not set'))
+   and not re.search(r'^CONFIG_VERSION_DIST=', _seed, re.M))
+# I4：两处硬停编契约仍在，不许退化成 warning 后拿坏 .config 继续编
+ck('I4 缺 seed 硬停编 + R181 契约未放宽',
+   '[ -f "$OV" ] || { echo "::error::缺 $OV"; exit 1; }' in _gen_all
+   and "grep -qxF 'CONFIG_NSS_FIRMWARE_VERSION_12_2=y'" in _asm
+   and "grep -qxF 'CONFIG_NSS_MEM_PROFILE_LOW=y'" in _asm)
+# I5：seed 的 12 项 A 级 MUST 与白名单在 config 三件套里有来源，不靠上游碰运气
+_pool = _seed + rd('nwrt/config/common.seed') + rd('nwrt/config/wds-ap.fragment')
+# nss-firmware 由上游基底 .github/ci/ipq50xx/common.config 提供（gen-config 第 23 行
+#   grep 进 .config），不是本仓 config 三件套的资产；其余 11 项必须在本仓有来源。
+MUST = ['CONFIG_PACKAGE_nss-tools-dwmac=y',
+        'CONFIG_PACKAGE_wpad-mesh-mbedtls=y','CONFIG_PACKAGE_ttyd=y',
+        'CONFIG_PACKAGE_luci-app-ttyd=y','CONFIG_PACKAGE_luci-theme-bootstrap=y',
+        'CONFIG_PACKAGE_dropbear=y','CONFIG_PACKAGE_uhttpd=y',
+        'CONFIG_PACKAGE_zram-swap=y','CONFIG_PACKAGE_kmod-zram=y',
+        'CONFIG_PACKAGE_nftables-nojson=y','CONFIG_PACKAGE_kmod-nft-bridge=y']
+ck('I5 A 级 MUST 本仓 11 项有来源 + 上游基底链在（nss-firmware 归上游）',
+   all(k in _pool for k in MUST)
+   and 'BASE_CFG=".github/ci/ipq50xx/common.config"' in _gen_all
+   and 'grep -v ' in _gen_all and 'CONFIG_KERNEL_BUILD_' in _gen_all
+   and 'CONFIG_PACKAGE_nss-firmware=y' in _gen_all,
+   [k for k in MUST if k not in _pool])
 # ── F CHECKSUMS 自洽 ───────────────────────────────────────────────
 lines = [l for l in rd('CHECKSUMS.sha256').splitlines() if l.strip()]
 entries = {}
