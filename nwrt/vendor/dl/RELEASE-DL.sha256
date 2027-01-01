@@ -1,0 +1,28 @@
+# R441 · 放 Releases 的源码包清单（sha256  文件名）
+#   落点：本仓 Releases 的固定 tag `vendor-dl`，资产名逐字等于文件名（含 ~）。
+#   编译期由 nwrt/scripts/ci/fetch-release-dl.sh 读本清单，从
+#   https://github.com/<repo>/releases/download/vendor-dl/<文件名>
+#   下进 openwrt/dl/ 并逐条 sha256 校验；命中即 make download 直接复用本地，
+#   9 套 job 不再各自从外网重复拉大包。
+#   纯辅助：拉不到/校验不过只 warning，唯一裁判仍是 make download -j1 的 rc。
+#   hash 全部取自 pinned 上游 Makefile 的 PKG_HASH / MIRROR_HASH / HASH，
+#   与 make download 自己的校验口径逐字一致，不是编造值。
+#   git proto 包名规则（上游 include/download.mk 11-16 + version.mk 90）：
+#     PKG_VERSION = <date 点号化>~<commit 前 8 位>，PKG_SOURCE = <PKG_NAME>-<PKG_VERSION>.tar.zst
+#
+# ① 86.35 MiB / 90,547,129 B —— 历史上拖垮下载步的最大包（R221-C 移除的同一个）
+b55bf7204543c7ba87876e84788239b0e47ad62434c5b0d1169526cde36a9daa  ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst
+# ② Linux 6.18.64 内核（target/linux/generic/kernel-6.18 的 LINUX_KERNEL_HASH-6.18.64）
+020d45510c539972e6f14c5c71566878d3b7ef56fb082b3e09134f2ebaade562  linux-6.18.64.tar.xz
+# ③ mac80211 backports（package/kernel/mac80211/Makefile 的 PKG_HASH）
+6ec76a4cb0988b5382b2fc5053610a56ada90b8ef6a5a4f2807cd433badb9454  backports-7.2.tar.zst
+# ④ ath11k IPQ8074 2.12（pinned ath11k-firmware-Makefile 的 Download HASH）
+b4241d7fd93dd632c4100ff1088670881e131674fbe650e5bc2f9fd636a027ea  ath11k-firmware-ipq8074-2.12-01460.tar.zst
+# ⑤ ath11k-firmware 主包（PKG_MIRROR_HASH，Build/Prepare/Default 解它）
+e7a89d1570f32552ade539376181494724b5eafb31d00451ff2dcf5a2922a0cb  ath11k-firmware-2024.10.14~15f05012.tar.zst
+# ⑥ ipq-wifi 主包（PKG_MIRROR_HASH，6 份机型 BDF 由本仓注入其 files/）
+46756b986f0182a4b317eca478c3fa3733dc585f6a56c4f99704944436360509  ipq-wifi-2026.11.16~c832ed2c.tar.zst
+# ⑦ hostapd 主包（PKG_MIRROR_HASH，wpad-mesh-mbedtls 用它）
+d1b9ca0e6aaaba928fc5d5b02c0084083e745a38ae1214d0e2dc5d1ea6d50393  hostapd-2026.08.07~831364bf.tar.zst
+# ⑧ linux-firmware（可选：make download 日志点名它再放）
+a10d1ab5baf2c74ba92e8c7cf313e691696c26bddfa6df00db795e48d70cd4ca  linux-firmware-20261019.tar.xz

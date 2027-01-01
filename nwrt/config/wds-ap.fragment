@@ -1,0 +1,301 @@
+# ============================================================================
+# R60 · #18 完整日志实证的根因修复（两个 job 同一处失败）
+#   vs010  07:58:08  cp: cannot create regular file '.../tmp/wds/ap（仿ubnt）-...-cucc_vs010-initramfs-uImage.itb'
+#   rax3000q 08:22:35 同一行，只是机型名 cmcc_rax3000q
+#   根因：本文件第 ⑥ 段的 VERSION_DIST 含 "/" 与中文全角括号 → IMG_PREFIX 被拆成路径。
+#   修法：删掉整行（回退上游默认 OpenWrt），并删掉 #18 那条无意义的 apk warning 源。
+#   不改任何包开关 / luci-compat / 产物验收 / 编译链。
+# R54 · 本仓第 4 个 .config 片段（后写覆盖，last fragment wins）
+#
+# 工作方式照抄上游 FlyFish .github/workflows/build-h3c.yml 的 Assemble .config：
+#   cat common.config + kmods-extra.config + h3c.config + <本文件> > .config
+#   make defconfig
+# 上游那三个片段已经把 NSS 全链路 / 256MB LOW / 12.2 / 两机型 Device 定义 /
+# DEVICE_PACKAGES / 版本信息全部配好了，**本文件只覆盖咱们真正要改的**。
+#
+# 与旧 config/flyfish-6.18-nss.seed 的关键区别（这正是"上游能编、咱们编不了"的偏差）：
+#   ✗ 删掉了 # CONFIG_DEVEL is not set / # CONFIG_CCACHE is not set
+#     —— 上游 common.config 开着，且上游 CI 实证能编；咱们关掉是自行改动
+#   ✗ 不再关 kmod-qca-nss-drv-{pppoe,qdisc,igs} / sqm-scripts* / tc-full /
+#     ip-full / dumpimage / kmod-tun —— 上游 common.config 里
+#     CONFIG_NSS_DRV_{SHAPER,IGS}_ENABLE=y 与这些包是配套的，
+#     "开关开、包关" 是潜在的真实编译错配，先跟上游保持一致
+#   ✗ 不再自己猜 CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_* 符号，
+#     机型选择由 workflow 从上游 h3c.config 的 CONFIG_TARGET_DEVICE_* 生成
+#   ✓ 保留用户明确要的：UBNT 三界面底座 + TTYD + 完整 wpad +
+#     纯二层防护 + 产品标识 6.18NSS + 剔除上游日用 UI 插件
+#
+# 真要再精简 NSS 配套包，等第一次完整编译成功、实机验证后再逐项减。
+# ============================================================================
+
+# ── ① 底座 ──
+# 上游 h3c.config 的 CONFIG_PACKAGE_luci=y 已经拉起 luci-base +
+# luci-mod-* + 默认主题，不再重复显式写。
+# R201 勘误：本仓基底是上游 common.config（不拼 h3c.config），这句是历史口径；
+#   且 luci 元包在 25.12 会 select 回 luci-app-firewall / luci-app-package-manager，
+#   与「插件少」冲突（#44 真因）。现行口径：flyfish seed 关元包，只编模块 +
+#   uhttpd-mod-ubus；本片段不写 CONFIG_PACKAGE_luci，勿按上面注释补回来。
+# 勘误（R55）：R54r2 说「luci-lib-base 在新版 LuCI 已移除」是查错目录——
+#   它在 openwrt/luci 的 libs/luci-lib-base/（HTTP 200），modules/ 下才是 404。
+#   不显式写它是因为 luci-lua-runtime 会依赖拉起，写了反而多一条被
+#   defconfig 规整的行；不是包不存在。
+#
+# ★ R55 关键修复：上游 LuCI 已 ucode 化（上游树里 0 个 .lua controller），
+#   咱们的 files/usr/lib/lua/luci/controller/admin/nwrt.lua 是
+#   `module(..., package.seeall)` 老式 Lua 控制器，必须靠 luci-compat
+#   （依赖 luci-lua-runtime → luci-lib-base 等）才会被 dispatcher 注册。
+#   缺了它：高级后台没有 WDS/AP 菜单，三界面的
+#   /cgi-bin/luci/admin/nwrt/{probe,save,scan,act,switch} 全部 404
+#   → 点保存没反应、模式切换失效。上游 h3c.config 不带这个包，必须本片段补。
+CONFIG_PACKAGE_luci-compat=y
+CONFIG_PACKAGE_luci-theme-bootstrap=y
+CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
+# R78 · 完整时区名打勾：LuCI「系统 → 时区」要显示 Asia/Shanghai 这样的完整名，
+#   光在 /etc/config/system 写 zonename 不够，必须编入 zoneinfo 数据库。
+#   zoneinfo-asia 依赖 zoneinfo-core；两者都在上游 packages feed（utils/zoneinfo）。
+#   Assemble 会在 feeds list 里探测，feed 没有就跳过并告警，绝不因缺包停编。
+CONFIG_PACKAGE_zoneinfo-core=y
+CONFIG_PACKAGE_zoneinfo-asia=y
+CONFIG_PACKAGE_iwinfo=y
+CONFIG_PACKAGE_iw=y
+CONFIG_PACKAGE_ethtool=y
+# 🔴 R63 · R62 结论勘误（用户质疑「上游能编进驱动，咱怎么编不到」是对的）
+#   上游 6.18 `package/kernel/mac80211/ath.mk` 实证：
+#     define KernelPackage/ath11k      → 包名 kmod-ath11k 真实存在（不是 6.12 幽灵包）
+#     define KernelPackage/ath11k-ahb  → AUTOLOAD 只在
+#       `ifeq ($(filter y,$(CONFIG_PACKAGE_nss-tools-dwmac) $(CONFIG_PACKAGE_nss-tools)),)`
+#       也就是「镜像里没有 nss-tools-dwmac / nss-tools」时才设置。
+#   上游 ci-common.config 写死 `CONFIG_PACKAGE_nss-tools-dwmac=y`，因此
+#   **kmodloader 阶段不加载 ath11k 是上游刻意设计，不是驱动没编进镜像**。
+#   注释原文：ipq50xx 的 `nss` 服务（nss-dwmac-up）在 NSS core 起来、
+#   firmware plane armed 之后才加载 ath11k / ath11k_ahb；提前 autoload 会让
+#   ath11k_nss_setup() 失败 -EINVAL 或 Q6 wedge（论坛 @danpawlik 实测）。
+#   ⇒ 日志里 kmodloader 没 ath11k 不能当作「包缺失」的证据。
+#   真正断点：NSS core 24.06s up 之后没有任何 ath11k 加载 / phy 生成，
+#   即「nss 服务延迟加载那一环」没跑起来（模块缺失 / 服务被精简 / wifi_offload 未开，
+#   三种可能，真机用 nwrt-wifi-check 一条命令分开）。
+#   R63 三层兜底：① 编译期硬校验 nss-tools-dwmac；② 出包前查 .ko+BDF+init 脚本；
+#   ③ 开机 S23 nwrt-wifi-bringup 幂等补加载。机型级 PACKAGES 保留作保险。
+CONFIG_PACKAGE_nss-tools-dwmac=y
+CONFIG_PACKAGE_kmod-ath11k=y
+CONFIG_PACKAGE_kmod-ath11k-ahb=y
+CONFIG_PACKAGE_ath11k-firmware-ipq5018-qcn6122=y
+CONFIG_PACKAGE_kmod-mac80211=y
+CONFIG_PACKAGE_kmod-cfg80211=y
+# R63：GPIO LED 驱动。上游 generic/config-6.18 里 CONFIG_LEDS_GPIO is not set，
+#   target config 也没补；不编这个包就没有 /sys/class/leds/，脚本层再对也点不亮灯。
+#   R104-hotfix1：上游 qualcommax/config-6.18 里查不到 CONFIG_LEDS_TRIGGER_NETDEV，
+#     R99 把「注释断言」当结论是错的。这里不写死未知包名（会让 defconfig 告警），
+#     改由 S98 开机探测 /sys/class/leds/*/trigger：有 netdev 走零常驻，
+#     没有就降级 nwrt-led-traffic 守护并打 WARN，build.yml 产物回读如实记录。
+CONFIG_PACKAGE_kmod-leds-gpio=y
+# R186 · 用户「有实际 WiFi 数据才闪黄、开机不闪」：
+#   把闪烁交给【内核 netdev LED trigger】(tx/rx=1, link=0)，不拉任何常驻守护。
+# 🔴 R431 勘误（#75 编译失败真因）：CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y 是 OpenWrt
+#   顶层 .config 符号，只有 config/Config-kernel.in 里有对应 KERNEL_ 定义时 defconfig
+#   才保留；本符号无定义 → 二次 defconfig 静默规整掉（#75 实测 9 套全挂该断言）。
+#   真值落点改为本仓 baseline 存档 nwrt/board/baselines/.../upstream/config-6.18 的
+#   CONFIG_LEDS_TRIGGER_NETDEV=y（inject-pinned-upstream.sh 在 Feeds 前 critical 强制写回
+#   target/linux/qualcommax/config-6.18），由 kconfig.pl 合进内核 .config。
+#   ⇒ 此处不再写任何 CONFIG_*= 行；内核符号不占运行内存/不 fork/不常驻，口径不变。
+# CONFIG_KERNEL_LEDS_TRIGGER_NETDEV=y   ← 仅历史留痕，勿恢复为生效行
+CONFIG_PACKAGE_hostapd-common=y
+CONFIG_PACKAGE_ubus=y
+CONFIG_PACKAGE_uci=y
+# R60：删掉 CONFIG_PACKAGE_apk=y —— #18 warning 实证 defconfig 每次都把它规整掉，
+#   apk 由上游 CONFIG_USE_APK 体系管理，写这一行只会制造无意义告警。
+CONFIG_PACKAGE_dropbear=y
+CONFIG_PACKAGE_uhttpd=y
+# 🔴 R221-I：DNS/DHCP 服务端包不编进固件（用户定调「卸载防火墙 / DNS，关闭 DHCP」）；
+#   关闭 DHCP 由主题包 dhcpd=0 + dhcp.lan.ignore=1，防火墙包 firewall4/firewall 早已 off；
+#   下面 nftables-nojson/kmod-nft-bridge 是 DHCP Snooping 二层通道，不是防火墙，保留。
+# CONFIG_PACKAGE_dnsmasq is not set
+
+# ── ② 用户点名要的 TTYD + UBNT 主题（上游 h3c.config 明确关了 ttyd） ──
+CONFIG_PACKAGE_ttyd=y
+CONFIG_PACKAGE_luci-app-ttyd=y
+
+# ── ③ 纯二层 DHCP Snooping（用户口径，R50 锁定，不能动） ──
+CONFIG_PACKAGE_nftables-nojson=y
+CONFIG_PACKAGE_kmod-nft-bridge=y
+
+# ── ④ WDS 4addr 必须完整 wpad；上游 h3c.config 已写 =y，这里再确认一次 ──
+CONFIG_PACKAGE_wpad-mesh-mbedtls=y
+# CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+
+# ── ⑤ 256MB 防 OOM（上游 h3c.config 已有，显式保留） ──
+CONFIG_PACKAGE_zram-swap=y
+CONFIG_PACKAGE_kmod-zram=y
+
+# ── ⑥ 产品标识：固件名 / Release / LuCI 状态页全带 6.18NSS ──
+CONFIG_IMAGEOPT=y
+CONFIG_VERSIONOPT=y
+CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS"
+# 🔴 R60 根因修复：整行删除 CONFIG_VERSION_DIST，回退上游默认 OpenWrt。
+#   include/image.mk:58  IMG_PREFIX:=$(VERSION_DIST_SANITIZED)-$(BOARD)-$(SUBTARGET)
+#   #18 日志实证："WDS/AP（仿UBNT）" → sanitize → "wds/ap（仿ubnt）"，
+#   "/" 被当路径分隔符 → .../tmp/wds/ 目录不存在 →
+#   cp: cannot create regular file → make[5] Error 1 → target/linux/install Error 2。
+#   上游 h3c.config 本就不写这行（默认 OpenWrt），产物名才是
+#   openwrt-qualcommax-ipq50xx-<机型>-squashfs-{factory.ubi,sysupgrade.bin}，
+#   正好是 Check the output / Collect 的期望名。
+#   产品标识改由 CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS"（进 openwrt_release /
+#   LuCI 版本号）+ files/etc/nwrt/product（状态页/SSH banner）承担，不靠 VERSION_DIST。
+#   Assemble 阶段另有硬校验：谁再把含 / 或非 ASCII 的值写回来，提前停编。
+# CONFIG_VERSION_FILENAMES is not set
+# CONFIG_VERSION_CODE_FILENAMES is not set
+
+# ── ⑦ 剔除上游日用 UI 插件（用户："其它没用的插件都可以剔除掉"） ──
+# 只关纯界面/工具包；NSS 配套 kmod 一律不关（见文件头说明）
+# CONFIG_PACKAGE_luci-theme-aurora is not set
+# CONFIG_PACKAGE_h3c-magic-defaults is not set
+# CONFIG_PACKAGE_luci-app-nss is not set
+# CONFIG_PACKAGE_luci-app-h3c-ports is not set
+# CONFIG_PACKAGE_h3c-update is not set
+# CONFIG_PACKAGE_luci-app-h3c-update is not set
+# CONFIG_PACKAGE_luci-i18n-h3c-update-zh-cn is not set
+# CONFIG_PACKAGE_luci-app-upnp is not set
+# CONFIG_PACKAGE_luci-app-ddns is not set
+# CONFIG_PACKAGE_luci-app-wol is not set
+# CONFIG_PACKAGE_luci-app-sqm is not set
+# CONFIG_PACKAGE_luci-proto-wireguard is not set
+# CONFIG_PACKAGE_htop is not set
+# CONFIG_PACKAGE_nano is not set
+# R216：测速能力编译期放行（fragment 最后追加，写成 is not set 会把 seed 的 =y 覆盖掉）
+CONFIG_PACKAGE_iperf3=y
+
+# ── ⑧ 纯二层 / 稳定：显式关掉防火墙与拨号（R50 口径，上游本来就没编） ──
+# CONFIG_PACKAGE_firewall4 is not set
+# CONFIG_PACKAGE_firewall is not set
+# CONFIG_PACKAGE_odhcpd is not set
+# CONFIG_PACKAGE_odhcpd-ipv6only is not set
+# CONFIG_PACKAGE_odhcp6c is not set
+# CONFIG_PACKAGE_luci-proto-ipv6 is not set
+# CONFIG_PACKAGE_ppp is not set
+# CONFIG_PACKAGE_ppp-mod-pppoe is not set
+# CONFIG_PACKAGE_luci-proto-ppp is not set
+# CONFIG_PACKAGE_kmod-ppp is not set
+# CONFIG_PACKAGE_kmod-pppoe is not set
+# CONFIG_PACKAGE_kmod-pptp is not set
+# CONFIG_PACKAGE_6in4 is not set
+# CONFIG_PACKAGE_ipv6helper is not set
+# CONFIG_PACKAGE_ip6tables is not set
+# CONFIG_PACKAGE_libip6tc is not set
+# CONFIG_PACKAGE_kmod-ipv6 is not set
+# CONFIG_PACKAGE_rpcd-mod-rrdns is not set
+# CONFIG_PACKAGE_luci-app-opkg is not set
+# R65 · 内存侧：上游 h3c.config 的 =y 由本片段后写覆盖为 is not set
+#   （这些都不常驻，但省 Flash/页缓存；NSS 主服务 nss-tools-dwmac 绝不关）
+# CONFIG_PACKAGE_luci-app-nss is not set
+# CONFIG_PACKAGE_luci-app-h3c-ports is not set
+# CONFIG_PACKAGE_h3c-magic-defaults is not set
+# CONFIG_PACKAGE_collectd is not set
+# CONFIG_PACKAGE_luci-app-statistics is not set
+# R66 · 保持上游 256MB 稳定红线：LOW + 12.2 由上游 h3c.config 提供，
+#   本仓【不重复写、也不注释掉 =y】（注释掉的 =y 在 kconfig 里等于未设置，
+#   容易被误读成「本仓配置了」）。Assemble 已用 grep -qxF 硬校验这两条生效。
+
+# ── ⑧.5 R62：机型级 per-device rootfs 显式锁无线三件套 ──
+# CONFIG_TARGET_PER_DEVICE_ROOTFS=y 时这一行是该机型 rootfs 的直接依据；
+# 上游 h3c.config 的同名行只有 -wpad-basic-mbedtls，这里后写覆盖并保留它。
+# 两个机型都写，只有被启用的那台生效（ours.device 只开一个 DEVICE 符号）。
+CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq50xx_DEVICE_cucc_vs010="-wpad-basic-mbedtls kmod-ath11k-ahb kmod-mac80211 kmod-cfg80211 ath11k-firmware-ipq5018-qcn6122 ipq-wifi-cucc_vs010"
+CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq50xx_DEVICE_cmcc_rax3000q="-wpad-basic-mbedtls kmod-ath11k-ahb kmod-mac80211 kmod-cfg80211 ath11k-firmware-ipq5018-qcn6122 ipq-wifi-cmcc_rax3000q"
+# R82 · MR3000D-CI：上游 h3c.config 只写 "-wpad-basic-mbedtls"，会盖掉 image.mk 的
+#   ath11k-firmware + ipq-wifi-cmcc_mr3000d-ci → 射频不 probe。按同机型口径补齐。
+CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci="-wpad-basic-mbedtls kmod-ath11k-ahb kmod-mac80211 kmod-cfg80211 ath11k-firmware-ipq5018-qcn6122 ipq-wifi-cmcc_mr3000d-ci"
+
+# ── R221-J 用户定调「卸载（根本就不拉取）PPP、VPN 等这些插件」──────────────
+#   上游 ci-kmods-extra.config 把 kmod-wireguard/tun/gre/vxlan/l2tp 写成 =m，
+#   =m 不进固件但 make download 仍会拉源码编译 → 不是「根本不拉取」。
+#   下面整批 # CONFIG_X is not set 在 common.seed / flyfish seed / wds-ap.fragment
+#   三处同口径（last-fragment-wins），并由 build.yml Assemble 回读对
+#   ^CONFIG_PACKAGE_<类>=[ym] 硬停编，保证 dl/ 里没有这些包源码。
+#   包名按 openwrt/packages @ openwrt-25.12 net/ 与 openwrt/luci protocols/ 实目录核过；
+#   kmod-qca-nss-drv-pppoe 是 NSS 配套驱动（非拨号插件）已由 flyfish seed 单独关。
+# CONFIG_PACKAGE_ppp is not set
+# CONFIG_PACKAGE_ppp-mod-pppoe is not set
+# CONFIG_PACKAGE_ppp-mod-pptp is not set
+# CONFIG_PACKAGE_ppp-mod-pppol2tp is not set
+# CONFIG_PACKAGE_pppossh is not set
+# CONFIG_PACKAGE_rp-pppoe is not set
+# CONFIG_PACKAGE_rp-pppoe-server is not set
+# CONFIG_PACKAGE_pptpd is not set
+# CONFIG_PACKAGE_xl2tpd is not set
+# CONFIG_PACKAGE_luci-proto-ppp is not set
+# CONFIG_PACKAGE_luci-proto-pppossh is not set
+# CONFIG_PACKAGE_luci-app-rp-pppoe-server is not set
+# CONFIG_PACKAGE_kmod-ppp is not set
+# CONFIG_PACKAGE_kmod-pppoe is not set
+# CONFIG_PACKAGE_kmod-pptp is not set
+# CONFIG_PACKAGE_kmod-pppol2tp is not set
+# CONFIG_PACKAGE_kmod-l2tp is not set
+# CONFIG_PACKAGE_kmod-l2tp-eth is not set
+# CONFIG_PACKAGE_kmod-l2tp-ip is not set
+# CONFIG_PACKAGE_wireguard-tools is not set
+# CONFIG_PACKAGE_kmod-wireguard is not set
+# CONFIG_PACKAGE_luci-app-wireguard is not set
+# CONFIG_PACKAGE_luci-proto-wireguard is not set
+# CONFIG_PACKAGE_openvpn-openssl is not set
+# CONFIG_PACKAGE_openvpn-mbedtls is not set
+# CONFIG_PACKAGE_openvpn-wolfssl is not set
+# CONFIG_PACKAGE_luci-app-openvpn is not set
+# CONFIG_PACKAGE_strongswan is not set
+# CONFIG_PACKAGE_vpnc is not set
+# CONFIG_PACKAGE_vpnc-scripts is not set
+# CONFIG_PACKAGE_luci-proto-vpnc is not set
+# CONFIG_PACKAGE_openfortivpn is not set
+# CONFIG_PACKAGE_luci-proto-openfortivpn is not set
+# CONFIG_PACKAGE_softethervpn is not set
+# CONFIG_PACKAGE_softethervpn5 is not set
+# CONFIG_PACKAGE_tailscale is not set
+# CONFIG_PACKAGE_zerotier is not set
+# CONFIG_PACKAGE_chaosvpn is not set
+# CONFIG_PACKAGE_stunnel is not set
+# CONFIG_PACKAGE_tunneldigger is not set
+# CONFIG_PACKAGE_uanytun is not set
+# CONFIG_PACKAGE_hev-socks5-tunnel is not set
+# CONFIG_PACKAGE_kmod-tun is not set
+# CONFIG_PACKAGE_kmod-gre is not set
+# CONFIG_PACKAGE_kmod-gre6 is not set
+# CONFIG_PACKAGE_kmod-vxlan is not set
+# CONFIG_PACKAGE_kmod-ipip is not set
+# CONFIG_PACKAGE_kmod-ip6-tunnel is not set
+# CONFIG_PACKAGE_luci-proto-gre is not set
+# CONFIG_PACKAGE_luci-proto-ipip is not set
+# CONFIG_PACKAGE_luci-proto-vxlan is not set
+# 🔴 R221-L 消歧（编译失败修复，2 条豁免 / 不改包开关）：
+#   上面 51 条里有 `# CONFIG_PACKAGE_kmod-ppp is not set` 与 `... kmod-pppoe ...`，
+#   实际编译进 .config 会被 kconfig select 强制回 =y —— 因为 nss-packages 的
+#   qca-nss-ecm/Makefile 写了 `DEPENDS:= ... +kmod-ppp +kmod-pppoe`，而
+#   nss-tools-dwmac（满速必在）拉起 ECM。这两个是内核模块（源码在 linux 树内，
+#   不触发 make download 拉外部源码、不启服务），不是 ppp 用户态 / ppp-mod-pppoe /
+#   luci-proto-ppp 拨号插件；关 ECM 才能关它们，但会砸掉 NSS 满速红线。
+#   ⇒ R221-O 整链一次列全（#62 annotation 实证 kmod-pppox=y / ppp=m / ppp-mod-pppoe=m）：
+#     kmod-pppoe → +kmod-pppox +kmod-ppp；ppp-mod-pppoe → ppp +kmod-pppoe。
+#     gen-config 第 7 段与 build.yml Assemble 对 5 个符号单独放行：
+#       内核件 kmod-ppp|kmod-pppoe|kmod-pppox 允许 =y/=m；
+#       用户态 ppp|ppp-mod-pppoe 只允许 =m（编包不进镜像）=y 仍停编。
+#     其余 PPP/VPN/隧道类 =y/=m 仍一律停编；51 条 off 行保留不删，意图不松动。
+#   ⇒ 命中项打进 ::error:: 单行（R221-N）+ 整链真值诊断（R221-O），不再逐包打地鼠。
+# 🔴 R221-J 文件传输插件（用户点名「添加一个文件传输插件，便于上传文件」）：
+#   25.12 luci feed 已无 luci-app-filetransfer（旧 Lua 包移除），官方替代
+#   applications/luci-app-filebrowser：LUCI_DEPENDS:=+luci-base，
+#   htdocs/.../view/system/filebrowser.js 用 form.FileUpload + enable_upload=true，
+#   纯 ucode/JS 页面、零常驻进程、不拉 openssh/ftp 服务，符合「插件少 / 资源低」。
+CONFIG_PACKAGE_luci-app-filebrowser=y
+# 🔴 R221-R 实机：主题仓 ztjm-role 的 check_syspass() 明确 `command -v openssl`
+#   + `openssl passwd -1 -stdin -salt` 校验 /etc/shadow（后台保存/扫描加入时的系统密码）。
+#   精简固件此前无任何 openssl CLI 的 =y → 该路径必报「系统密码不正确或无法校验」。
+#   openssl-util 是系统必要件（零常驻、不启服务），只影响编译期开关，不进 luci-app 白名单。
+CONFIG_PACKAGE_openssl-util=y
+# ── ⑧.6 文件传输插件已落（见上，last-wins 不再被任何后段覆盖） ──
+
+# ── ⑨ 不碰的红线 ──
+#  · 不写 CONFIG_ATH11K_MEM_PROFILE_256M（6.12 幽灵符号）
+#  · 不覆盖 /lib/firmware/ath11k/*/board-2.bin（机型 BDF 由 ipq-wifi-* 提供）
+#  · 不改 11-ath11k-caldata（RAX3000Q 必须原样加载 ART）
+#  · 不动 CONFIG_IPV6（NSS 基线保留构建全局项，网络层由 sysctl/uci 关死）
+#  · 不动内核 NF_*/MAC80211/ATH11K/NSS_DRV_* 符号
+# R169 · ZTJM 实时数据 CGI 只读依赖(JSON解析)，无常驻进程
+CONFIG_PACKAGE_jsonfilter=y

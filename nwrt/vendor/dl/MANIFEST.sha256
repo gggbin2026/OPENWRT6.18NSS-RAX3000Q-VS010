@@ -1,0 +1,8 @@
+# VS010-6.18-R104 · 本仓离线源码包清单（sha256  文件名）
+# 生成：sh nwrt/scripts/ci/make-vendor-dl-manifest.sh
+# 编译期由 nwrt/scripts/ci/stage-vendor-dl.sh 校验后 cp 进 openwrt/dl/
+#
+# R221-C：86MB ath11k-legacy-firmware 离线兜底包按用户"90多兆太多/全部走网络拉最新"移除，
+#   本清单不再登记任何条目 → stage-vendor-dl.sh 打印预置 0 个源码包后 exit 0（只走外网 make download）。
+#   需要断网兜底时：把一次成功编译的 openwrt/dl/*.tar.* 拷进 nwrt/vendor/dl/，
+#   跑 sh nwrt/scripts/ci/make-vendor-dl-manifest.sh 重新生成本清单即可，机制完好。

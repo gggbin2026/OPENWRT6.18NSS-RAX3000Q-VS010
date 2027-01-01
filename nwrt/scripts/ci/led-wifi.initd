@@ -1,0 +1,79 @@
+#!/bin/sh /etc/rc.common
+# ==========================================================================
+# VS010-6.18-R186 · LED 一次性策略（USE_PROCD=0，跑完即退，零常驻）
+#
+# 用户口径（R186）：开机就是绿灯常亮，不闪；等有【实际 WiFi 数据】才闪黄灯
+#   （红+绿同亮 = 视觉黄）；绝不一开机就来回周期性闪。
+#
+# 实现：
+#   · 绿灯路：trigger=none + brightness=max → 开机静态绿，压住官方 diag.sh
+#     在 boot 阶段对 led-boot 的 timer blink（这是"一开机就闪"的历史来源）。
+#   · 红灯路：trigger=none + brightness=0 → 开机不参与任何相位。
+#   · 流量相位交给【内核 netdev LED trigger】（非常驻进程、零 fork）：
+#       tx=1 rx=1 link=0 interval=50 → 只有真实收发包才闪，link/插线不闪；
+#       🔴 R429 用户点名「闪黄灯」：绿灯路 constant none/max 全程不闪，红灯路随包亮灭，
+#       空闲 (绿亮,红灭)=绿 → 有包 (绿亮,红亮)=红+绿同亮视觉黄。三机型无独立黄灯节点。
+#   · device_name 只认【已存在的无线 VAP】(phy*-ap* / phy*-sta* / wlan*)；
+#     S98 时射频还没起来就【不挂 trigger】，保持静态绿，等 hotplug.d/net
+#     在 VAP 出现时再绑 → 开机绝不闪，等有实际 WiFi 连接/数据后才可能闪。
+#   · 内核无 netdev trigger 时明确 WARN 并保持静态绿，【不降级常驻守护】
+#     （旧 nwrt-led-traffic 守护开机即跑，正是"一开机来回闪"的来源之一）。
+# 选灯：按 sysfs 颜色标签自动分流，三机型通用，不读 board_name。
+# ==========================================================================
+START=98
+USE_PROCD=0
+LD=/sys/class/leds
+
+led_list(){
+  for d in "$LD"/*; do
+    [ -d "$d" ] || continue
+    case "${d##*/}" in ath11k*|*phy*) continue ;; esac
+    printf '%s\n' "$d"
+  done
+}
+find_green(){ for d in $(led_list); do case "${d##*/}" in *green*) printf '%s' "$d"; return 0;; esac; done
+  for d in $(led_list); do case "${d##*/}" in *status*) printf '%s' "$d"; return 0;; esac; done; return 1; }
+find_red(){ for d in $(led_list); do case "${d##*/}" in *red*|*power*) printf '%s' "$d"; return 0;; esac; done; return 1; }
+max_b(){ mb=255; [ -r "$1/max_brightness" ] && read -r mb < "$1/max_brightness" 2>/dev/null
+  case "$mb" in ''|*[!0-9]*) mb=255;; esac; printf '%s' "$mb"; }
+wifi_vap(){
+  for n in /sys/class/net/*; do
+    b=${n##*/}
+    case "$b" in
+      phy*-ap*|phy*-sta*|wlan*|wifi*)
+        if [ -r "$n/statistics/rx_packets" ]; then printf '%s' "$b"; return 0; fi ;;
+    esac
+  done
+  printf ''
+}
+static_green(){
+  G=$(find_green); R=$(find_red)
+  [ -n "$G" ] || { echo "[led] WARN: 找不到绿灯，保持内核默认态"; return 0; }
+  echo none > "$G/trigger" 2>/dev/null || true
+  printf '%s\n' "$(max_b "$G")" > "$G/brightness" 2>/dev/null || true
+  [ -n "$R" ] || return 0
+  echo none > "$R/trigger" 2>/dev/null || true
+  echo 0 > "$R/brightness" 2>/dev/null || true
+}
+bind_netdev(){
+  R=$(find_red); [ -n "$R" ] || return 0
+  grep -qw netdev "$R/trigger" 2>/dev/null || {
+    echo "[led] WARN: 内核无 netdev LED trigger → 保持静态绿，不拉守护（不开机闪）"; return 0; }
+  # 🔴 R428 · 备份形态修复：旧版 VAP 未起就完全 return（不挂 trigger），只能赌 hotplug
+  #   add 事件一次命中；VAP 由 rc.local 的 sleep 10 + wifi up 在 S98 之后起，事件易丢 → 永不闪。
+  #   现在无论 VAP 是否就绪都先挂 netdev + 写 mode 语义位（link=0 tx=1 rx=1 interval=50），
+  #   device_name 留空时内核 netdev trigger 不点灯（开机绝不闪），hotplug 只补 device_name 即激活。
+  echo netdev > "$R/trigger" 2>/dev/null || true
+  printf '%s\n' '' > "$R/device_name" 2>/dev/null || true
+  echo 50 > "$R/interval" 2>/dev/null || true
+  echo 0 > "$R/link" 2>/dev/null || true
+  echo 1 > "$R/tx" 2>/dev/null || true
+  echo 1 > "$R/rx" 2>/dev/null || true
+  DEV=$(wifi_vap)
+  [ -n "$DEV" ] || { echo "[led] R428 netdev 预挂（device_name 空，静态绿）；等 hotplug 绑定真实 VAP"; return 0; }
+  printf '%s\n' "$DEV" > "$R/device_name" 2>/dev/null || true
+  echo "[led] R428/R429 netdev=$DEV tx=1 rx=1 link=0 → 仅真实 WiFi 收发包闪黄灯（红+绿同亮），空闲绿常亮"
+}
+start(){ static_green; bind_netdev; }
+stop(){ static_green; }
+restart(){ static_green; bind_netdev; }
