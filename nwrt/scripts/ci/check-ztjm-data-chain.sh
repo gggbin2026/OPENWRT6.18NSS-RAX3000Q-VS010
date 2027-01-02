@@ -180,7 +180,13 @@ grep -qF '/sys/class/ieee80211/phy*' "$ROOT/etc/rc.local" \
   || bad "R442 rc.local 缺 ieee80211 phy 就绪等待（wifi up 仍早于射频 probe）"
 grep -qF 'i=$((i + 1)); sleep 2' "$ROOT/etc/rc.local" \
   || bad "R442 rc.local 缺有限等待循环（60s 上限、不常驻）"
-echo "[data] R442 VAP 链实证：S97 phy 稳定窗口 + 全 path 回填 + reload/up 双试 + rc.local 等 phy ✅"
+grep -qF 'nwrt-wifi-bringup.lock' "$ROOT/etc/rc.local" \
+  || bad "R448 rc.local 缺与 S97 共用锁（wifi up 排序失效）"
+grep -qF 'locked_heal' "$ROOT/etc/init.d/nwrt-wifi-heal" \
+  || bad "R448 S97 缺唯一写者锁（rc.local 的 wifi up 会早于 path 回填）"
+grep -qF 'R448 VAP 已由开机链落地' "$ROOT/etc/init.d/nwrt-wifi-heal" \
+  || bad "R448 S97 缺 VAP 早退（会打断已起无线）"
+echo "[data] R448 VAP 单链实证：S97 唯一写者锁 + rc.local 后台不阻塞/等锁 + S97 幂等早退 ✅"
 # 后台登录链：rpcd config login 全 ACL 组 / ubus_socket / luci sauth / LuCI 路由 / CGI 会话判定
 [ -s "$_rp" ] || bad "R442 产物缺 etc/config/rpcd（登录后拿不到 ACL 组，后台点什么都回登录页）"
 grep -qF "list read '*'" "$_rp" || bad "R442 产物 rpcd 缺 config login 全 ACL 组（check_acl_depends 全失败）"
@@ -196,4 +202,15 @@ grep -qF 'luci.main.ubuspath' "$ROOT/etc/uci-defaults/99-nwrt-mode-profile" \
   || bad "R442 产物 uci-defaults 缺 ubuspath 补键（/ubus 路径与前端不一致）"
 grep -qF 'sysauth_http=' "$ROOT/www/cgi-bin/ztjm-role" \
   || bad "R442 产物 CGI 缺 sysauth_http 双名 cookie 兼容（点什么都返回让输密码）"
-echo "[data] R442 登录链实证：rpcd config login(*) + /etc/shadow 校验 + ubus_socket + luci sauth + 可执行 LuCI 路由 + CGI 会话判定 ✅"
+# 🔴 R448 · 「进系统后台没有登录界面」产物层闭环：登录页 / admin=1 分流 / sysauth 会话落点
+[ -s "$ROOT/www/luci-static/ztjm/login.htm" ] \
+  || bad "R448 产物缺 login.htm（authGate 跳过去也看不到登录界面）"
+grep -qF 'luci_username' "$ROOT/www/luci-static/ztjm/login.htm" \
+  || bad "R448 login.htm 缺 LuCI 标准登录字段 luci_username（POST /cgi-bin/luci 落不下会话）"
+grep -qF '/cgi-bin/luci' "$ROOT/www/luci-static/ztjm/login.htm" \
+  || bad "R448 login.htm 提交目标不是 /cgi-bin/luci（sysauth 会话签不出来）"
+grep -qF '*admin=1*' "$ROOT/www/cgi-bin/ztjm-entry" \
+  || bad "R448 ztjm-entry 不认 admin=1（点系统后台进不去 admin.htm）"
+grep -qF 'sysauth_http' "$ROOT/www/cgi-bin/ztjm-role" \
+  || bad "R448 ztjm-role admin_gate 缺 6.18 ucode sysauth_http 形态（会话判定失真）"
+echo "[data] R448 登录界面实证：login.htm 在位 + luci_username/POST 目标 + admin=1 分流 + sysauth_http 闸门 ✅"

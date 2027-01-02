@@ -315,7 +315,9 @@ if [ "$TRACK" = "mode" ]; then
   #      17 station dump / 12 jsonfilter），5s 心跳 + 1s 时钟 + 切页 + 系统后台/文件传输 ucode
   #      + 测速 CGI 兜底全抢 3 个槽 → 三槽占满即"点什么都排队、卡顿"。
   #      本仓按 mainline 重 CGI 调参：并发 8、单源上限 4（25.12.7 修复版新增
-  #      max_requests_per_source，防单客户端吃满）、脚本/网络超时 15 早释放、连接 200。
+  #      max_requests_per_source，防单客户端吃满）、脚本/网络超时 15 早释放。
+  #   🔴 R448 内存收敛：连接上限 200→64、keepalive 20→10，只缩空闲连接占用；
+  #      并发槽 8 / 单源 4 / 超时 15 一字不动，丝滑口径不打折。
   #   ❌ 不照搬：redirect_https/listen_https/cert/key（本仓无证书，强制跳 HTTPS 会让界面
   #      加载失败或等超时）、[::]:80（本仓关 IPv6）、lua_prefix（6.18 是 ucode LuCI）、
   #      index_page=cgi-bin/luci（mode 轨根入口是主题包 ztjm.html）、cert defaults 段。
@@ -325,12 +327,12 @@ config uhttpd 'main'
 	option home '/www'
 	option rfc1918_filter '1'
 	option max_requests '8'
-	option max_connections '200'
+	option max_connections '64'
 	option max_requests_per_source '4'
 	option cgi_prefix '/cgi-bin'
 	option script_timeout '15'
 	option network_timeout '15'
-	option http_keepalive '20'
+	option http_keepalive '10'
 	option tcp_keepalive '1'
 	option ubus_prefix '/ubus'
 	option ubus_socket '/var/run/ubus/ubus.sock'
@@ -477,9 +479,9 @@ if [ "$TRACK" = "mode" ]; then
   grep -qF "list index_page 'ztjm.html'" "$FILES/etc/config/uhttpd" || { echo "::error::R405 固件仓未固化 uhttpd 根入口 ztjm.html"; exit 1; }
   grep -qF "option cgi_prefix '/cgi-bin'" "$FILES/etc/config/uhttpd" || { echo "::error::R405 uhttpd cgi_prefix 未固化"; exit 1; }
   # 🔴 R423 · 备份同款 uhttpd 性能/路由键编译期实证 + QSDK 坏项反向核验
-  for q in "option home '/www'" "option max_requests '8'" "option max_connections '200'" "option max_requests_per_source '4'" \
+  for q in "option home '/www'" "option max_requests '8'" "option max_connections '64'" "option max_requests_per_source '4'" \
            "option script_timeout '15'" "option network_timeout '15'" \
-           "option http_keepalive '20'" "option tcp_keepalive '1'" "option ubus_prefix '/ubus'"; do
+           "option http_keepalive '10'" "option tcp_keepalive '1'" "option ubus_prefix '/ubus'"; do
     grep -qF "$q" "$FILES/etc/config/uhttpd" || { echo "::error::R423 编译期 uhttpd 缺备份同款键 $q"; exit 1; }
   done
   ! grep -qE "redirect_https|listen_https|lua_prefix|option cert|option key" "$FILES/etc/config/uhttpd" \

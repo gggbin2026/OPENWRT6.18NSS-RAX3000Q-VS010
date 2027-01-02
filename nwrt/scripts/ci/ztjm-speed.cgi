@@ -69,8 +69,9 @@ if [ -n "$(qsv timesync)" ]; then
   if [ -z "$EP" ] || [ "$EP" -lt 1700000000 ]; then
     printf '%s\n' '{"ok":false,"err":"epoch 非法"}'; exit 0
   fi
-  date -s "@$EP" >/dev/null 2>&1 || \
-    date -s "$(date -u -d "@$EP" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >/dev/null 2>&1
+  # R448：busybox date 不确定支持 @epoch，统一先换算成本地 ISO 串再 date -s（与 S01 同口径）
+  ISO="$(TZ=Asia/Shanghai date -d "@$EP" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
+  date -s "$ISO" >/dev/null 2>&1 || date -s "@$EP" >/dev/null 2>&1
   rc=$?
   if [ "$rc" = 0 ]; then
     mkdir -p /etc/ztjm

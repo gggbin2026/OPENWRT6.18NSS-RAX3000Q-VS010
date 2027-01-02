@@ -250,6 +250,40 @@ ck('I5 A 级 MUST 本仓 11 项有来源 + 上游基底链在（nss-firmware 归
    and 'grep -v ' in _gen_all and 'CONFIG_KERNEL_BUILD_' in _gen_all
    and 'CONFIG_PACKAGE_nss-firmware=y' in _gen_all,
    [k for k in MUST if k not in _pool])
+# ── J R448 四链防回归（实机 #85：时间/无线/登录界面/内存） ──────────────
+_yp = y
+_bt = rd('nwrt/scripts/ci/ztjm-speed.cgi')
+_am = rd('nwrt/scripts/ci/apply-mode-profile.sh')
+_ck = rd('nwrt/scripts/ci/check-ztjm-data-chain.sh')
+_hl = rd('nwrt/scripts/ci/nwrt-wifi-heal.initd')
+ck('J6 开机脚本无裸中文行（sh 执行时会被当命令报 not found）',
+   not any(l.strip() and not l.strip().startswith('#') and any('\u4e00'<=c<='\u9fff' for c in l)
+           and not any(k in l for k in ('echo','printf','logger','::','grep','uci','exit','return'))
+           for p in pathlib.Path('nwrt/scripts/ci').glob('*.initd')
+           for l in p.read_text(encoding='utf-8').splitlines()))
+ck('J1 时间链：编译期 ISO 串 + S01 rc.common shebang + 产物层硬验',
+   all(k in _yp for k in ('BUILD_ISO=', '"iso=$BUILD_ISO"', "'#!/bin/sh /etc/rc.common'",
+        'head -1 files/etc/init.d/nwrt-buildtime', 'date -s "$ISO"'))
+   and 'date -s "@$E"' not in _yp
+   and 'date -s "$ISO"' in _bt)
+ck('J2 无线单链：rc.local 后台不阻塞 + 等锁排序 + S97 唯一写者/幂等早退',
+   all(k in _yp for k in ('nwrt-wifi-bringup.lock', ') >/dev/null 2>&1 &',
+        'while [ -d /tmp/nwrt-wifi-bringup.lock ]', 'locked_heal'))
+   and all(k in _hl for k in ('locked_heal', 'R448 VAP 已由开机链落地'))
+   and 'R448 rc.local 缺 $q' in _yp)
+ck('J3 登录界面产物层闭环：login.htm / 标准字段 / admin=1 / sysauth_http',
+   all(k in _ck for k in ('login.htm', 'luci_username', '*admin=1*', 'sysauth_http',
+        'R448 登录界面实证')))
+ck('J4 内存回收：sysctl 三项 + uhttpd 空闲连接收敛，且未新增常驻',
+   all(k in _yp for k in ('vm.swappiness=100', 'vm.vfs_cache_pressure=200',
+        'vm.min_free_kbytes=4096', "option max_connections '64'", "option http_keepalive '10'"))
+   and "option max_connections '64'" in _am and "option http_keepalive '10'" in _am
+   and "option max_requests '8'" in _am and "option max_requests_per_source '4'" in _am
+   and 'START=99' not in _yp.split('# ── R448 · 长时间内存不涨')[-1][:1200])
+ck('J5 编译步仍在 20000 限内且四链断言可执行',
+   max((len(r.encode()) + 10*len(r.splitlines()))
+       for j in d['jobs'].values() for st in j.get('steps',[])
+       for r in [st.get('run')] if isinstance(r,str)) < 20000)
 # ── F CHECKSUMS 自洽 ───────────────────────────────────────────────
 lines = [l for l in rd('CHECKSUMS.sha256').splitlines() if l.strip()]
 entries = {}

@@ -15,7 +15,7 @@
 # 🔴 R415 追加原则：不归一、不锁死、不回滚任何用户配置（含 5G 频宽 HE160→HE80/HE40）。
 # 原则不变：只补驱动探测产物（radio 段）+ 在已有 iface 段但无 VAP 时重载一次，
 #   R405：不写 SSID / 密码 / 加密 / 模式 / uci 业务项（真值 100% 由固件仓编译期固化）；
-   编译期已有 radio 段时本脚本不覆盖，只在缺段/无 VAP 时作有限兜底。
+#   编译期已有 radio 段时本脚本不覆盖，只在缺段/无 VAP 时作有限兜底。
 START=97
 USE_PROCD=0
 CONF=/etc/config/wireless
@@ -23,6 +23,11 @@ MAXTRY=30
 
 heal_once() {
   [ -x /sbin/wifi ] || { logger -t nwrt-wifi-heal 'R221-X /sbin/wifi 不存在，跳过'; return 0; }
+  # 🔴 R448 · 单链收敛：若开机链已把 VAP 起好，直接早退，不再 reload/up 打断无线。
+  if ip -o link show 2>/dev/null | grep -qE ': (wlan|phy[0-9]+-ap|phy[0-9]+-sta)[0-9]*:'; then
+    logger -t nwrt-wifi-heal 'R448 VAP 已由开机链落地，跳过本轮自愈（不打断无线）'
+    return 0
+  fi
   # ① 无 radio 段 → 跑 wifi config 生成驱动探测产物（不覆盖已有 wifi-iface 业务段）
   if ! grep -q '^config[[:space:]]*wifi-device' "$CONF" 2>/dev/null; then
     /sbin/wifi config >/dev/null 2>&1 || true
@@ -106,6 +111,13 @@ heal_once() {
   fi
 }
 
+locked_heal() {
+  # 🔴 R448 · 唯一写者：S97 回填 path / commit / 起 VAP 全程持锁，
+  #   rc.local 后台链的 wifi up 等这把锁释放后才跑（排序用，不防并发写 uci）。
+  mkdir /tmp/nwrt-wifi-bringup.lock 2>/dev/null || return 0
+  heal_once
+  rmdir /tmp/nwrt-wifi-bringup.lock 2>/dev/null || true
+}
 boot() {
   # 后台有限重试：procd init 阶段 ath11k 尚未 probe，不能在这里直接 wifi config。
   # /etc/rc.common 脚本退出后该子 shell 继续存活（无 job control SIGHUP），命中即 exit 0。
@@ -125,7 +137,7 @@ boot() {
       prev=$n
       if [ "$n" -gt 0 ] && [ "$stable" -ge 3 ]; then
         logger -t nwrt-wifi-heal "R442 ieee80211 射频稳定：$n 个 phy，开始补 path / VAP 落地"
-        heal_once
+        locked_heal
         exit 0
       fi
       i=$((i + 1))
@@ -134,7 +146,7 @@ boot() {
     # 超时也要尽力一次（如只有 1 个 phy 且计数抖动），不静默放弃
     if [ "$prev" -gt 0 ]; then
       logger -t nwrt-wifi-heal "R442 稳定窗口未达 3 次但已有 $prev 个 phy，尽力自愈一次"
-      heal_once
+      locked_heal
       exit 0
     fi
     logger -t nwrt-wifi-heal "R221-X 等待 ieee80211 射频超时（${MAXTRY}×2s），放弃本次自愈"

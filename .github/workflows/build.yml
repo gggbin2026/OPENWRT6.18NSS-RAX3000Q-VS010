@@ -245,6 +245,18 @@ jobs:
           printf '%s\n' 'net.ipv6.conf.all.disable_ipv6=1' 'net.ipv6.conf.default.disable_ipv6=1' > files/etc/sysctl.conf
           mkdir -p files/etc/sysctl.d
           cp files/etc/sysctl.conf files/etc/sysctl.d/10-ztjm-disable-ipv6.conf
+          # 🔴 R448 · 长时间内存不涨：只调内核回收口径，零新增常驻进程。
+          #   zram swap 已在（86MB 压缩交换），swappiness 高让匿名页优先压到 zram；
+          #   vfs_cache_pressure 高让 dentry/inode/page cache 及时回收，free 的 used 不随时间爬；
+          #   min_free_kbytes 给内核留低水位，避免 256MB 板在 NSS 卸载 + hostapd 峰值时 OOM。
+          printf '%s\n' \
+            '# R448 · 内存回收（配合 zram 压缩交换，长时间使用不爬升、不 OOM）' \
+            'vm.swappiness=100' \
+            'vm.vfs_cache_pressure=200' \
+            'vm.min_free_kbytes=4096' \
+            'vm.overcommit_memory=0' > files/etc/sysctl.d/20-ztjm-memory.conf
+          cat files/etc/sysctl.d/20-ztjm-memory.conf >> files/etc/sysctl.conf
+          echo "[mem] R448 内存回收口径已固化：swappiness=100 / vfs_cache_pressure=200 / min_free_kbytes=4096（零新增常驻）"
           # 🔴 R205：TTL 串口登录后能正常显示、能正常操作。
           #   现由本仓【只读显示片段】nwrt/config/ttl-login.sh cp 落地：不写 /etc/config、
           #   不 uci set/commit、不启服务、零常驻，只在 TTL/SSH 登录时 printf 一次实际
@@ -282,30 +294,35 @@ jobs:
           [ -n "$BUILD_EPOCH" ] && [ -n "$BUILD_DISP" ] || { echo "::error::R221-G meta 编译时间输出为空"; exit 1; }
           case "$BUILD_EPOCH" in ''|*[!0-9]*) echo "::error::R221-G build_epoch 非纯数字"; exit 1;; esac
           mkdir -p files/etc/init.d files/etc/rc.d
-          printf '%s\n' "$BUILD_DISP" "epoch=$BUILD_EPOCH" "minute=$BUILD_MIN" > files/etc/nwrt-build-time
-          cat > files/etc/init.d/nwrt-buildtime <<'EOS'
-          # R221-G · 一次性把开机墙钟设成本轮编译的北京时间（精确到分），USE_PROCD=0 跑完即退
-          START=01
-          USE_PROCD=0
-          BT=/etc/nwrt-build-time
-          boot() {
-            [ -s "$BT" ] || return 0
-            # 🔴 R420：用户已在后台「同步浏览器时间」→ 重启不再把墙钟拉回编译日
-            [ -f /etc/ztjm/time-browser-synced ] && {
-              echo "[buildtime] R420 已同步浏览器时间，跳过编译墙钟回灌（24 小时制 Asia/Shanghai）"
-              return 0
-            }
-            E="$(sed -n 's/^epoch=//p' "$BT" | head -1)" || true
-            case "$E" in ''|*[!0-9]*) return 0;; esac
-            date -s "@$E" >/dev/null 2>&1 || date -u -s "@$E" >/dev/null 2>&1 || true
-            [ -e /dev/rtc0 ] && hwclock -w >/dev/null 2>&1 || true
-            echo "[buildtime] R221-G 墙钟已设为本轮编译时间（精确到分）"
-          }
-          start() { boot; }
-          EOS
+          # 🔴 R448 · 编译期把 epoch 同时换算成【北京时间 ISO 串】，运行期不再赌 busybox 是否认 @epoch。
+          BUILD_ISO="$(TZ=Asia/Shanghai date -d "@$BUILD_EPOCH" '+%Y-%m-%d %H:%M:%S')"
+          BUILD_UTC="$(date -u -d "@$BUILD_EPOCH" '+%Y-%m-%d %H:%M:%S')"
+          printf '%s\n' "$BUILD_DISP" "epoch=$BUILD_EPOCH" "minute=$BUILD_MIN" \
+                 "iso=$BUILD_ISO" "utc=$BUILD_UTC" > files/etc/nwrt-build-time
+          # 🔴 R448 真因：旧 heredoc 带 10 空格缩进、首行是注释 → 生成物【无 shebang】，
+          #   procd 跑 /etc/rc.d/S01... boot 时 ENOEXEC → /bin/sh 只定义函数不调 boot()，墙钟永不设。
+          #   现用 printf 顶格生成，首行必须是 rc.common shebang；date -s 用 busybox 确定的 ISO 格式。
+          printf '%s\n' \
+            '#!/bin/sh /etc/rc.common' \
+            '# R221-G/R448 · 一次性把开机墙钟设成本轮编译的北京时间（精确到分），跑完即退' \
+            'START=01' 'USE_PROCD=0' 'BT=/etc/nwrt-build-time' \
+            'boot() {' \
+            '  [ -s "$BT" ] || return 0' \
+            '  [ -f /etc/ztjm/time-browser-synced ] && {' \
+            '    echo "[buildtime] R420 已同步浏览器时间，跳过编译墙钟回灌"' \
+            '    return 0' \
+            '  }' \
+            '  ISO="$(sed -n "s/^iso=//p" "$BT" | head -1)" || true' \
+            '  UTC="$(sed -n "s/^utc=//p" "$BT" | head -1)" || true' \
+            '  [ -n "$ISO" ] || return 0' \
+            '  date -s "$ISO" >/dev/null 2>&1 || date -u -s "$UTC" >/dev/null 2>&1 || true' \
+            '  [ -e /dev/rtc0 ] && hwclock -w >/dev/null 2>&1 || true' \
+            '  echo "[buildtime] R448 墙钟已设为本轮编译时间：$ISO CST（精确到分、24 小时制）"' \
+            '}' \
+            'start() { boot; }' > files/etc/init.d/nwrt-buildtime
           chmod 755 files/etc/init.d/nwrt-buildtime
           ln -sfn ../init.d/nwrt-buildtime files/etc/rc.d/S01nwrt-buildtime
-          echo "[buildtime] R221-G 本轮编译系统时间已固化：$BUILD_DISP（epoch=$BUILD_EPOCH），S01 一次性设墙钟、零常驻"
+          echo "[buildtime] R448 本轮编译系统时间已固化：$BUILD_ISO CST（epoch=$BUILD_EPOCH），S01 有 shebang + ISO 串、一次性设墙钟、零常驻"
           # ── R221-Q · 根入口开机自愈（本仓 S02，每次 boot 都跑，不依赖 uci-defaults 只跑一次）──
           cp ../nwrt/scripts/ci/nwrt-entry-heal.initd files/etc/init.d/nwrt-entry-heal
           chmod 755 files/etc/init.d/nwrt-entry-heal
@@ -319,16 +336,26 @@ jobs:
           #   R442 真因：照抄 5.4 的裸 sleep 10 在 6.18 完全无效——实机 #1436 串口实证
           #   wifi up 只读 UCI 起 VAP、不改任何配置，不违反 R415「可改可保存、不锁死」。
           mkdir -p files/etc
+          # 🔴 R448 · 单链收敛：rc.local 只做「后台等 phy → 等 S97 回填完 → wifi up」，
+          #   不再阻塞 S95done（旧形态把 S97/S99 推后 60s+），也不自己写 uci 与 S97 打架。
+          #   wifi detect 回填 path 与 VAP 落地【唯一】由 S97 负责，锁只用于排序。
+          #   保留 5.4.213 备份形态的有限等 phy / sleep 10 / wifi up / exit 0 四件真值。
           printf '%s\n' \
-            '# R422/R442 · 开机等射频就绪后显式起无线（6.18 时序：procd 11s / ath11k probe 33s）' \
+            '# R422/R442/R448 · 开机等射频就绪后显式起无线（后台、不阻塞 S97/S99）' \
+            '( ' \
             'i=0' \
             'while [ "$i" -lt 30 ]; do' \
             '  ls -d /sys/class/ieee80211/phy* >/dev/null 2>&1 && break' \
             '  i=$((i + 1)); sleep 2' \
             'done' \
-            'sleep 10' 'wifi up' 'exit 0' > files/etc/rc.local
+            'while [ -d /tmp/nwrt-wifi-bringup.lock ]; do sleep 1; done' \
+            'sleep 10' \
+            'wifi up' \
+            'exit 0' \
+            ') >/dev/null 2>&1 &' \
+            'exit 0' > files/etc/rc.local
           chmod 755 files/etc/rc.local
-          echo "[wifi] R422 备份形态 rc.local 已固化（R442 时序修正）：有限等 ieee80211 phy（60s 上限）+ sleep 10 + wifi up（不改配置）"
+          echo "[wifi] R422/R448 单链收敛 rc.local：后台不阻塞 + 等 S97 回填锁 + sleep 10 + wifi up（不改配置）"
           # ── R221-X · 无线开机自愈（S97，有限后台重试等 ath11k 射频可见）──
           # 实体脚本在 nwrt/scripts/ci/nwrt-wifi-heal.initd；#1436 串口实证 procd init ~11s、
           # 🔴 R411 消歧：不写 SSID/密码/加密/模式；业务真值由本仓模式 conffile 编译期固化，
@@ -491,6 +518,10 @@ jobs:
           [ -s files/etc/ztjm/mode-locked ] || { echo "::error::R222-A mode-locked 未固化"; exit 1; }
           [ "$(cat files/etc/ztjm/mode-locked)" = "$NWRT_MODE" ] || { echo "::error::R222-A 模式与矩阵不符"; exit 1; }
           grep -Fq 'disable_ipv6=1' files/etc/sysctl.conf || { echo "::error::关 IPv6 丢失"; exit 1; }
+          for q in 'vm.swappiness=100' 'vm.vfs_cache_pressure=200' 'vm.min_free_kbytes=4096'; do
+            grep -qxF "$q" files/etc/sysctl.conf || { echo "::error::R448 内存回收口径 $q 丢失"; exit 1; }
+          done
+          [ -s files/etc/sysctl.d/20-ztjm-memory.conf ] || { echo "::error::R448 内存 sysctl.d 片段丢失"; exit 1; }
           for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
             [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
           done
@@ -552,6 +583,11 @@ jobs:
             [ -e "$f" ] || { echo "::error::R221-G 编译时间固化件被覆盖/丢失：$f"; exit 1; }
           done
           grep -q '^epoch=[0-9]' files/etc/nwrt-build-time || { echo "::error::R221-G 编译时间版本戳缺 epoch"; exit 1; }
+          grep -q '^iso=20[0-9][0-9]-' files/etc/nwrt-build-time || { echo "::error::R448 缺北京时间 ISO 串（busybox date 不认 @epoch）"; exit 1; }
+          head -1 files/etc/init.d/nwrt-buildtime | grep -qxF '#!/bin/sh /etc/rc.common' \
+            || { echo "::error::R448 S01 无 rc.common shebang（procd 不会调用 boot()，墙钟永不设）"; exit 1; }
+          grep -qF 'date -s "$ISO"' files/etc/init.d/nwrt-buildtime \
+            || { echo "::error::R448 S01 未用 busybox 确定的 ISO 格式设墙钟"; exit 1; }
           grep -q 'USE_PROCD=0' files/etc/init.d/nwrt-buildtime || { echo "::error::R221-G S01 不是一次性"; exit 1; }
           echo "[readback] R221-G 编译时间 3 件 OK（本轮编译当天 Asia/Shanghai 精确到分）"
           echo "[readback] PASS（R409 mode 轨）：关 IPv6 / LED 绿灯 / 主题包版本戳+出厂配置 / TTL / TTYD / 出厂 admin / 本机型 BDF 满格齐；S96 开机链不适用，配置真值由固件仓编译期固化"
@@ -793,6 +829,12 @@ jobs:
           [ -s "$ROOT/etc/rc.local" ] || { echo "::error::R422 产物 rootfs 缺 /etc/rc.local（备份形态 wifi up 开机保险没进固件）"; exit 1; }
           grep -qF 'sleep 10' "$ROOT/etc/rc.local" || { echo "::error::R422 rc.local 缺延时（射频 probe 未就绪就 wifi up）"; exit 1; }
           grep -qF 'wifi up' "$ROOT/etc/rc.local" || { echo "::error::R422 rc.local 缺 wifi up"; exit 1; }
+          for q in 'nwrt-wifi-bringup.lock' ') >/dev/null 2>&1 &'; do
+            grep -qF "$q" "$ROOT/etc/rc.local" || { echo "::error::R448 rc.local 缺 $q（单链收敛形态被破坏）"; exit 1; }
+          done
+          for q in 'locked_heal' 'R448 VAP 已由开机链落地'; do
+            grep -qF "$q" "$ROOT/etc/init.d/nwrt-wifi-heal" || { echo "::error::R448 S97 缺 $q"; exit 1; }
+          done
           if [ "$PKG_TRACK" = "mode" ]; then
             ! grep -qE "^config[[:space:]]+wifi-iface[[:space:]]+'" "$ROOT/etc/config/wireless" \
               || { echo "::error::R422 产物 wireless 混入具名 wifi-iface（主题 CGI @wifi-iface[N] 枚举为 0，界面数值全 --）"; exit 1; }
@@ -802,9 +844,9 @@ jobs:
           echo "[rootfs] R422 备份形态实证（R442 时序修正）：rc.local 等 phy + sleep 10 + wifi up + 匿名 iface 契约（界面可枚举）✅"
           if [ "$PKG_TRACK" = "mode" ]; then
             _U="$ROOT/etc/config/uhttpd"; _D="$ROOT/etc/uci-defaults/99-nwrt-mode-profile"
-            for q in "option home '/www'" "option max_requests '8'" "option max_connections '200'" "option max_requests_per_source '4'" \
+            for q in "option home '/www'" "option max_requests '8'" "option max_connections '64'" "option max_requests_per_source '4'" \
                      "option script_timeout '15'" "option network_timeout '15'" \
-                     "option http_keepalive '20'" "option tcp_keepalive '1'" "option ubus_prefix '/ubus'"; do
+                     "option http_keepalive '10'" "option tcp_keepalive '1'" "option ubus_prefix '/ubus'"; do
               grep -qF "$q" "$_U" || { echo "::error::R423 产物 uhttpd 缺备份同款键 $q（界面/主题加载与轮询响应无保证）"; exit 1; }
             done
             ! grep -qE "redirect_https|listen_https|lua_prefix|option cert|option key" "$_U" \
@@ -1002,7 +1044,9 @@ jobs:
             echo "| 刷前 | 先刷 64 位 U-Boot；\`-UBOOT.ubi\` 写进不用的槽并从该槽启动；首次不勾保留配置 |"
             echo "| 地址 | AP / WDS 主 \`172.10.10.241\`、WDS 客 \`.242\`（/22）；本机不发 DHCP，电脑手动设 \`172.10.10.x/22\` |"
             echo "| 登录 | \`root / admin\`（出厂 shadow 固化）；后台可改密、可操作 |"
-            echo "| 无线 | 出厂 AX（5G HE160 / 2.4G HE40）；开机 \`wifi up\` + S97 有限自愈 |"
+            echo "| 无线 | 出厂 AX（5G HE160 / 2.4G HE40）；rc.local 回填 path 前置 + S97 单链自愈 |"
+            echo "| 时间 | 开机墙钟 = 本轮编译北京时间（精确到分 · 24 小时制）；可同步浏览器时间 |"
+            echo "| 内存 | zram + 内核回收口径（swappiness/vfs_cache_pressure/min_free_kbytes），零新增常驻 |"
             echo "| 下载 | [Releases](https://github.com/${{ github.repository }}/releases/latest) 页内 \`default.html\` 直接点 18 个直链；Actions Artifacts 只是中间产物 |"
             echo ""
             echo "### 📌 最近两次更新（本次 / 上次）"
