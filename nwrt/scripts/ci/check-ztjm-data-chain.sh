@@ -117,7 +117,7 @@ echo "[data] R416 13 段契约字段齐（速率/匹配速率/频宽/频段信�
 echo "[data] R416 边界：实机 Mbps/km/dBm 由 WDS 建链 + S97 VAP 落地 + 坐标录入决定，编译期不编造数值"
 
 # ── R435 · 页面资源引用落点（主题仓 R415 ?v= 版本化资源 / R416 内联 SVG 零外链）──
-#   从 3 份模式页 + 3 份 admin.htm 解析本机 /luci-static/ztjm/ 的 css/js 引用，
+#   从模式页与登录页解析本机 /luci-static/ztjm/ 的 css/js 引用，
 #   去掉 ?v= 版本戳后钉死 rootfs 里文件真在；缺一件即浏览器 404 → 白屏/无主题。
 #   只认本机绝对路径，外链/CDN 由主题仓护栏自己禁，本仓不重复判。
 _refs=$(grep -hoE '(src|href)="/luci-static/ztjm/[^"]+\.(css|js)[^"]*"' \
@@ -210,7 +210,34 @@ grep -qF 'luci_username' "$ROOT/www/luci-static/ztjm/login.htm" \
 grep -qF '/cgi-bin/luci' "$ROOT/www/luci-static/ztjm/login.htm" \
   || bad "R448 login.htm 提交目标不是 /cgi-bin/luci（sysauth 会话签不出来）"
 grep -qF '*admin=1*' "$ROOT/www/cgi-bin/ztjm-entry" \
-  || bad "R448 ztjm-entry 不认 admin=1（点系统后台进不去 admin.htm）"
+  || bad "R448 ztjm-entry 不认 admin=1（点系统后台进不去真 LuCI 后台）"
 grep -qF 'sysauth_http' "$ROOT/www/cgi-bin/ztjm-role" \
   || bad "R448 ztjm-role admin_gate 缺 6.18 ucode sysauth_http 形态（会话判定失真）"
 echo "[data] R448 登录界面实证：login.htm 在位 + luci_username/POST 目标 + admin=1 分流 + sysauth_http 闸门 ✅"
+
+# ── R449 · 主题仓 v1.0.72（R434~R437）产物层闭环 ──────────────────────
+#   主题仓删独立 admin.htm 面板：模式页「系统后台」→ /cgi-bin/ztjm-entry?admin=1
+#   → login.htm → LuCI sysauth → 真后台 /cgi-bin/luci/；真后台 menu.d 新增
+#   「返回运行界面」「系统更新」两节点，两个 view 只做重定向，图标 CSS 随包。
+#   本段只验固件里这些件在位与指向正确，不改 CGI/页面/配置，不验实机渲染。
+[ ! -s "$ROOT/www/luci-static/ztjm/admin.htm" ] \
+  || bad "R434 产物混入已退役的 admin.htm 独立面板（v1.0.72 起零面板）"
+_MP=ap.htm
+[ "$(cat "$ROOT/etc/ztjm/mode-locked" 2>/dev/null)" = ap ] || _MP=wds.htm
+grep -qF 'href="/cgi-bin/ztjm-entry?admin=1"' "$ROOT/www/luci-static/ztjm/$_MP" \
+  || bad "R435 模式页 $_MP 缺 ?admin=1 登录闸（进后台不弹登录界面）"
+! grep -qF 'admin.htm' "$ROOT/www/luci-static/ztjm/$_MP" 2>/dev/null \
+  || bad "R434 模式页 $_MP 仍引用 admin.htm（包内已删，点系统后台会 404）"
+for q in usr/share/luci/menu.d/ztjm-mode-link.json \
+         www/luci-static/resources/view/ztjm/mode.js \
+         www/luci-static/resources/view/ztjm/upgrade.js \
+         www/luci-static/ztjm/ztjm-menu-icons.css; do
+  [ -s "$ROOT/$q" ] || bad "R437 产物缺 $q（真后台互通菜单/系统更新/图标覆盖层断）"
+done
+grep -qF 'admin/ztjm/upgrade' "$ROOT/usr/share/luci/menu.d/ztjm-mode-link.json" \
+  || bad "R437 menu.d 缺「系统更新」节点（sysupgrade 固件无刷写入口）"
+grep -qF "location.replace('/cgi-bin/luci/admin/system/flash')" "$ROOT/www/luci-static/resources/view/ztjm/upgrade.js" \
+  || bad "R437 upgrade.js 未指向 LuCI 原生备份/升级页"
+grep -qF "location.replace('/cgi-bin/ztjm-entry')" "$ROOT/www/luci-static/resources/view/ztjm/mode.js" \
+  || bad "R436 mode.js 未回根入口 CGI（真后台回模式界面断）"
+echo "[data] R449 主题仓 v1.0.72 实证：零 admin 面板 + ?admin=1 登录闸 + menu.d 互通/系统更新 + 两视图重定向 + 图标 CSS ✅"

@@ -188,22 +188,40 @@ PY
 
 # ---- R445 单轨 mode：主题包只装界面，配置全由固件仓固化 ----
   MMISS=0
-  # 🔴 R407：按主题仓 v1.0.62 三模式包真实装机树逐项断言（Makefile install 段 11 文件）。
-  #   common 的 css/js/login.htm/ztjm-data/ztjm.html/模板/中文词表随【每个】模式包打包；
-  #   旧断言里的 www/cgi-bin/ztjm-role 是合包时代角色 CGI，R405 真包没有，已删。
+  # 🔴 R449：按主题仓 v1.0.72 三模式包真实装机树逐项断言（Makefile install 段 14 文件）。
+  #   R434/R435/R436/R437：删独立 admin.htm 面板（系统后台改走 ?admin=1 登录闸 → LuCI），
+  #   新增 menu.d/ztjm-mode-link.json、两个重定向视图、随包图标 CSS。
+  #   旧断言按 v1.0.62 的 11 文件树写死 admin.htm，拉到 v1.0.72 必在装配步死。
   for p in www/ztjm.html \
     www/luci-static/ztjm/css/cascade.css www/luci-static/ztjm/js/ztjm.js \
-    www/luci-static/ztjm/login.htm www/luci-static/ztjm/admin.htm \
+    www/luci-static/ztjm/login.htm \
+    www/luci-static/ztjm/ztjm-menu-icons.css \
     www/cgi-bin/ztjm-data www/cgi-bin/ztjm-entry \
     usr/lib/ztjm/ztjm-entry-index.html \
-    etc/ztjm/i18n/zh-cn.json usr/share/luci/menu.d/ztjm-zh-cn.json; do
-    [ -s "$FILES/$p" ] || { say "❌ R407 模式包缺 $p"; MMISS=$((MMISS+1)); }
+    www/luci-static/resources/view/ztjm/mode.js \
+    www/luci-static/resources/view/ztjm/upgrade.js \
+    etc/ztjm/i18n/zh-cn.json usr/share/luci/menu.d/ztjm-zh-cn.json \
+    usr/share/luci/menu.d/ztjm-mode-link.json; do
+    [ -s "$FILES/$p" ] || { say "❌ R449 模式包缺 $p"; MMISS=$((MMISS+1)); }
   done
+  # R434 零独立后台面板：包内不得再装 admin.htm（模式页与登录链已改走真 LuCI 后台）
+  [ ! -s "$FILES/www/luci-static/ztjm/admin.htm" ] \
+    || { say "❌ R434 主题包仍带 admin.htm 独立面板（与 v1.0.72 口径不符）"; MMISS=$((MMISS+1)); }
   # 按模式页：AP → ap.htm；WDS 主/客 → wds.htm（主题仓三模式包各自只带本模式界面）
   case "$FW_MODE" in
     ap) MP=ap.htm ;; wds-master|wds-client) MP=wds.htm ;; *) MP=ap.htm ;;
   esac
   [ -s "$FILES/www/luci-static/ztjm/$MP" ] || { say "❌ R407 模式包缺本模式界面 $MP"; MMISS=$((MMISS+1)); }
+  # R435：模式页「系统后台」必须走 ?admin=1 登录闸，不再裸跳 admin.htm / /cgi-bin/luci/
+  grep -qF 'href="/cgi-bin/ztjm-entry?admin=1"' "$FILES/www/luci-static/ztjm/$MP" 2>/dev/null \
+    || { say "❌ R435 模式页 $MP 缺 ?admin=1 登录闸（进后台不弹登录界面）"; MMISS=$((MMISS+1)); }
+  ! grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/$MP" 2>/dev/null \
+    || { say "❌ R434 模式页 $MP 仍引用 admin.htm（包内已删，会 404）"; MMISS=$((MMISS+1)); }
+  # R436/R437：真后台菜单 → 回模式界面 / 系统更新，两个视图只做重定向
+  grep -qF 'admin/ztjm/upgrade' "$FILES/usr/share/luci/menu.d/ztjm-mode-link.json" 2>/dev/null \
+    || { say "❌ R437 menu.d 缺系统更新节点"; MMISS=$((MMISS+1)); }
+  grep -qF "location.replace('/cgi-bin/luci/admin/system/flash')" "$FILES/www/luci-static/resources/view/ztjm/upgrade.js" 2>/dev/null \
+    || { say "❌ R437 upgrade.js 未指向 LuCI 原生备份/升级页"; MMISS=$((MMISS+1)); }
   grep -q 'ztjm-entry' "$FILES/www/ztjm.html" 2>/dev/null || { say "❌ R407 /www/ztjm.html 未指向 ztjm-entry"; MMISS=$((MMISS+1)); }
   # R407 交叉核验：包固化根入口 CGI 的 302 目标必须是【本次 FW_MODE 的界面页】，
   #   直接证明拉到的是 compat.apk.MODE 对应的那个模式包，不是别的模式/旧合包。
@@ -214,12 +232,27 @@ PY
     www/cgi-bin/ztjm-role usr/sbin/ztjm-role etc/init.d/ztjm-role; do
     [ ! -s "$FILES/$p" ] || { say "❌ R407 主题包混入 $p（零配置/无切换引擎，应全归固件仓）"; MMISS=$((MMISS+1)); }
   done
-  [ "$MMISS" -eq 0 ] || die "R407 模式包装配树缺/混入 $MMISS 项（按 v1.0.62 真包 11 文件树核验）"
+  [ "$MMISS" -eq 0 ] || die "R449 模式包装配树缺/混入 $MMISS 项（按 v1.0.72 真包 14 文件树核验）"
+  # ---- R437：UBNT 皮左侧菜单彩色图标覆盖层（幂等、只追加 CSS、缺皮不拦编译）----
+  # 与主题仓 6.18 接线主件 R437 段同口径：@import 放末尾无效，*.ut/*.htm 一律不注入。
+  # 本仓现行真后台用 ztjm 皮、无 ubnt/cascade.css 时只跳过覆盖层，不影响界面/数值/登录。
+  UBNT_CSS="$FILES/www/luci-static/ubnt/cascade.css"
+  ZTJM_ICONS="$FILES/www/luci-static/ztjm/ztjm-menu-icons.css"
+  ZTJM_ICON_MARK='ZTJM_R437_MENU_ICONS'
+  if [ -s "$ZTJM_ICONS" ] && [ -f "$UBNT_CSS" ]; then
+    if ! grep -q "$ZTJM_ICON_MARK" "$UBNT_CSS" 2>/dev/null; then
+      { printf '\n/* %s · R437 左侧菜单彩色图标覆盖层（追加，不改模板） */\n' "$ZTJM_ICON_MARK"
+        cat "$ZTJM_ICONS"; } >> "$UBNT_CSS" 2>/dev/null
+      say "R437 UBNT 皮左侧菜单彩色图标覆盖层已追加（一项一色一图标）"
+    fi
+  else
+    say "⚠ R437 图标覆盖层跳过：ubnt/cascade.css 或随包 CSS 缺失（不拦编译）"
+  fi
   mkdir -p "$FILES/etc"
   { echo "ZTJM_PKG_FMT=$FMT"; echo "ZTJM_SINGLE_PACKAGE=$MODE_PKG";
     echo "ZTJM_PACKAGE_TRACK=mode"; echo "ZTJM_FIRMWARE_MODE=${FW_MODE:-unset}";
     echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_PKG_MANAGER=apk";
     echo "ZTJM_INSTALL_NOTE=R405 主题包只装界面；uhttpd/shadow/wireless/network/主机名/NTP/时区全由固件仓编译期固化"; } \
     >> "$FILES/etc/ztjm-release"
-  say "✅ R407 模式包装机完成：$MODE_PKG / 模式=${FW_MODE:-unset} / 界面=$MP / ztjm.html 入口 / ztjm-entry 固化目标核对 / 零配置下发（34 项映射不适用）"
+  say "✅ R449 模式包装机完成：$MODE_PKG / 模式=${FW_MODE:-unset} / 界面=$MP / ztjm.html 入口 / ztjm-entry 固化目标核对 / 零配置下发（34 项映射不适用）"
   exit 0

@@ -24,7 +24,7 @@
 #   🔴 R408 用户定调：①每次编译都拉主题仓 /releases/latest 的最新安装包，**永不锁版本**
 #     R415：出厂默认仅 HE160(5G)/HE40(2.4G)；编译期只验默认值，运行期不归一、不锁死，
 #   🔴 R407 实证：主题仓 v1.0.62 已发三模式包；本仓按 compat.apk.MODE 具体 tag 直链拉对应包，
-#     mode 轨真包 11 文件树 / apply 自建 conffile / 产物 rootfs 分轨，逐项见 §3.37 ⑤-septies。
+#     mode 轨真包 14 文件树（v1.0.72 · R449） / apply 自建 conffile / 产物 rootfs 分轨，逐项见 §3.37 ⑤-septies。
 #   🔴 R406 命名：产物 <机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}；
 #   🔴 R405 主题仓建议：每内核出三个模式主题包、按模式拉对应包、主题包零配置下发；
 #     R411 消歧：清单 schema 决定轨、不认版本号；R407 起 mode 轨已生效，逐项见 §3.37 ⑤-quinquies。
@@ -896,14 +896,8 @@ jobs:
           [ -x "$ROOT/etc/uci-defaults/99-nwrt-mode-profile" ] || { echo "::error::R222-B 产物 rootfs 模式 uci-defaults 不可执行"; exit 1; }
           grep -qF "MODE_ID='${{ matrix.mode }}'" "$ROOT/etc/ztjm/mode-profile.env" || { echo "::error::R222-B 产物 rootfs 模式 ID 不符"; exit 1; }
           grep -qF 'network.lan.ipaddr="$MODE_IP"' "$ROOT/etc/uci-defaults/99-nwrt-mode-profile" || { echo "::error::R222-B 产物 rootfs 缺 network 真值下发"; exit 1; }
-          if [ "$PKG_TRACK" = "mode" ]; then
-            # R407：R405 三模式包 admin.htm 天然无切换模式页签/按钮，反向核验即锁定
-            ! grep -qE 'data-tab="mode"|data-ztjm-role=' "$ROOT/www/luci-static/ztjm/admin.htm" \
-              || { echo "::error::R407 产物 rootfs 的 admin.htm 混入切换模式页签/按钮"; exit 1; }
-          else
-            grep -q 'data-tab="mode" hidden' "$ROOT/www/luci-static/ztjm/admin.htm" || { echo "::error::R222-B 产物 rootfs 模式页签未锁定"; exit 1; }
-          fi
-          echo "[rootfs] R222-B 配置自有实证：${{ matrix.mode }} 的 mode-profile.env + 99-nwrt-mode-profile + 页签锁定都在固件里 ✅"
+          # R449 · v1.0.72 零 admin 面板 / ?admin=1 登录闸 / 互通菜单与系统更新通道实证，归口 STEP16 的 check-ztjm-data-chain.sh（已接 || exit 1）
+          echo "[rootfs] R222-B 配置自有实证：${{ matrix.mode }} 的 mode-profile.env + 99-nwrt-mode-profile 都在固件里 ✅"
           # 🔴 R417 · 测速链产物层实证（mode 轨补链四件 + rpcd 守护 + 单流真值口径）
           # 🔴 R419 / #72 编译失败真因修复：上游 package/system/rpcd/Makefile:60 把二进制装到
                               [ -s "$ROOT/sbin/rpcd" ] || { echo "::error::R419 产物 rootfs 缺 /sbin/rpcd（上游 rpcd 装的是 /sbin/rpcd，ubus 对象 ztjm 无人注册）"; exit 1; }

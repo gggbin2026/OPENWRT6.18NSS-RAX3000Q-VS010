@@ -122,8 +122,8 @@ ck('D5 gen-config / seed / fragment 关键符号',
 ck('D6 主题拉最新：权威清单 + compat.apk.MODE + 拒降级/拒混存',
    all(k in _pre for k in ('latest-release.json','compat','releases/latest','mode_packages'))
    and all(k in y for k in ('latest-release.json','ZTJM_PACKAGE_TRACK','混入多个主题 apk','R405 stamp')))
-ck('D7 主题装机主件 STRICT=1 + R405 模式包装机树 11 项 + cgi_prefix 接线',
-   'ZTJM_STRICT' in _ins and 'R407 模式包装机完成' in _ins and 'cgi_prefix' in (_amp+_dat)
+ck('D7 主题装机主件 STRICT=1 + R449 模式包装机树 14 项 + cgi_prefix 接线',
+   'ZTJM_STRICT' in _ins and 'R449 模式包装机完成' in _ins and 'cgi_prefix' in (_amp+_dat)
    and 'www/cgi-bin/ztjm-data' in _ins)
 ck('D8 出厂真值按模式固化：role/conffile/wireless/uhttpd/shadow/rpcd',
    all(k in _amp for k in ('SSID5_EFF','KEY5_EFF','/etc/config/rpcd','/etc/config/wireless',
@@ -284,6 +284,32 @@ ck('J5 编译步仍在 20000 限内且四链断言可执行',
    max((len(r.encode()) + 10*len(r.splitlines()))
        for j in d['jobs'].values() for st in j.get('steps',[])
        for r in [st.get('run')] if isinstance(r,str)) < 20000)
+# ── K R449 主题仓 v1.0.72 适配防回归（R434~R437） ─────────────────────
+_ins = rd('nwrt/scripts/ci/ztjm-install-suite.sh')
+ck('K1 装配树按 v1.0.72 十四件核验且不再硬要求 admin.htm',
+   all(k in _ins for k in ('ztjm-mode-link.json', 'ztjm-menu-icons.css',
+        'resources/view/ztjm/mode.js', 'resources/view/ztjm/upgrade.js',
+        'R434 零独立后台面板'))
+   and 'www/luci-static/ztjm/login.htm www/luci-static/ztjm/admin.htm' not in _ins
+   and '按 v1.0.72 真包 14 文件树核验' in _ins)
+ck('K2 登录闸与真后台通道装配期实证',
+   all(k in _ins for k in ('href="/cgi-bin/ztjm-entry?admin=1"',
+        "location.replace('/cgi-bin/luci/admin/system/flash')", 'R437 menu.d 缺系统更新节点')))
+ck('K3 R437 图标覆盖层幂等追加、缺皮不拦编译',
+   all(k in _ins for k in ("ZTJM_ICON_MARK='ZTJM_R437_MENU_ICONS'",
+        'UBNT_CSS=', '缺皮不拦编译')))
+ck('K4 产物层闭环收在取数链校验器、workflow 不堆长断言',
+   all(k in _ck for k in ('[ ! -s "$ROOT/www/luci-static/ztjm/admin.htm" ]',
+        'admin/ztjm/upgrade', 'ztjm-menu-icons.css', 'R449 主题仓 v1.0.72 实证'))
+   and 'R449 · v1.0.72 零 admin 面板' in _yp
+   and 'check-ztjm-data-chain.sh' in _yp)
+
+ck('K5 出厂真值步不再硬要求 admin.htm，改验零面板与登录闸',
+   'R449 · 主题仓 v1.0.72（R434/R435）零独立后台面板' in _am
+   and '[ ! -s "$ADMIN" ]' in _am
+   and 'href="/cgi-bin/ztjm-entry?admin=1"' in _am
+   and 'R407 模式包装配树缺 admin.htm' not in _am
+   and 'data-tab="mode" hidden' not in _am)
 # ── F CHECKSUMS 自洽 ───────────────────────────────────────────────
 lines = [l for l in rd('CHECKSUMS.sha256').splitlines() if l.strip()]
 entries = {}

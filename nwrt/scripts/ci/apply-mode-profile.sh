@@ -443,22 +443,18 @@ EOW
     || { echo "::error::R422 编译期 wireless 匿名 iface 段数不是 2"; exit 1; }
   echo "[mode] R422 备份形态实证：2 个匿名 wifi-iface（@wifi-iface[N] 可枚举）+ 具名 radio 段 ✅"
 fi
-# 系统后台仍可设置配置；R407 分轨处理「切换模式」歧义：
-#   suite 轨（旧合包带模式页签）→ 隐藏页签与三枚切模式按钮；
-#   mode 轨（R405 三模式包天然无切换、无角色按钮）→ 反向核验不许混入，天然锁定。
+# 🔴 R449 · 主题仓 v1.0.72（R434/R435）零独立后台面板：
+#   旧口径要求装配树有 admin.htm 再反向验「无切换页签」，拉到 v1.0.72 必在
+#   「固化本模式出厂真值」步死。现改验零 admin 面板 + 模式页 ?admin=1 登录闸。
 ADMIN="$FILES/www/luci-static/ztjm/admin.htm"
-if [ "$TRACK" = "mode" ]; then
-  [ -s "$ADMIN" ] || { echo "::error::R407 模式包装配树缺 admin.htm（系统后台）"; exit 1; }
-  ! grep -qE 'data-tab="mode"|data-ztjm-role=' "$ADMIN" \
-    || { echo "::error::R407 模式包混入切换模式页签/按钮（R405 真包应天然无）"; exit 1; }
-  echo "[mode] R407 mode 轨：admin.htm 天然无模式切换页签/按钮，无需注入 hidden"
-else
-  if [ -s "$ADMIN" ]; then
-    sed -i 's/data-tab="mode"/data-tab="mode" hidden/' "$ADMIN"
-    sed -i 's/data-ztjm-role=/data-ztjm-role-hidden=/g' "$ADMIN"
-    grep -q 'data-tab="mode" hidden' "$ADMIN" || { echo "::error::R222-A 系统后台模式页签未锁定"; exit 1; }
-  fi
-fi
+[ ! -s "$ADMIN" ] \
+  || { echo "::error::R434 装配树混入已退役的 admin.htm 独立面板（v1.0.72 起零面板）"; exit 1; }
+case "$MODE" in ap) _MP=ap.htm ;; *) _MP=wds.htm ;; esac
+grep -qF 'href="/cgi-bin/ztjm-entry?admin=1"' "$FILES/www/luci-static/ztjm/$_MP" \
+  || { echo "::error::R435 模式页 $_MP 缺 ?admin=1 登录闸（进后台不弹登录界面）"; exit 1; }
+! grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/$_MP" 2>/dev/null \
+  || { echo "::error::R434 模式页 $_MP 仍引用 admin.htm（包内已删，点后台会 404）"; exit 1; }
+echo "[mode] R449 mode 轨：零 admin 面板 + ?admin=1 登录闸，天然无切换页签/按钮"
 # 硬断言：三件逐字节一致 + role 真值 + 入口分流目标
 [ "$(cat "$FILES/etc/ztjm/role")" = "$ROLE" ] || { echo "::error::R222-A role 真值不符"; exit 1; }
 [ "$(cat "$FILES/etc/ztjm/mode-locked")" = "$MODE" ] || { echo "::error::R222-A mode-locked 不符"; exit 1; }
@@ -528,5 +524,5 @@ if [ "$TRACK" = "mode" ]; then
   [ ! -s "$FILES/www/index.html" ] || { echo "::error::R405 mode 轨不应装 /www/index.html"; exit 1; }
 fi
 echo "[mode] R405/R222-C 出厂 uci 真值已固化（轨=$TRACK）：$MODE / ip=$IP/22 / host=$HOST / stp=$STP / snoop=$SNOOP / 5G=$MODE5 wds=$WDS"
-echo "[mode] R222-A 已固化 $LABEL：role=$ROLE / $PAGE / $IP/22 / conffile=$MODE.conf / 模式页签已锁"
+echo "[mode] R222-A 已固化 $LABEL：role=$ROLE / $PAGE / $IP/22 / conffile=$MODE.conf / 零 admin 面板口径"
 echo "[mode] R222-A 出厂配置由固件仓自己解决，刷完输 IP 即该模式界面，无需切换"
