@@ -701,26 +701,28 @@ jobs:
 
       - name: Download sources
         if: steps.gate.outputs.go == 'true'
+        timeout-minutes: 180          # R450：下载步上限（防外网挂死拖到 job 360 分钟）
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
-          #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
-          # 🔴 R438 / #79 真因根治：R437 兜底把 backports-$(PKG_SOURCE_VERSION).tar.zst
-          #   现改为「兜底脚本永不判红、唯一裁判是 make download -j1 的 rc」：
-          #   兜底只尽力补齐（|| true），复核成功即编译、复核仍失败才在下载步
-          #   ::error::R437 早停给缺件名，绝不拖进 make world。详见 §9.31。
+          # R450：旧注释误称 stage-vendor-dl.sh 未被调用；实际本步与编译步重试都在调。
+          # 🔴 R438 / #79 真因根治：兜底脚本永不判红、唯一裁判是 make download 的 rc；
+          #   复核成功即编译、复核仍失败才在下载步 ::error::R437 早停给缺件名。详见 §9.31。
           sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
-          # 🔴 R441：用户把大源码包放 Releases 固定 tag `vendor-dl` 后，这里按清单
-          #   sha256 校验预取进 dl/，9 套 job 直接命中本地（拉不到只 warning，仍走外网 + R438 兜底）。
+          # 🔴 R441/R450：按 RELEASE-DL.sha256 预取 8 个大源码包进 dl/；先 Releases 固定 tag
+          #   `vendor-dl`，未命中回退 OpenWrt 官方三镜像（同一份清单 sha 校验），9 套 job 命中本地。
           sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/fetch-release-dl.sh" . "$GITHUB_WORKSPACE" || true
           set -o pipefail
-          if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
+          # 🔴 R450 · 修「一直卡在下载步、看着没去编译」：旧链在 tee 之后接 tail 截断，tail
+          #   会缓冲到命令结束才打印，外网拉 8 个大包时页面 1 小时无一行输出，实际在下载不是死卡。
+          #   现改 tee 实时直出 + 结束打摘要，rc 判定与 pipefail 语义不变（唯一裁判仍是 make download）。
+          if make download -j8 2>&1 | tee /tmp/nwrt-download.log; then
             echo "[dl] make download 完成"
           else
             echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
             grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
             sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true
-            if make download -j1 2>&1 | tee -a /tmp/nwrt-download.log | tail -80; then
+            if make download -j1 2>&1 | tee -a /tmp/nwrt-download.log; then
               echo "[dl] R437 兜底后 make download -j1 完成（关键源码包已拉齐）"
             else
               echo "::error::R437 关键源码包仍未拉齐：禁止进编译（旧链会拖 2 小时才炸，这里直接给缺件名）"
@@ -728,6 +730,10 @@ jobs:
               exit 1
             fi
           fi
+          echo "[dl] R450 下载步收尾摘要："
+          tail -40 /tmp/nwrt-download.log || true
+          # 🔴 R451：下载步收尾逐条 sha 核验清单 8 件，缺件名立即 warning 可见（不判红）
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ensure-dl-critical.sh" post-download . "$GITHUB_WORKSPACE" || true
           set +o pipefail
 
       - name: 编译
@@ -749,6 +755,8 @@ jobs:
             echo "::warning::R431 暂未定位 build_dir kernel .config（编译早期属正常），模板已由 Assemble 钉死"
           fi
           set -o pipefail
+          # R451：make 前幂等补齐（全在位零请求）
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ensure-dl-critical.sh" pre-compile . "$GITHUB_WORKSPACE" || true
           LOG=/tmp/vs010-6.18-build.log
           : > "$LOG"
           if make -j$(nproc) 2>&1 | tee "$LOG"; then
@@ -756,8 +764,8 @@ jobs:
           else
             echo "[compile] 首轮失败：再装配一次仓内离线包并 -j1 降级重试"
             sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
-            # R437 下载兜底（保留三次重试语义）
-            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true
+            # R451：重试前再幂等补齐（保留 R432 三次重试语义）
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ensure-dl-critical.sh" pre-compile . "$GITHUB_WORKSPACE" || true
             if make -j1 2>&1 | tee -a "$LOG"; then
               echo "[compile] -j1 重试成功"
             elif make -j1 V=s 2>&1 | tee -a "$LOG"; then

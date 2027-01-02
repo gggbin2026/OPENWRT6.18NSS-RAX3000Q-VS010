@@ -51,13 +51,15 @@ if mode in ('runs','all'):
 if mode in ('releases','all'):
     rels=get_all('/repos/%s/releases'%repo,'workflow_runs')  # releases 返回 list
     rels=[x for x in rels if isinstance(x,dict) and x.get('id')]
-    # 🔴 R441：固定 tag `vendor-dl` 是用户放 dl/ 源码包的离线资产 Release，
-    #   不属固件 Release，永不参与「只留 5 条」清理（否则放上去几轮后被删，
-    #   9 套又得各自从外网重拉 86MB 大包）。
-    pinned=[x for x in rels if (x.get('tag_name') or '')=='vendor-dl']
-    rels=[x for x in rels if (x.get('tag_name') or '')!='vendor-dl']
+    # 🔴 R441 / R452：源码包所在 Release 永不参与「只留 5 条」清理，否则
+    #   下轮 publish 后最老一条被删，9 套又得各自从外网重拉 86MB 大包。
+    #   vendor-dl        = 固定离线资产 tag（首选）
+    #   25.12-6.18.64-20261227-1436 = 用户实际放 8 个包的固件 Release tag（R452 核验实证）
+    PIN_TAGS={'vendor-dl','25.12-6.18.64-20261227-1436'}
+    pinned=[x for x in rels if (x.get('tag_name') or '') in PIN_TAGS]
+    rels=[x for x in rels if (x.get('tag_name') or '') not in PIN_TAGS]
     rels.sort(key=lambda x:x.get('created_at',''),reverse=True)
-    if pinned: print('[keep5] R441 保护 Releases 离线源码包 Release：%d 个（tag=vendor-dl，不参与清理）'%len(pinned))
+    if pinned: print('[keep5] R441/R452 保护离线源码包 Release：%d 个（%s，不参与清理）'%(len(pinned),','.join((x.get('tag_name') or '') for x in pinned)))
     for x in rels[keep:]:
         delurl('/repos/%s/releases/%s'%(repo,x['id']))
         tag=x.get('tag_name') or ''

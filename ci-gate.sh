@@ -310,6 +310,56 @@ ck('K5 出厂真值步不再硬要求 admin.htm，改验零面板与登录闸',
    and 'href="/cgi-bin/ztjm-entry?admin=1"' in _am
    and 'R407 模式包装配树缺 admin.htm' not in _am
    and 'data-tab="mode" hidden' not in _am)
+# ── L R450 下载步防卡死 / R441 预取双源防回归 ─────────────────────────
+_fr = rd('nwrt/scripts/ci/fetch-release-dl.sh')
+_dls = [s for s in d['jobs']['build']['steps'] if s.get('name') == 'Download sources'][0]
+_dr = _dls.get('run','')
+ck('L1 下载步去 tail 缓冲、实时直出 + step 限时 180',
+   _dls.get('timeout-minutes') == 180
+   and 'make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail' not in _dr
+   and 'make download -j1 2>&1 | tee -a /tmp/nwrt-download.log | tail' not in _dr
+   and 'R450 下载步收尾摘要' in _dr)
+ck('L2 预取 Releases 未命中回退官方三镜像（同清单 sha、永不判红）',
+   all(k in _fr for k in ('mirror_fetch', 'https://sources.openwrt.org',
+        'https://mirror2.openwrt.org/sources', 'https://sources.cdn.openwrt.org',
+        'R450 官方镜像命中', 'PASS：清单 $N 个'))
+   and not any((l.strip() == 'exit 1' or '::error::' in l) for l in _fr.splitlines() if not l.strip().startswith('#')))
+ck('L3 唯一裁判仍是 make download 的 rc，R438 兜底与早停不变',
+   all(k in _dr for k in ('make download -j8', 'prefetch-dl-critical.sh',
+        'make download -j1', '::error::R437 关键源码包仍未拉齐'))
+   and 'R441/R450' in _dr)
+# ── M R451 编译期缺包第二道护栏 ───────────────────────────────────────
+_cr = [s for s in d['jobs']['build']['steps'] if s.get('name') == '编译'][0].get('run','')
+_er = rd('nwrt/scripts/ci/ensure-dl-critical.sh')
+ck('M1 编译步 make 前与首轮失败重试前均有 R451 幂等补齐',
+   _cr.count('ensure-dl-critical.sh" pre-compile') == 2
+   and _cr.find('ensure-dl-critical.sh" pre-compile') < _cr.find('make -j$(nproc)'))
+ck('M2 下载步收尾有 R451 清单落盘可见核验',
+   'ensure-dl-critical.sh" post-download' in _dr
+   and _dr.find('ensure-dl-critical.sh" post-download') > _dr.find('R450 下载步收尾摘要'))
+ck('M3 补齐脚本逐条 sha 核验、双模式、永不判红、唯一裁判不变',
+   all(k in _er for k in ('RELEASE-DL.sha256', 'sha256sum', 'pre-compile', 'post-download',
+        'fetch-release-dl.sh', 'prefetch-dl-critical.sh', '本脚本不判红'))
+   and not any((l.strip() == 'exit 1' or '::error::' in l) for l in _er.splitlines() if not l.strip().startswith('#')))
+ck('M4 编译步未撑爆 20000 且 R432 三次重试语义完整',
+   (len(_cr.encode())+10*len(_cr.splitlines())) < 20000
+   and all(k in _cr for k in ('make -j$(nproc)', 'make -j1 2>&1', 'make -j1 V=s')))
+# ── N R452 用户实放 Release 资产对齐 / keep-five 保护 ──────────────────
+_fr = rd('nwrt/scripts/ci/fetch-release-dl.sh')
+_k5 = rd('nwrt/scripts/ci/keep-five.sh')
+ck('N1 候选 tag 含 vendor-dl 与用户实放固件 tag，且 vendor-dl 优先',
+   "TAGS='vendor-dl\n25.12-6.18.64-20261227-1436'" in _fr
+   and _fr.find('TAGS=') < _fr.find('release_fetch'))
+ck('N2 资产名 ~ → . 规范化、多候选、命中后以清单原名落盘、逐条 sha',
+   all(k in _fr for k in ("tr '~' '.'", 'for an in', 'mv -f "$tmp" "$DL/$fn"', 'sha256sum',
+        'TAGS', 'release_fetch "$fn" "$h" "$tmp"'))
+   and 'releases/download/$tag/$an' in _fr)
+ck('N3 已在 dl/ 文件先验 sha、坏件删除重拉、永不判红',
+   all(k in _fr for k in ('已存在但 sha256 不符，删除重拉', '本脚本不判红'))
+   and not any('::error::' in l or l.strip()=='exit 1' for l in _fr.splitlines() if not l.strip().startswith('#')))
+ck('N4 keep-five 同时保护 vendor-dl 与用户实放 tag',
+   "PIN_TAGS={'vendor-dl','25.12-6.18.64-20261227-1436'}" in _k5
+   and 'not in PIN_TAGS' in _k5)
 # ── F CHECKSUMS 自洽 ───────────────────────────────────────────────
 lines = [l for l in rd('CHECKSUMS.sha256').splitlines() if l.strip()]
 entries = {}
